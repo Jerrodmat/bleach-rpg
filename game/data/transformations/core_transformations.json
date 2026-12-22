@@ -1,0 +1,208 @@
+[
+  {
+    "id": "layer_base_shinigami",
+    "displayName": "Shinigami Base",
+    "priority": "BaseRace",
+    "grantedTags": ["Race.Shinigami"],
+    "requiresReiatsu": false,
+    "hotbarOverrides": {
+      "Attack1": "shinigami_iai_flash_draw",
+      "Attack2": "shinigami_senmaioroshi",
+      "Attack3": "kido_hado_31_shakkaho",
+      "Attack4": "kido_hado_63_raikoho",
+      "Defense1": "kido_bakudo_81_danku",
+      "Defense2": "hoho_shunpo",
+      "Defense3": "kido_kaido_heal",
+      "OverlayCancel": "vaizard_activate_hollow_mask",
+      "ProgressiveRelease": "toggle_release_shikai"
+    }
+  },
+  {
+    "id": "layer_shikai_zangetsu",
+    "displayName": "Shikai: Zangetsu",
+    "priority": "ReleaseTier1",
+    "grantedTags": ["Form.Release.Tier1.Shikai"],
+    "hotbarOverrides": {
+      "Attack1": "shikai_getsuga_tensho",
+      "Attack2": "PASSTHROUGH",
+      "Attack3": "PASSTHROUGH",
+      "Attack4": "PASSTHROUGH",
+      "ProgressiveRelease": "toggle_release_bankai"
+    },
+    "persistentEffects": [
+      {
+        "id": "shikai_buffs",
+        "modifiers": [
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.20 },
+          { "attribute": "ClashPoise", "operation": "PercentMult", "value": 1.15 },
+          { "attribute": "ReiatsuDrainPerSec", "operation": "FlatAdd", "value": 1.5 }
+        ]
+      }
+    ],
+    "visualPresetId": "vfx_shikai_zangetsu"
+  },
+  {
+    "id": "layer_bankai_tensa",
+    "displayName": "Bankai: Tensa Zangetsu",
+    "priority": "ReleaseTier2",
+    "grantedTags": ["Form.Release.Tier2.Bankai"],
+    "hotbarOverrides": {
+      "Attack1": "bankai_kuroi_getsuga",
+      "Attack2": "shinigami_iai_flash_draw",
+      "Attack3": "PASSTHROUGH",
+      "Attack4": "PASSTHROUGH"
+    },
+    "persistentEffects": [
+      {
+        "id": "bankai_buffs",
+        "modifiers": [
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.45 },
+          { "attribute": "MoveSpeed", "operation": "PercentMult", "value": 1.35 },
+          { "attribute": "ReiatsuDrainPerSec", "operation": "FlatAdd", "value": 6.0 }
+        ]
+      }
+    ],
+    "visualPresetId": "vfx_bankai_tensa",
+    "domainVolumeId": "domain_crimson_moon"
+  },
+  {
+    "id": "layer_vaizard_hollow_mask",
+    "displayName": "Vaizard Hollow Mask",
+    "priority": "Overlay",
+    "grantedTags": ["Form.Overlay.HollowMask"],
+    "mutuallyExclusiveTags": ["Debuff.MaskFatigue"],
+    "requiresMaskStability": true,
+    "requiresReiatsu": false,
+    "hotbarOverrides": {
+      "Attack1": "PASSTHROUGH",
+      "Attack2": "PASSTHROUGH",
+      "Attack3": "hollow_cero",
+      "Attack4": "hollow_bala"
+    },
+    "persistentEffects": [
+      {
+        "id": "mask_buffs",
+        "modifiers": [
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.25 },
+          { "attribute": "MoveSpeed", "operation": "PercentMult", "value": 1.20 },
+          { "attribute": "ClashPoise", "operation": "PercentMult", "value": 1.25 },
+          { "attribute": "MaskDrainPerSec", "operation": "FlatAdd", "value": 5.0 }
+        ]
+      }
+    ],
+    "stackingModifiers": [
+      {
+        "whenOwnerHasTag": "Form.Release.Tier2.Bankai",
+        "applyEffect": {
+          "id": "bankai_mask_dual_drain",
+          "modifiers": [
+            { "attribute": "ReiatsuDrainPerSec", "operation": "PercentMult", "value": 2.0 },
+            { "attribute": "MaskDrainPerSec", "operation": "PercentMult", "value": 2.0 }
+          ]
+        }
+      }
+    ],
+    "onExitEffects": [
+      {
+        "id": "mask_fatigue_debuff",
+        "durationSeconds": 3.0,
+        "grantedTags": ["Debuff.MaskFatigue"]
+      }
+    ],
+    "visualPresetId": "vfx_hollow_mask"
+  },
+  {
+    "id": "layer_base_hollow",
+    "displayName": "Base Hollow",
+    "priority": "BaseRace",
+    "grantedTags": ["Race.Hollow"],
+    "requiresReiatsu": false,
+    "hotbarOverrides": {
+      "Attack1": "shinigami_senmaioroshi",
+      "Attack2": "hollow_bala",
+      "Attack3": "hollow_cero"
+    }
+  },
+  {
+    "id": "layer_base_arrancar",
+    "displayName": "Arrancar Sealed Zanpakuto",
+    "priority": "BaseRace",
+    "grantedTags": ["Race.Arrancar"],
+    "requiresReiatsu": false,
+    "hotbarOverrides": {
+      "Attack1": "shinigami_iai_flash_draw",
+      "Attack2": "hollow_bala",
+      "Attack3": "hollow_cero",
+      "Defense1": "arrancar_hierro_harden",
+      "Defense2": "hoho_shunpo",
+      "ProgressiveRelease": "arrancar_toggle_resurreccion"
+    },
+    "persistentEffects": [
+      {
+        "id": "arrancar_innate_hierro",
+        "modifiers": [{ "attribute": "HierroArmor", "operation": "FlatAdd", "value": 0.20 }]
+      }
+    ]
+  },
+  {
+    "id": "layer_arrancar_resurreccion",
+    "displayName": "Resurreccion",
+    "priority": "ReleaseTier1",
+    "grantedTags": ["Form.Release.Tier1.Resurreccion"],
+    "hotbarOverrides": {
+      "Attack3": "hollow_cero",
+      "Attack4": "bankai_kuroi_getsuga"
+    },
+    "onEnterEffects": [
+      { "id": "resurreccion_heal_25", "instantHealPercentMaxHp": 0.25 }
+    ],
+    "persistentEffects": [
+      {
+        "id": "resurreccion_buffs",
+        "modifiers": [
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.35 },
+          { "attribute": "HierroArmor", "operation": "FlatAdd", "value": 0.10 },
+          { "attribute": "ReiatsuDrainPerSec", "operation": "FlatAdd", "value": 4.0 }
+        ]
+      }
+    ],
+    "visualPresetId": "vfx_resurreccion"
+  },
+  {
+    "id": "layer_base_quincy",
+    "displayName": "Quincy Marksman",
+    "priority": "BaseRace",
+    "grantedTags": ["Race.Quincy"],
+    "requiresReiatsu": false,
+    "hotbarOverrides": {
+      "Attack1": "quincy_heilig_pfeil",
+      "Attack2": "quincy_seele_schneider",
+      "Attack4": "kido_hado_63_raikoho",
+      "Defense1": "quincy_blut_vene",
+      "Defense2": "quincy_blut_arterie",
+      "ProgressiveRelease": "quincy_toggle_vollstandig"
+    }
+  },
+  {
+    "id": "layer_quincy_vollstandig",
+    "displayName": "Quincy: Vollstandig",
+    "priority": "ReleaseTier2",
+    "grantedTags": ["Form.Release.Tier2.Vollstandig"],
+    "locomotionProfile": "Flight3D",
+    "hotbarOverrides": {
+      "Attack1": "quincy_heilig_pfeil",
+      "Attack2": "PASSTHROUGH"
+    },
+    "persistentEffects": [
+      {
+        "id": "vollstandig_buffs",
+        "modifiers": [
+          { "attribute": "MoveSpeed", "operation": "PercentMult", "value": 1.40 },
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.30 },
+          { "attribute": "ReiatsuDrainPerSec", "operation": "FlatAdd", "value": 5.0 }
+        ]
+      }
+    ],
+    "visualPresetId": "vfx_vollstandig_wings"
+  }
+]

@@ -1,0 +1,30 @@
+# Godot 4 + .NET / C#
+.godot/
+game/.godot/
+*.import
+!*.gdshader
+*.translation
+export_presets.cfg
+
+# .NET build artifacts
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local private saves & secrets
+saves/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local

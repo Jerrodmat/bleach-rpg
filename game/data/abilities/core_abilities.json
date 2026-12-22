@@ -1,0 +1,325 @@
+[
+  {
+    "id": "shinigami_iai_flash_draw",
+    "displayName": "Iai: Flash-Draw",
+    "description": "High-speed unsheathe dash slash with strong sword clash priority.",
+    "primitive": "MeleeComboChain",
+    "pillarTags": ["Pillar.Zanjutsu"],
+    "abilityTags": ["Ability.Melee", "School.Zanjutsu"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 8 }],
+    "cooldownSeconds": 3.0,
+    "timing": { "windupTicks": 8, "activeTicks": 10, "recoveryTicks": 12, "cancelableAtRecoveryTick": 4 },
+    "clashConfig": { "clashType": "Sword", "weightTier": 2, "baseClashPower": 115 },
+    "payloadEffects": [{ "id": "dmg_iai", "instantDamage": 110, "instantPostureDamage": 28 }],
+    "masteryXp": { "onCast": 2, "onHit": 4, "onPerfectTiming": 8 }
+  },
+  {
+    "id": "shinigami_senmaioroshi",
+    "displayName": "Senmaioroshi",
+    "description": "Rapid 3-hit vertical/horizontal Zanjutsu flurry that shreds guard posture.",
+    "primitive": "MeleeComboChain",
+    "pillarTags": ["Pillar.Zanjutsu"],
+    "abilityTags": ["Ability.Melee"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 12 }],
+    "cooldownSeconds": 5.0,
+    "timing": { "windupTicks": 6, "activeTicks": 16, "recoveryTicks": 14, "cancelableAtRecoveryTick": 6 },
+    "clashConfig": { "clashType": "Sword", "weightTier": 1, "baseClashPower": 100 },
+    "payloadEffects": [{ "id": "dmg_senmai", "instantDamage": 135, "instantPostureDamage": 42 }],
+    "masteryXp": { "onCast": 2, "onHit": 5, "onPerfectTiming": 8 }
+  },
+  {
+    "id": "kido_hado_31_shakkaho",
+    "displayName": "Hado #31: Shakkaho",
+    "description": "Chant-Mastery crimson fireball: tap for instant 75% Eishohaki, or hold to chant up to 130% power.",
+    "primitive": "HoldChargeModulated",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Kido", "School.Kido.Hado"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 18 }],
+    "cooldownSeconds": 4.5,
+    "timing": { "windupTicks": 6, "activeTicks": 12, "recoveryTicks": 10, "cancelableAtRecoveryTick": 4 },
+    "chargeProfile": {
+      "tapThresholdSeconds": 0.20,
+      "moveSpeedMultiplierWhileCharging": 0.45,
+      "poiseThreshold": 35,
+      "tiers": [
+        { "holdSeconds": 0.0, "powerMultiplier": 0.75, "bonusTags": ["Kido.Eishohaki"], "audioCueId": "kido_tap" },
+        { "holdSeconds": 0.9, "powerMultiplier": 1.00, "bonusTags": [], "audioCueId": "kido_mid_chant" },
+        { "holdSeconds": 1.8, "powerMultiplier": 1.30, "bonusTags": ["Kido.FullChant", "GuardBreak"], "audioCueId": "kido_full_chant" }
+      ]
+    },
+    "payloadEffects": [{ "id": "dmg_shakkaho", "instantDamage": 145, "instantPostureDamage": 35 }],
+    "masteryXp": { "onCast": 3, "onHit": 6, "onPerfectTiming": 10 }
+  },
+  {
+    "id": "kido_hado_63_raikoho",
+    "displayName": "Hado #63: Raikoho",
+    "description": "Heavy golden lightning cannon beam capable of initiating Beam Clashes against Ceros and Quincy arrows.",
+    "primitive": "ChanneledBeam",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Beam", "Ability.Kido", "Beam.ClashEligible"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 28 }],
+    "cooldownSeconds": 9.0,
+    "timing": { "windupTicks": 12, "activeTicks": 30, "recoveryTicks": 14, "cancelableAtRecoveryTick": 6 },
+    "clashConfig": { "clashType": "Beam", "weightTier": 2, "baseClashPower": 130 },
+    "payloadEffects": [{ "id": "dmg_raikoho", "instantDamage": 210, "instantPostureDamage": 50 }],
+    "masteryXp": { "onCast": 4, "onHit": 8, "onPerfectTiming": 12 }
+  },
+  {
+    "id": "kido_bakudo_81_danku",
+    "displayName": "Bakudo #81: Danku",
+    "description": "Summons a translucent rectangular Reishi wall that blocks projectiles and beams.",
+    "primitive": "BarrierAndZone",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Kido", "School.Kido.Bakudo"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 20 }],
+    "cooldownSeconds": 10.0,
+    "timing": { "windupTicks": 4, "activeTicks": 18, "recoveryTicks": 8, "cancelableAtRecoveryTick": 3 },
+    "payloadEffects": [
+      {
+        "id": "buff_danku",
+        "durationSeconds": 2.5,
+        "grantedTags": ["State.Barrier.Danku"],
+        "modifiers": [{ "attribute": "DamageMitigation", "operation": "FlatAdd", "value": 0.55 }]
+      }
+    ]
+  },
+  {
+    "id": "hoho_shunpo",
+    "displayName": "Shunpo (Flash Step)",
+    "description": "Instant directional blink with i-frames; favors the escaper against pending strikes and leaves a Zanzo afterimage.",
+    "primitive": "DirectionalDash",
+    "pillarTags": ["Pillar.Hoho"],
+    "abilityTags": ["Ability.Dash"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.GuardBroken", "State.Combat.Clashing"],
+    "ignoreBlockingTags": ["State.Combat.Recovery", "State.Combat.Chanting"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 6 }],
+    "cooldownSeconds": 1.2,
+    "timing": { "windupTicks": 1, "activeTicks": 8, "recoveryTicks": 2, "cancelableAtRecoveryTick": 1 }
+  },
+  {
+    "id": "kido_kaido_heal",
+    "displayName": "Kaido (Healing Kido)",
+    "description": "Converts Reiatsu into immediate HP recovery.",
+    "primitive": "BarrierAndZone",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Kido", "Ability.Heal"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 22 }],
+    "cooldownSeconds": 12.0,
+    "timing": { "windupTicks": 10, "activeTicks": 12, "recoveryTicks": 8, "cancelableAtRecoveryTick": 4 },
+    "payloadEffects": [{ "id": "heal_kaido", "instantHealPercentMaxHp": 0.20 }]
+  },
+  {
+    "id": "shikai_getsuga_tensho",
+    "displayName": "Getsuga Tensho",
+    "description": "Condensed crescent Reiatsu wave fired from a released Zanpakuto.",
+    "primitive": "ProjectileVolley",
+    "pillarTags": ["Pillar.Zanjutsu", "Pillar.Arts"],
+    "abilityTags": ["Ability.Beam", "Beam.ClashEligible"],
+    "requiredTags": ["Form.Release.Tier1"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 20 }],
+    "cooldownSeconds": 5.0,
+    "timing": { "windupTicks": 8, "activeTicks": 14, "recoveryTicks": 10, "cancelableAtRecoveryTick": 4 },
+    "clashConfig": { "clashType": "Beam", "weightTier": 2, "baseClashPower": 145 },
+    "payloadEffects": [{ "id": "dmg_getsuga", "instantDamage": 195, "instantPostureDamage": 45 }]
+  },
+  {
+    "id": "bankai_kuroi_getsuga",
+    "displayName": "Black Getsuga (Tensa Zangetsu)",
+    "description": "Hyper-compressed Bankai crimson-black slash wave with Tier-3 clash priority.",
+    "primitive": "ChanneledBeam",
+    "pillarTags": ["Pillar.Zanjutsu", "Pillar.Arts"],
+    "abilityTags": ["Ability.Beam", "Beam.ClashEligible"],
+    "requiredTags": ["Form.Release.Tier2"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 32 }],
+    "cooldownSeconds": 7.5,
+    "timing": { "windupTicks": 6, "activeTicks": 20, "recoveryTicks": 10, "cancelableAtRecoveryTick": 4 },
+    "clashConfig": { "clashType": "Beam", "weightTier": 3, "baseClashPower": 190 },
+    "payloadEffects": [{ "id": "dmg_black_getsuga", "instantDamage": 290, "instantPostureDamage": 70 }]
+  },
+  {
+    "id": "toggle_release_shikai",
+    "displayName": "Release: Shikai",
+    "description": "Unleashes Shikai, swapping Attack Slots 1-2 and boosting Zanjutsu power.",
+    "primitive": "TransformationLayer",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Transform"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.Clashing"],
+    "transformationLayerId": "layer_shikai_zangetsu",
+    "cooldownSeconds": 1.0
+  },
+  {
+    "id": "toggle_release_bankai",
+    "displayName": "Release: Bankai",
+    "description": "Unleashes Bankai with continuous Reiatsu drain and Domain/Clad upgrades.",
+    "primitive": "TransformationLayer",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Transform"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.Clashing"],
+    "transformationLayerId": "layer_bankai_tensa",
+    "cooldownSeconds": 1.5
+  },
+  {
+    "id": "vaizard_activate_hollow_mask",
+    "displayName": "Hollowfication (Hollow Mask)",
+    "description": "Instant 1-frame recovery-cancel Hollow Mask overlay (+25% ATK, +20% speed, Cero overrides).",
+    "primitive": "TransformationLayer",
+    "pillarTags": ["Pillar.Hakuda", "Pillar.Arts"],
+    "abilityTags": ["Ability.Transform", "Ability.HollowArt"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.GuardBroken", "State.Combat.Clashing", "Debuff.MaskFatigue"],
+    "ignoreBlockingTags": ["State.Combat.Recovery", "State.Combat.Busy"],
+    "cancelsAbilitiesWithTags": ["Ability.Melee"],
+    "transformationLayerId": "layer_vaizard_hollow_mask",
+    "cooldownSeconds": 0.5
+  },
+  {
+    "id": "hollow_cero",
+    "displayName": "Cero",
+    "description": "Signature crimson Hollow Reiatsu beam capable of Beam Clashes.",
+    "primitive": "ChanneledBeam",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Beam", "Ability.HollowArt", "Beam.ClashEligible"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 22 }],
+    "cooldownSeconds": 6.0,
+    "timing": { "windupTicks": 12, "activeTicks": 26, "recoveryTicks": 12, "cancelableAtRecoveryTick": 5 },
+    "clashConfig": { "clashType": "Beam", "weightTier": 2, "baseClashPower": 140 },
+    "payloadEffects": [{ "id": "dmg_cero", "instantDamage": 185, "instantPostureDamage": 48 }]
+  },
+  {
+    "id": "hollow_bala",
+    "displayName": "Bala",
+    "description": "Hardened Reiatsu blast 20x faster than Cero for rapid combo extensions.",
+    "primitive": "ProjectileVolley",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.HollowArt"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 10 }],
+    "cooldownSeconds": 2.5,
+    "timing": { "windupTicks": 3, "activeTicks": 8, "recoveryTicks": 6, "cancelableAtRecoveryTick": 2 },
+    "payloadEffects": [{ "id": "dmg_bala", "instantDamage": 80, "instantPostureDamage": 22 }]
+  },
+  {
+    "id": "arrancar_hierro_harden",
+    "displayName": "Hierro Harden",
+    "description": "Maximizes steel-skin density for 2s, reflecting 15% of melee damage.",
+    "primitive": "BarrierAndZone",
+    "pillarTags": ["Pillar.Hakuda"],
+    "abilityTags": ["Ability.HollowArt"],
+    "blockedByTags": ["State.Combat.Hitstun"],
+    "costs": [{ "attribute": "Reiatsu", "amount": 15 }],
+    "cooldownSeconds": 8.0,
+    "timing": { "windupTicks": 2, "activeTicks": 10, "recoveryTicks": 4, "cancelableAtRecoveryTick": 1 },
+    "payloadEffects": [
+      {
+        "id": "buff_hierro_harden",
+        "durationSeconds": 2.0,
+        "grantedTags": ["State.Combat.HyperArmor", "Stance.Hierro.Harden"],
+        "modifiers": [
+          { "attribute": "HierroArmor", "operation": "FlatAdd", "value": 0.25 },
+          { "attribute": "HierroReflectPct", "operation": "FlatAdd", "value": 0.15 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "arrancar_toggle_resurreccion",
+    "displayName": "Resurreccion",
+    "description": "Releases sealed Hollow power: instantly heals 25% Max HP and unlocks Cero Oscuras.",
+    "primitive": "TransformationLayer",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Transform", "Ability.HollowArt"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.Clashing"],
+    "transformationLayerId": "layer_arrancar_resurreccion",
+    "cooldownSeconds": 2.0
+  },
+  {
+    "id": "quincy_blut_vene",
+    "displayName": "Blut Vene (Defense Toggle)",
+    "description": "Channels Reishi into veins for +35% mitigation (-15% ATK). Mutually exclusive with Blut Arterie.",
+    "primitive": "ToggleStance",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Quincy", "Stance.Blut"],
+    "blockedByTags": ["State.Combat.Hitstun"],
+    "cancelsAbilitiesWithTags": ["Stance.Blut"],
+    "grantsOwnerTagsWhileActive": ["Stance.Blut.Vene"],
+    "stanceGroupTag": "Stance.Blut",
+    "swapIcdSeconds": 0.35,
+    "payloadEffects": [
+      {
+        "id": "stance_blut_vene",
+        "modifiers": [
+          { "attribute": "DamageMitigation", "operation": "FlatAdd", "value": 0.35 },
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 0.85 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "quincy_blut_arterie",
+    "displayName": "Blut Arterie (Offense Toggle)",
+    "description": "Boosts Attack Power by +30% (-15% mitigation). Mutually exclusive with Blut Vene.",
+    "primitive": "ToggleStance",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Quincy", "Stance.Blut"],
+    "blockedByTags": ["State.Combat.Hitstun"],
+    "cancelsAbilitiesWithTags": ["Stance.Blut"],
+    "grantsOwnerTagsWhileActive": ["Stance.Blut.Arterie"],
+    "stanceGroupTag": "Stance.Blut",
+    "swapIcdSeconds": 0.35,
+    "payloadEffects": [
+      {
+        "id": "stance_blut_arterie",
+        "modifiers": [
+          { "attribute": "AttackPower", "operation": "PercentMult", "value": 1.30 },
+          { "attribute": "DamageMitigation", "operation": "FlatAdd", "value": -0.15 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "quincy_heilig_pfeil",
+    "displayName": "Heilig Pfeil Volley",
+    "description": "Fires a tight volley of 5 Reishi arrows while strafing.",
+    "primitive": "ProjectileVolley",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Quincy"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reishi", "amount": 10 }],
+    "cooldownSeconds": 2.0,
+    "timing": { "windupTicks": 5, "activeTicks": 10, "recoveryTicks": 8, "cancelableAtRecoveryTick": 3 },
+    "payloadEffects": [{ "id": "dmg_heilig", "instantDamage": 105, "instantPostureDamage": 20 }]
+  },
+  {
+    "id": "quincy_seele_schneider",
+    "displayName": "Seele Schneider Slash",
+    "description": "Vibrating Reishi blade slash enabling Quincy melee sword clashes.",
+    "primitive": "MeleeComboChain",
+    "pillarTags": ["Pillar.Zanjutsu", "Pillar.Arts"],
+    "abilityTags": ["Ability.Melee", "Ability.Quincy"],
+    "blockedByTags": ["State.Combat.Busy"],
+    "costs": [{ "attribute": "Reishi", "amount": 8 }],
+    "cooldownSeconds": 3.0,
+    "timing": { "windupTicks": 6, "activeTicks": 10, "recoveryTicks": 10, "cancelableAtRecoveryTick": 4 },
+    "clashConfig": { "clashType": "Sword", "weightTier": 2, "baseClashPower": 115 },
+    "payloadEffects": [{ "id": "dmg_seele", "instantDamage": 115, "instantPostureDamage": 30 }]
+  },
+  {
+    "id": "quincy_toggle_vollstandig",
+    "displayName": "Quincy: Vollstandig",
+    "description": "Manifests Reishi wings and Halo, unlocking 3D Flight and max Reishi absorption.",
+    "primitive": "TransformationLayer",
+    "pillarTags": ["Pillar.Arts"],
+    "abilityTags": ["Ability.Transform", "Ability.Quincy"],
+    "blockedByTags": ["State.Combat.Hitstun", "State.Combat.Clashing"],
+    "transformationLayerId": "layer_quincy_vollstandig",
+    "cooldownSeconds": 2.0
+  }
+]

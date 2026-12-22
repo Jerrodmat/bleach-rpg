@@ -1,0 +1,22 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/Gate0SandboxController.cs" id="1_sandbox"]
+[ext_resource type="Script" path="res://scripts/net/UnifiedServerBootstrap.cs" id="2_net"]
+[ext_resource type="Script" path="res://scripts/realms/RealmManager.cs" id="3_realms"]
+[ext_resource type="Script" path="res://scripts/ui/CombatHud.cs" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/audio/ProceduralAnimeAudio.cs" id="5_audio"]
+
+[node name="Gate0Main" type="Node"]
+script = ExtResource("1_sandbox")
+
+[node name="UnifiedServerBootstrap" type="Node" parent="."]
+script = ExtResource("2_net")
+
+[node name="RealmManager" type="Node" parent="."]
+script = ExtResource("3_realms")
+
+[node name="CombatHud" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+
+[node name="ProceduralAnimeAudio" type="Node" parent="."]
+script = ExtResource("5_audio")

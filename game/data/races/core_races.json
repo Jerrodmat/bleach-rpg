@@ -1,0 +1,53 @@
+[
+  {
+    "id": "shinigami",
+    "displayName": "Shinigami (Soul Reaper)",
+    "faction": "SoulSociety",
+    "baseLayerId": "layer_base_shinigami",
+    "tier1ReleaseLayerId": "layer_shikai_zangetsu",
+    "tier2ReleaseLayerId": "layer_bankai_tensa",
+    "overlayLayerId": "layer_vaizard_hollow_mask",
+    "baseAttributes": {
+      "MaxHealth": 1000,
+      "Health": 1000,
+      "MaxReiatsu": 120,
+      "Reiatsu": 120,
+      "AttackPower": 100,
+      "ClashPoise": 1.05
+    },
+    "innateTags": ["Faction.SoulSociety"]
+  },
+  {
+    "id": "arrancar",
+    "displayName": "Arrancar",
+    "faction": "HuecoMundo",
+    "baseLayerId": "layer_base_arrancar",
+    "tier1ReleaseLayerId": "layer_arrancar_resurreccion",
+    "baseAttributes": {
+      "MaxHealth": 1150,
+      "Health": 1150,
+      "MaxReiatsu": 110,
+      "Reiatsu": 110,
+      "AttackPower": 105,
+      "ClashPoise": 1.10
+    },
+    "innateTags": ["Faction.HuecoMundo"]
+  },
+  {
+    "id": "quincy",
+    "displayName": "Quincy",
+    "faction": "Wandenreich",
+    "baseLayerId": "layer_base_quincy",
+    "tier2ReleaseLayerId": "layer_quincy_vollstandig",
+    "baseAttributes": {
+      "MaxHealth": 920,
+      "Health": 920,
+      "MaxReiatsu": 100,
+      "Reiatsu": 100,
+      "MaxReishi": 140,
+      "Reishi": 140,
+      "AttackPower": 105
+    },
+    "innateTags": ["Faction.Wandenreich"]
+  }
+]
