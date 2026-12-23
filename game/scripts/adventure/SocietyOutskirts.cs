@@ -4,6 +4,8 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    partial void EastFoothillLotForQa(Vector2I key,int sx,int sz,int roll,int band);
+
     private void Outskirts(Vector2I key,int x,int z)
     {
         int band=Math.Max(Math.Abs(key.X),Math.Abs(key.Y));
@@ -18,6 +20,7 @@ public partial class WorldArt
             int face=sx==sz?-sx:sz>0?2:0;
             Lot(px,pz,face);
             int roll=townRoll.Next(10);
+            EastFoothillLotForQa(key,sx,sz,roll,band);
             if(roll<band-2)
             {
                 if(roll%2==0)

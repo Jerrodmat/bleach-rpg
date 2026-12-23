@@ -112,7 +112,7 @@ public partial class WorldArt
         Lot(cx,cz);
         PowerLine(core);
         Lot(0,0);
-        FinishKarakuraDetail();
+        FinishKarakuraDetail(core);
         FinishArcadeFacades();
         FinishArcadeUpper();
         FinishTownTrees();

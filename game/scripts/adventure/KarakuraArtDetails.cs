@@ -30,10 +30,10 @@ public partial class WorldArt
         DetailPart((a+b)*.5f,new(w,line.Length(),w),axis,tone);
     }
 
-    private void FinishKarakuraDetail()
+    private void FinishKarakuraDetail(bool core)
     {
         if(streetDetails.Count==0)return;
-        Flush();
+        Flush(coreArchitecture:core);
         _instances[0].AddRange(streetDetails);
         streetDetails.Clear();
         int first=_solid.GetChildCount();

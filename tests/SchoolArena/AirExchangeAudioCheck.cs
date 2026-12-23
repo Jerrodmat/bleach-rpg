@@ -29,6 +29,10 @@ public partial class Expedition
     {
         const float dt=1f/60f;
         bool baseline=OS.GetCmdlineUserArgs().Contains("baseline");
+        // Current pre-AUDIO48 source had the real material-specific
+        // windups but no player-contact audio. Keep the old --baseline
+        // movement comparator independently runnable.
+        bool contactBaseline=baseline||OS.GetCmdlineUserArgs().Contains("contact-baseline");
         int exit=0;
         string label="setup";
         static void Need(bool ok,string why){if(!ok)throw new InvalidOperationException(why);}
@@ -61,13 +65,71 @@ public partial class Expedition
                 if(streamIds.TryGetValue(voice,out ulong prev))Need(prev==id,"Prewarmed audio resource rebuilt");
                 else streamIds[voice]=id;
             }
-            int sample=0;
-            foreach(var (form,school,active,playerAttacks) in new (int,string,bool,bool)[]{
-                (1,"",false,true),(2,"",false,true),(3,"",false,true),(4,"",false,true),
-                (5,"Blue Prowler",false,true),(5,"Blue Prowler",true,true),(5,"Flood Shark",true,true),
-                (2,"",false,false)})
+            // Same exact already-prewarmed AUDIO32 physical materials.
+            // The old source can reconstruct them for a purely read-only
+            // comparator; no production resource is constructed here.
+            byte[][] materials=[
+                InkAcceptedContactCue.Blade(bank[new(Voice.Slash,false,false,false,0)],bank[new(Voice.Impact,false,false,false,0)]),
+                bank[new(Voice.BasicArrowImpact,false,false,false,0)],
+                bank[new(Voice.BasicClawImpact,false,false,false,0)],
+                bank[new(Voice.BasicFistImpact,false,false,false,0)]
+            ];
+            string[] expected=[
+                "cba5729556022f0cb96e7046fbb3e8c6095fc1dfc1bcc0349572cb4d99d016ba",
+                "c1aebf06c2910f9d67e5e2d6ea8b18dab8673f6e95d1aa758bbd5daa1b7a17c7",
+                "d193fb8e3377060b28987f93cda930c2fd5d019513fe306717e4f6b556ee27d0",
+                "3498f0dd4cdd3d32f4f520a79ab55ada8bca28954cbb312fdd30f41f38f6ff77"
+            ];
+            for(int i=0;i<materials.Length;i++)
+                Need(Convert.ToHexString(SHA256.HashData(materials[i])).ToLowerInvariant()==expected[i],"Exact physical source "+i);
+            var contactIds=new Dictionary<int,ulong>();
+            int positiveContacts=0;
+            AudioStreamPlayer[] PhysicalContacts()=>pool.Where(p=>p.Stream is AudioStreamWav wav&&
+                materials.Any(m=>wav.Data.AsSpan().SequenceEqual(m))).ToArray();
+            void VerifyPlayerContact(int family,int beat)
             {
-                label=$"origin {form}/{school}/{active}/{playerAttacks}";
+                var contact=PhysicalContacts();
+                // The deliberate Hoho 2→5 mastery seed earns its original
+                // chime on contact three. Quincy also unlocks a Schrift
+                // on that same accepted third hit. Both independent old
+                // owners must survive exactly; they precede the new contact
+                // and invoke the existing pool's -2 dB dense-input rule.
+                var other=pool.Where(p=>p.Stream!=null&&!contact.Contains(p)).ToArray();
+                int oldVoices=beat==3?(Form==2?2:1):0;
+                Need(other.Length==oldVoices,
+                    $"Exact old progression voice count: form {Form} beat {beat}, expected {oldVoices}, actual {other.Length}");
+                bool OldChime(AudioStreamPlayer p,float pitch,float gain)=>
+                    p.Playing&&p.Stream is AudioStreamWav chime&&
+                    chime.Data.AsSpan().SequenceEqual(bank[new(Voice.Chime,false,false,false,0)])&&
+                    chime.MixRate==44100&&!chime.Stereo&&chime.Format==AudioStreamWav.FormatEnum.Format16Bits&&
+                    Mathf.IsEqualApprox(p.PitchScale,pitch)&&Mathf.IsEqualApprox(p.VolumeDb,gain);
+                if(beat==3)
+                {
+                    Need(other.Count(p=>OldChime(p,1,-5))==1,"Exact old mastery chime and gain");
+                    if(Form==2)Need(other.Count(p=>OldChime(p,1.4f,-9))==1,"Exact old Schrift unlock chime and gain");
+                }
+                if(contactBaseline){Need(contact.Length==0,"Previously silent actual player-contact control");return;}
+                float expectedGain=oldVoices==2?-11f:-9f;
+                Need(contact.Length==1&&contact[0].Playing&&contact[0].Stream is AudioStreamWav wav&&
+                    wav.Data.AsSpan().SequenceEqual(materials[family])&&wav.MixRate==44100&&!wav.Stereo&&
+                    wav.Format==AudioStreamWav.FormatEnum.Format16Bits&&
+                    Mathf.IsEqualApprox(contact[0].PitchScale,beat==3?.78f:1.1f)&&
+                    Mathf.IsEqualApprox(contact[0].VolumeDb,expectedGain),
+                    $"One actual accepted physical contact at original material pitch and exact pool gain: form {Form} beat {beat}, expected {expectedGain}, " +
+                    $"count {contact.Length}, gains {string.Join(",",contact.Select(p=>p.VolumeDb))}");
+                var id=contact[0].Stream!.GetInstanceId();
+                if(contactIds.TryGetValue(family,out ulong prev))Need(prev==id,"Physical contact prewarm replaced");
+                else contactIds[family]=id;
+                positiveContacts++;
+                if(oldVoices==2)GD.Print($"AIR CONTACT EXACT existing mastery + Schrift chimes retained; contact pitch=.78 gain={expectedGain}");
+            }
+            int sample=0,interruptions=0;
+            foreach(var (form,school,active,playerAttacks,interrupt) in new (int,string,bool,bool,bool)[]{
+                (1,"",false,true,false),(2,"",false,true,false),(3,"",false,true,false),(4,"",false,true,false),
+                (5,"Blue Prowler",false,true,false),(5,"Blue Prowler",true,true,false),(5,"Flood Shark",true,true,false),
+                (2,"",false,false,false),(1,"",false,true,true)})
+            {
+                label=$"origin {form}/{school}/{active}/{playerAttacks}/{interrupt}";
                 string seed=ProjectSettings.GlobalizePath("user://air-exchange-"+sample+".json");
                 File.WriteAllText(seed,System.Text.Json.JsonSerializer.Serialize(new{
                     Route=form,Awakened=true,Level=8,Training=3,OriginStep=3,Realm=1,Cleared=1,
@@ -122,6 +184,29 @@ public partial class Expedition
                     energy==beforeSP&&(playerAttacks?boss.NextPunish==time+5:boss.LaunchReady==time+6),
                     "Original launch path, cost and cooldown");
                 Verify(Voice.Impact,.84f,-6);
+                if(interrupt)
+                {
+                    // A real obstruction introduced AFTER native admission,
+                    // as ordinary world geometry can change during pursuit.
+                    // Its actual ray/capsule sweep ends the launch before
+                    // first impact; do not set any launch/contact flags.
+                    var obstacle=new StaticBody3D{Position=e.Victim+Vector3.Up*2.8f};
+                    obstacle.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new Vector3(8,.35f,8)}});
+                    AddChild(obstacle);await Frames(3);
+                    for(int i=0;i<45&&exchange==e;i++)
+                    {
+                        await Frames(1);time+=dt;var motion=Vector3.Zero;
+                        ClearAudio();MoveExchange(dt,ref motion);
+                        Need(PhysicalContacts().Length==0,"No physical contact in interrupted rise");
+                        if(exchange!=e)break;
+                        body.Velocity=motion;body.MoveAndSlide();
+                        ClearAudio();ResolveExchange();
+                        Need(e.Contacts==0&&PhysicalContacts().Length==0,"Native blocked path cannot emit accepted physical cue");
+                    }
+                    Need(exchange==null&&e.Contacts==0&&boss.Hp==beforeHp&&life==beforeLife,
+                        "Actual obstruction interrupted accepted launch before any HP loss");
+                    obstacle.QueueFree();await Frames(3);interruptions++;sample++;continue;
+                }
                 var step=baseline||!playerAttacks||form==1?(Voice.FlashStep,1.26f,-5f):form switch
                 {
                     2=>(Voice.StepReishi,1.26f,-7f),
@@ -163,8 +248,24 @@ public partial class Expedition
                     if(e.Contacts>contacts)
                     {
                         Need(e.Contacts==contacts+1&&(playerAttacks?boss.Hp<hp:life<playerHp),"Actual live exchange contact");
+                        float due=e.Contacts switch{1=>LaunchProgress.First,2=>LaunchProgress.Second,_=>LaunchProgress.Smash};
+                        Need(time-e.Start>=due&&time-e.Start<due+dt+.001f,"Actual original primary contact boundary");
+                        if(playerAttacks)
+                        {
+                            int family=form switch{2=>1,3=>2,4=>3,5 when claw=>2,_=>0};
+                            VerifyPlayerContact(family,e.Contacts);
+                        }
+                        else
+                        {
+                            Need(PhysicalContacts().Length==0,"Hostile exchange never owns player weapon");
+                            var hurt=pool.Where(p=>p.Stream is AudioStreamWav wav&&
+                                wav.Data.AsSpan().SequenceEqual(bank[new(Voice.Impact,false,false,false,0)])&&
+                                Mathf.IsEqualApprox(p.PitchScale,1f)&&Mathf.IsEqualApprox(p.VolumeDb,-5f)).ToArray();
+                            Need(hurt.Length==1,"Original actual independent hostile Hurt");
+                        }
                         contactCount++;
                     }
+                    else Need(PhysicalContacts().Length==0,"No invented contact in noncontact frames");
                     if(!landed&&e.Landed)
                     {
                         Verify(Voice.Impact,.58f,-3);landingCount++;
@@ -178,8 +279,10 @@ public partial class Expedition
                     $"damage={beforeHp-boss.Hp} lifeLoss={beforeLife-life:F2} start={start:F2} end={time:F2}");
                 sample++;
             }
-            Need(sample==8&&streamIds.Count==(baseline?3:9),"Actual all route/stage/hostile coverage");
-            GD.Print($"AIR EXCHANGE AUDIO {(baseline?"BASELINE":"NATIVE")} COMPLETE");
+            Need(sample==9&&interruptions==1&&streamIds.Count==(baseline?3:9),"Actual all route/stage/hostile/interruption coverage");
+            Need(contactBaseline?positiveContacts==0&&contactIds.Count==0:positiveContacts==21&&contactIds.Count==4,
+                "All 21 actual local primary contacts and four exact physical prewarms, or old silent contacts");
+            GD.Print($"AIR EXCHANGE AUDIO {(baseline?"BASELINE":"NATIVE")} COMPLETE contacts={(contactBaseline?"OLD SILENT":"EXACT NEW")} player={positiveContacts} material={contactIds.Count} interruption={interruptions}");
         }
         catch(Exception ex){GD.PushError(label+" "+ex);exit=1;}
         finally

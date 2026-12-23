@@ -251,7 +251,19 @@ public partial class Expedition
                 {
                     flow.Confirm();
                     int power=Balance.Basic(j.Power,Form,flow,beat==3?155:72);
+                    // The cinematic exchange bypasses the ordinary LMB
+                    // PendingHit owner. A real local primary HP loss is
+                    // the only accepted owner of its matching physical
+                    // weapon contact; never a windup, collider reject or
+                    // secondary target. Capture the visible weapon before
+                    // any damage/progression callback can refit it.
+                    bool audible=!Guest&&!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
+                        !duel&&!inDojo&&!j.OpeningActive&&f!=practice&&f!=bladeShadow;
+                    int priorHp=f.Hp,origin=Form;
+                    bool claw=audible&&PanteraBasicClaw;
                     ApplyDamage(0,f,power,LaunchProgress.Range);
+                    if(audible&&f.Hp<priorHp)
+                        audio.PlayAcceptedBasicContact(origin,beat,claw,false);
                     if(exchange!=e)return;
                     if(f.Hp<=0 || f.SignatureLocked){EndExchange(true);return;}
                 }

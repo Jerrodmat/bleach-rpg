@@ -20,6 +20,15 @@ public partial class WorldArt : Node3D
     // Opt-in material experiment; no weather, clock, save, renderer or network change.
     internal static bool RainAfterglowRequested=OS.GetCmdlineUserArgs().Contains("karakura-rain-afterglow");
     private bool rainAfterglow;
+    // Off until actual GPU captures demonstrate a win. Captured once per
+    // ordinary world; no save, network, graphics-tier or gameplay change.
+    internal static bool CoreSpatialBoxesRequested=OS.GetCmdlineUserArgs().Contains("--karakura-core-spatial-boxes");
+    private bool coreSpatialBoxes;
+    // Experimental immutable k0 geometry sharing. Only the ordinary town
+    // wall material is eligible; never share meshes between world owners.
+    internal static bool DistrictBoxCacheRequested=OS.GetCmdlineUserArgs().Contains("--karakura-district-box-cache");
+    private bool districtBoxCache;
+    private BoxMesh? districtWallBox;
     private bool dyeWatchWeave;
     private Basis _district = Basis.Identity;
     private StaticBody3D _solid = null!;
@@ -37,8 +46,12 @@ public partial class WorldArt : Node3D
         bool town = realm==0 && !duel;
         paintedTown=town&&PaintedTownRequested;
         rainAfterglow=town&&RainAfterglowRequested;
+        coreSpatialBoxes=town&&CoreSpatialBoxesRequested;
+        districtBoxCache=town&&DistrictBoxCacheRequested;
+        districtWallBox=null;
         dyeWatchWeave=realm==1&&!duel&&DyeWharfArt.Enabled;
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
+        eastFoothillTerrain=realm==1&&!duel&&EastFoothillTerrainRequested;
         Ground(realm,town);
         if(!duel){
             PaintBlock(Vector2I.Zero);
@@ -261,6 +274,7 @@ public partial class WorldArt : Node3D
     private void Ground(int realm,bool town)
     {
         if(town) RiverBanks();
+        else if(eastFoothillTerrain) MountEastFoothillFloor();
         else Collider(new(0,-1,0),new(2*Limit+8,2,2*Limit+8));
         var ground = realm == 1 ? new ShaderMaterial { Shader=GD.Load<Shader>("res://shaders/society_stone.gdshader") }
             : realm == 2 ? HuecoMoonGround()
@@ -422,7 +436,8 @@ public partial class WorldArt : Node3D
         }
         realmGround=ground;
         if(town)townGround=ground;
-        AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(2*Limit+260,2*Limit+260), Material = ground } });
+        if(eastFoothillTerrain) MountEastFoothillSurface(ground);
+        else AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(2*Limit+260,2*Limit+260), Material = ground } });
     }
 
     // Only Hueco instantiates this shader. Keep town/Society source and
@@ -546,69 +561,114 @@ public partial class WorldArt : Node3D
 
     private void Bush(Vector3 p,Vector3 size,string color) => Piece(2,p,size,color,new Basis(Vector3.Up,Range(0,6)));
 
-    private void Flush()
+    private void Flush(bool coreArchitecture=false)
     {
         for(int k=0;k<_instances.Length;k++)
         {
             var source = _instances[k];
             if(source.Count==0) continue;
-            PrimitiveMesh shape = k switch {
-                1 => new CylinderMesh { Height=1, RadialSegments=7, Rings=0 },
-                2 or 9 => new SphereMesh { Height=1, Radius=.5f, RadialSegments=10, Rings=5 },
-                3 => new CylinderMesh { Height=1, RadialSegments=4, Rings=0, TopRadius=.21f },
-                4 => new CylinderMesh { Height=1, RadialSegments=5, Rings=0, TopRadius=.5f, BottomRadius=.012f },
-                5 => new CylinderMesh { Height=1, RadialSegments=3, Rings=0, TopRadius=0, BottomRadius=.5f },
-                _ => new BoxMesh()
-            };
-            var material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, Roughness=.89f };
-            if(k==6)
+            PrimitiveMesh shape=districtBoxCache&&k==0&&townGround!=null
+                ? (districtWallBox??=new BoxMesh{Material=WallFinish()})
+                : MakeDistrictPrimitive(k);
+            bool coreBoxes=coreArchitecture&&k==0;
+            if(coreBoxes&&coreSpatialBoxes)
             {
-                material.ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded;
-                material.EmissionEnabled=true;
-                material.Emission=new Color("6dfff4");
-                material.EmissionEnergyMultiplier=3.2f;
+                // Geometry is already authored in world space. Keep every
+                // box whole, including anything spanning the quadrant seam;
+                // only its centre assigns ownership. One existing opaque mesh
+                // and material are shared by all nonempty groups.
+                var quadrants=new List<(Transform3D Pose,Color Tint)>[] {[],[],[],[]};
+                foreach(var row in source)
+                {
+                    int q=(row.Pose.Origin.X>=0?1:0)+(row.Pose.Origin.Z>=0?2:0);
+                    quadrants[q].Add(row);
+                }
+                for(int q=0;q<quadrants.Length;q++)
+                    if(quadrants[q].Count!=0)SubmitDistrictBatch(shape,quadrants[q],coreBoxes,q);
             }
-            if(k==5)
-            {
-                _leaves ??= new ShaderMaterial { Shader = new Shader { Code = """
-                    shader_type spatial;
-                    render_mode world_vertex_coords, diffuse_lambert_wrap, specular_disabled;
-                    void vertex() {
-                        vec3 root = MODEL_MATRIX[3].xyz;
-                        float bend = max(0.,VERTEX.y-root.y+.15);
-                        float breeze = sin(root.x*1.54+root.z*.82+TIME*2.)+.35*sin(3.5*TIME-root.z*2.4);
-                        VERTEX.x += bend*breeze*.18;
-                        VERTEX.z += bend*.065*sin(TIME+root.y);
-                        NORMAL = normalize(NORMAL+vec3(0.,1.45,0.));
-                    }
-                    void fragment() {
-                        ALBEDO = COLOR.rgb;
-                        BACKLIGHT = COLOR.rgb * .32;
-                    }
-                    """ } };
-                shape.Material=_leaves;
-            }
-            else if(region==1 && k is 0 or 1 or 3 or 7) shape.Material=SocietyFinish(k);
-            else if(region==2 && HuecoBoneArt && k is 0 or 1 or 4)shape.Material=HuecoBoneStone();
-            else if(k==2 && (water!=null||region==1)) shape.Material=TownFoliage();
-            else if(k==9)shape.Material=PaperFinish();
-            else if(k==7)shape.Material=LanternFinish();
-            else if(k==8)shape.Material=WindowFinish();
-            else if(k==0 && townGround!=null)shape.Material=WallFinish();
-            else shape.Material = material;
-            var group = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors = true, Mesh = shape, InstanceCount = source.Count
-            };
-            for (int i=0;i<source.Count;i++)
-            {
-                group.SetInstanceTransform(i,source[i].Pose);
-                group.SetInstanceColor(i,source[i].Tint);
-            }
-            _solid.AddChild(new MultiMeshInstance3D { Multimesh=group });
+            else SubmitDistrictBatch(shape,source,coreBoxes);
             source.Clear();
         }
+    }
+
+    private PrimitiveMesh MakeDistrictPrimitive(int k)
+    {
+        PrimitiveMesh shape = k switch {
+            1 => new CylinderMesh { Height=1, RadialSegments=7, Rings=0 },
+            2 or 9 => new SphereMesh { Height=1, Radius=.5f, RadialSegments=10, Rings=5 },
+            3 => new CylinderMesh { Height=1, RadialSegments=4, Rings=0, TopRadius=.21f },
+            4 => new CylinderMesh { Height=1, RadialSegments=5, Rings=0, TopRadius=.5f, BottomRadius=.012f },
+            5 => new CylinderMesh { Height=1, RadialSegments=3, Rings=0, TopRadius=0, BottomRadius=.5f },
+            _ => new BoxMesh()
+        };
+        var material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, Roughness=.89f };
+        if(k==6)
+        {
+            material.ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded;
+            material.EmissionEnabled=true;
+            material.Emission=new Color("6dfff4");
+            material.EmissionEnergyMultiplier=3.2f;
+        }
+        if(k==5)
+        {
+            _leaves ??= new ShaderMaterial { Shader = new Shader { Code = """
+                shader_type spatial;
+                render_mode world_vertex_coords, diffuse_lambert_wrap, specular_disabled;
+                void vertex() {
+                    vec3 root = MODEL_MATRIX[3].xyz;
+                    float bend = max(0.,VERTEX.y-root.y+.15);
+                    float breeze = sin(root.x*1.54+root.z*.82+TIME*2.)+.35*sin(3.5*TIME-root.z*2.4);
+                    VERTEX.x += bend*breeze*.18;
+                    VERTEX.z += bend*.065*sin(TIME+root.y);
+                    NORMAL = normalize(NORMAL+vec3(0.,1.45,0.));
+                }
+                void fragment() {
+                    ALBEDO = COLOR.rgb;
+                    BACKLIGHT = COLOR.rgb * .32;
+                }
+                """ } };
+            shape.Material=_leaves;
+        }
+        else if(region==1 && k is 0 or 1 or 3 or 7) shape.Material=SocietyFinish(k);
+        else if(region==2 && HuecoBoneArt && k is 0 or 1 or 4)shape.Material=HuecoBoneStone();
+        else if(k==2 && (water!=null||region==1)) shape.Material=TownFoliage();
+        else if(k==9)shape.Material=PaperFinish();
+        else if(k==7)shape.Material=LanternFinish();
+        else if(k==8)shape.Material=WindowFinish();
+        else if(k==0 && townGround!=null)shape.Material=WallFinish();
+        else shape.Material = material;
+        return shape;
+    }
+
+    // Unimplemented in the game assembly; the disposable native test
+    // observes the actual setter submissions, not Dummy GPU readback.
+    partial void SpatialBoxSubmittedForQa(MultiMeshInstance3D node,
+        List<(Transform3D Pose,Color Tint)> source,bool coreBoxes);
+
+    private void SubmitDistrictBatch(PrimitiveMesh shape,List<(Transform3D Pose,Color Tint)> source,
+        bool coreBoxes,int quadrant=-1)
+    {
+        var group=new MultiMesh
+        {
+            TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors=true,Mesh=shape,InstanceCount=source.Count
+        };
+        for(int i=0;i<source.Count;i++)
+        {
+            group.SetInstanceTransform(i,source[i].Pose);
+            group.SetInstanceColor(i,source[i].Tint);
+        }
+        var node=new MultiMeshInstance3D{Multimesh=group};
+        if(quadrant>=0)
+        {
+            var meshBounds=shape.GetAabb();
+            Aabb bounds=source[0].Pose*meshBounds;
+            for(int i=1;i<source.Count;i++)bounds=bounds.Merge(source[i].Pose*meshBounds);
+            node.CustomAabb=bounds.Grow(.02f);
+            node.Name=$"KarakuraCoreOpaque{quadrant}";
+        }
+        _solid.AddChild(node);
+        SpatialBoxSubmittedForQa(node,source,coreBoxes);
     }
 
     // Split bronze astrolabe held aloft by the fragments of a ruined mountaintop.

@@ -137,6 +137,8 @@ public partial class WorldArt
         });
     }
 
+    partial void EastFoothillBedForQa(StaticBody3D owner,ArrayMesh mesh,List<(Transform3D Pose,Color Tint)> beds);
+
     private void PlantBeds(ArrayMesh mesh,List<(Transform3D Pose, Color Tint)> beds)
     {
         var group=new MultiMesh
@@ -153,6 +155,7 @@ public partial class WorldArt
         {
             Multimesh=group,VisibilityRangeEnd=185,VisibilityRangeEndMargin=8,ExtraCullMargin=.2f
         });
+        EastFoothillBedForQa(_solid,mesh,beds);
         beds.Clear();
     }
 }

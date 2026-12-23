@@ -9,6 +9,8 @@ public partial class WorldArt
 
     // Nine inner cells form the walled precincts. The same axes continue
     // through all four gates into Rukongai, including the flight courses.
+    partial void EastFoothillBlockForQa(Vector2I key,List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void SocietyBlock(Vector2I key)
     {
         int x=key.X*BlockSize, z=key.Y*BlockSize;
@@ -43,6 +45,7 @@ public partial class WorldArt
         FinishGardenBeds();
         FinishStandards();
         PlantVerge(key);
+        EastFoothillBlockForQa(key,_instances);
         SpringBlockForQa(key,_instances);
         Lot(0,0);
     }
