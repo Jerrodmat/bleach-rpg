@@ -124,6 +124,11 @@ public partial class Expedition
             if(Released && id is 11 or 12 && school.Name=="Viper Reed" &&
                 ShinsoBladeArt.Enabled && from.DistanceSquaredTo(to)>.01f &&
                 audio.PlayShinsoStroke(bankai,id==12))return;
+            // The actual accepted second V already authored sixteen rising
+            // swords becoming eighty petals. Same single protected owner;
+            // all Shikai, other schools, and accepted Kageyoshi attacks stay.
+            if(id==0 && bankai && school.Name=="Orchid Rain" &&
+                audio.PlayOrchidBankaiReveal())return;
             // Zanka no Tachi's actual accepted second V has the quiet,
             // condensed charred blade, not the same expanding Shikai roar.
             if(id==0 && bankai && school.Name=="Ember Compass" && audio.PlayZankaActivation())return;

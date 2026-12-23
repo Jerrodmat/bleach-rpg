@@ -77,6 +77,7 @@ public partial class Expedition
     void TickDistrictLife(float dt)
     {
         TickTravelers(dt);
+        TickOrreryCalibration(dt);
         void Tend(Actor person,FieldSite place,float phase,float aisle=0)
         {
             var home=Center(place)+Vector3.Back*aisle;

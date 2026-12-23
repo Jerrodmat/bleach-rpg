@@ -170,7 +170,7 @@ public partial class Expedition
         bool postSignature=!Online && (j.Realm is 1 or 2) && f.SignatureUntil==0 &&
             f.Hp<=SignatureProgress.Gate(f.Max) && (j.Realm==1 || f.A.Pos.Y<.8f && body.Position.Y<.8f);
         var attack = f.Mind.Commit(j.Realm,gap,Released,f.Repositioning,dive,postSignature:postSignature,
-            allowTollCloseAnswer:TollCloseSolo(f));
+            allowTollCloseAnswer:TollCloseSolo(f),allowWardenCrossAnswer:WardenCrossSolo(f));
         // Preserve the full escape window. Quicken the reset between exchanges.
         if (f.A.Flying && attack.Move!=GuardianMove.Skyfall)
             attack = attack with { Recovery=attack.Recovery*.76f };
@@ -209,6 +209,27 @@ public partial class Expedition
     bool TollCloseSolo(Foe f)=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
         !duel&&!inDojo&&!j.OpeningActive&&!ContractActive&&!RaidActive&&!WarActive&&
         f.SignatureUntil==0&&!InFlight&&!f.A.InAir&&!f.A.Flying&&body.Position.Y<.8f&&f.A.Pos.Y<.8f;
+
+    // The late solo Warden may answer an observed lateral lane escape
+    // only while both fighters actually have grounded footing.
+    bool WardenCrossSolo(Foe f)=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
+        !duel&&!inDojo&&!j.OpeningActive&&!ContractActive&&!RaidActive&&!WarActive&&!Participating&&
+        j.Realm==1&&f.Boss&&f.Hp>0&&life>0&&f.SignatureUntil==0&&
+        f.Hp<=SignatureProgress.Gate(f.Max)&&body.IsOnFloor()&&!InFlight&&
+        !f.A.InAir&&!f.A.Flying&&body.Position.Y<.8f&&f.A.Pos.Y<.8f&&Engaged(f);
+
+    bool WardenLateralEscape(Foe f,bool inMark,bool visible)
+    {
+        if(f.AttackPlan.Move!=GuardianMove.FlashCut||inMark||!visible||!WardenCrossSolo(f)||
+            guard||dodge>0||time<evadeUntil||
+            counterTarget==f&&perfectUntil>time||!ClearTownPath(f.Takeoff,body.Position))return false;
+        var offset=body.Position-f.Mark;
+        // The player left the sides of the actual committed line, not the
+        // end, the vertical band, cover or an invulnerability window.
+        return Mathf.Abs(offset.Dot(f.StrikeAxis.Cross(Vector3.Up)))>f.AttackPlan.Width&&
+            Mathf.Abs(offset.Dot(f.StrikeAxis))<=f.AttackPlan.Depth&&
+            Mathf.Abs(offset.Y)<=f.AttackPlan.Height;
+    }
 
     void TickGuardianStrike(Foe f, float dt)
     {
@@ -282,6 +303,7 @@ public partial class Expedition
         if (reply && TracingToll)
             GD.Print($"[toll {time:F2}] volley impact={hit} guard={guard} damage={(f.Mind.Last==null?before:before-life):F1} ko={f.Mind.Last==null}");
         if (f.Mind.Last == null) return; // Knockout reset the encounter.
+        if(j.Realm==1)f.Mind.ObserveWardenFlashCut(WardenLateralEscape(f,inMark,visible));
         bool avoided = life >= before;
         if(j.Realm==0&&attack.Move==GuardianMove.Repulse)
             f.Mind.ObserveTollRepulse(TollCloseSolo(f)&&hit&&avoided&&guard&&

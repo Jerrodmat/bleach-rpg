@@ -38,7 +38,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
-    AudioStreamWav? _benihimeRestructure;
+    AudioStreamWav? _benihimeRestructure,_orchidBankaiReveal;
     readonly AudioStreamWav?[] _shinsoStroke=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _bookRewrite=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _antithesisExchange=new AudioStreamWav?[2];
@@ -200,6 +200,12 @@ public partial class ProceduralAnimeAudio : Node
             Data=InkReleaseFusion.ComposeZankaActivation(
                 _signatureStreams[new(InkSoundSynth.Voice.Flame,true,true,false,0)].Data,
                 _streams[AnimeSfxKind.BankaiBurst].Data)
+        };
+        _orchidBankaiReveal=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkOrchidBankaiRevealCue.Compose(
+                _signatureStreams[new(InkSoundSynth.Voice.Petals,true,true,false,0)].Data)
         };
         _orchidTorrent=new AudioStreamWav
         {
@@ -620,6 +626,13 @@ public partial class ProceduralAnimeAudio : Node
     {
         if(_pool.Count==0||_rimeHoldFinale==null)return false;
         PlayStream(_rimeHoldFinale,1f,-5f);
+        return true;
+    }
+
+    internal bool PlayOrchidBankaiReveal()
+    {
+        if(_pool.Count==0||_orchidBankaiReveal==null)return false;
+        PlayStream(_orchidBankaiReveal,1f,-7f,true);
         return true;
     }
 

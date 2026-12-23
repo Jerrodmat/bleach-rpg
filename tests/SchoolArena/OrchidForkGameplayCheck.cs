@@ -30,7 +30,8 @@ public partial class Expedition
         bool audioBaseline=OS.GetCmdlineUserArgs().Contains("audio-baseline");
         static string Sha(byte[] raw)=>Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
         const string shikaiRelease="fa88dcdb93261092b61db872ee82af403cce644cd557238f44ef41382b8044e0";
-        const string peakRelease="ebb4f28f60f41013dfec7a2402d4d0ecc58bb3ffd29c2e7a9b6e893444b1db8a";
+        string peakRelease=audioBaseline?"ebb4f28f60f41013dfec7a2402d4d0ecc58bb3ffd29c2e7a9b6e893444b1db8a":
+            "503e4bb7b785fb42fda1da1f657e8cf04f683ef916dc6419ac3cc2f593b8b04c";
         const string shikaiOpen="c41765d94702f03874fcb3a13058bd50540ea32e44df21195c3372208b424803";
         const string peakOpen="7cef29b3e70df5c16bcb74319e3cd6bab4ffe0b3e117fcd51110aac2dd3a2d5a";
         const string shikaiEnd="325c6b26ddc28a334e486fe1aed2ae9b5a43455841944764b6dfdcaba41abf0a";
@@ -183,7 +184,7 @@ public partial class Expedition
                 Check(Released&&!release.Bankai&&release.Remaining==ReleaseState.Duration,"actual first V");
                 if(bankai)
                 {
-                    ClearAudio();ActivateRelease();Cue(peakRelease,-7,"actual unchanged Bankai activation");
+                    ClearAudio();ActivateRelease();Cue(peakRelease,-7,"actual protected Bankai rank reveal");
                     Check(release.Remaining==ReleaseState.Duration,"actual release clock");
                 }
                 Check(Released&&release.Bankai==bankai,"actual stage selection");

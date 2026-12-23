@@ -49,6 +49,7 @@ public partial class Expedition
         }
         hunter=Sentry(DistrictLife.FirstGuard,District.Hunter,new(-4,0,-1));
         flanker=Sentry(DistrictLife.LastGuard,District.Flanker,new(4,0,1));
+        StopOrreryCalibration();
         BuildFieldArt();
         BuildMawBasinArt();
         BuildTravelers();
@@ -136,24 +137,34 @@ public partial class Expedition
             Button(list,step switch{0=>d.Action,1=>d.Recovery,_=>"Collect 60 XP and 25 coins"},()=>{
                 Close();
                 if(duel||realm!=j.Realm||NearFieldSite()!=step)return;
-                string gained=j.RecordDeed(realm,step,Calm);
-                if(gained==""){Notify("Choose a journey with Nao first.");return;}
-                if(realm==2&&step==1)world.MoonwellRescued(true);
-                Pulse(Center(Site(step))+Vector3.Up*.25f,4,cyan,.82f);
-                audio.Play(AnimeSfxKind.KidoChime,1+.14f*step,-6);
-                if(j.NextDeed<3){
-                    var next=Site(j.NextDeed);
-                    townPin=new(next.Name,Center(next));
-                    gained+="   ·   Q   "+next.Name;
-                }
-                Progress(gained);
+                if(realm==2&&step==0)StopOrreryCalibration();
+                CommitFieldDeed(realm,step);
             });
         }
         if(j.NextDeed<3&&j.NextDeed!=step)Button(list,"Mark "+Site(j.NextDeed).Name,()=>MarkField(j.NextDeed));
+        OfferOrreryCalibration(list,realm,step);
         OfferQuietRoad(list,realm,step);
         OfferIndigo(list,realm,step);
         OfferSkylineRelay(list,realm,step);
         Button(list,"District map",OpenFieldMap);
         Button(list,"Leave",Close);
+    }
+
+    // Keep the original mission effects and single durable deed in one
+    // place. The assisted conversation and the optional physical proof
+    // each validate their own actual field interaction before calling it.
+    void CommitFieldDeed(int realm,int step)
+    {
+        string gained=j.RecordDeed(realm,step,Calm);
+        if(gained==""){Notify("Choose a journey with Nao first.");return;}
+        if(realm==2&&step==1)world.MoonwellRescued(true);
+        Pulse(Center(Site(step))+Vector3.Up*.25f,4,cyan,.82f);
+        audio.Play(AnimeSfxKind.KidoChime,1+.14f*step,-6);
+        if(j.NextDeed<3){
+            var next=Site(j.NextDeed);
+            townPin=new(next.Name,Center(next));
+            gained+="   ·   Q   "+next.Name;
+        }
+        Progress(gained);
     }
 }

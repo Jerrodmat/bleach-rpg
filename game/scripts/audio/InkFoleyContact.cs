@@ -6,6 +6,9 @@ namespace BleachRpg.GodotGame.Audio;
 // Embedded 22,050-Hz mono signed little-endian samples, interpolated offline at 44.1 kHz.
 internal static partial class InkFoley
 {
+    // Read-only integer access to the existing pinned embedded metal draw
+    // for deterministic prewarming; original float foley paths unchanged.
+    internal static ReadOnlySpan<short> RankRevealMetal=>MetalSlide;
     // PCM SHA256 2956e358ace169f6ce9c12ba4d08cb4e9273a599cb8b7130d4a3977e6d0dbbbc; 5402 signed samples
     static readonly short[] MetalSlide=Decode(
         "AAD///v///8OAPv/5P/p/x4AYgACALP/+P8XAHIABQCk/xIA+/+2/0H/LAEeAaP/gP/4/h3/AP/PAJgBmwAJAL4AeQFaAGX82v1yA/EA6fxB/ekCIQaBAc35"+

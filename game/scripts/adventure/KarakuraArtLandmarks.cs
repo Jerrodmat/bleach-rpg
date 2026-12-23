@@ -154,9 +154,12 @@ public partial class WorldArt
         LitPanel(0,2.52f,5.62f,7,.14f,.37f,"ffdb87");
     }
 
+    partial void CandyShopSubmittedForQa(List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void CandyShop()
     {
         Lot(-24,20,2);
+        bool crafted=UraharaShopFrontArt.Enabled;
         B(0,5.88f,0,19,2.56f,14,"e1d5b8",true);
         B(0,2.3f,-6.86f,19,4.6f,.28f,"e9d8ad",true);
         B(0,4.07f,6.88f,19,1.06f,.24f,Wood,true);
@@ -165,8 +168,11 @@ public partial class WorldArt
             B(s*9.33f,2.3f,0,.34f,4.6f,14,"dcc59d",true);
             B(s*5.85f,1.77f,6.88f,7.3f,3.54f,.28f,Wood,true);
             B(5.98f*s,1.74f,7.14f,6.88f,2.34f,.11f,"dfad76");
-            for(int j=1;j<=8;j++)B((2.45f+.79f*j)*s,1.74f,7.22f,.081f,2.39f,.08f,Wood);
-            B(5.98f*s,1.61f,7.23f,6.94f,.1f,.09f,Wood);
+            if(!crafted)
+            {
+                for(int j=1;j<=8;j++)B((2.45f+.79f*j)*s,1.74f,7.22f,.081f,2.39f,.08f,Wood);
+                B(5.98f*s,1.61f,7.23f,6.94f,.1f,.09f,Wood);
+            }
             B(8.46f*s,1.66f,8,.26f,3.32f,.26f,Wood,true);
             B(9.45f*s,3.57f,0,.26f,7.14f,14.07f,Wood);
             B(3.29f*s,2.69f,7.73f,.09f,1.35f,.09f,Ink);
@@ -175,20 +181,21 @@ public partial class WorldArt
             for(int j=0;j<6;j++)B(s*(4.92f+j*.43f),1,7.84f,.39f,.39f,.48f,Tone("ff964c","ffe3ac","9dd0bd"));
         }
         B(0,3.3f,7.66f,20,.25f,1.68f,Wood,true);
-        B(0,3.59f,7.63f,20.36f,.23f,2.15f,Tile,false,.27f);
-        for(int j=-2;j<=2;j++)
+        if(!crafted) B(0,3.59f,7.63f,20.36f,.23f,2.15f,Tile,false,.27f);
+        if(!crafted) for(int j=-2;j<=2;j++)
         {
             float drop=Math.Abs(j)==2?.97f:.49f;
             B(j*.87f,3.25f-drop/2,7.39f,.84f,drop,.11f,Pine);
             B(j*.87f,3.34f-drop,7.46f,.84f,.062f,.05f,Plaster);
         }
         B(0,5.63f,0,19.11f,2.15f,14.18f,Wood);
-        for(int j=-5;j<=5;j++)B(j*1.66f,5.63f,0,1.51f,1.89f,14.29f,"809799");
+        if(!crafted) for(int j=-5;j<=5;j++)B(j*1.66f,5.63f,0,1.51f,1.89f,14.29f,"809799");
         B(0,5.1f,0,19.22f,.13f,14.45f,Wood);
         B(0,7.1f,0,20.61f,.32f,15.64f,Tile);
         B(0,7.4f,0,19.93f,.33f,14.8f,Rail,true);
-        for(int j=-19;j<=19;j++)
+        if(!crafted) for(int j=-19;j<=19;j++)
             B(j*.52f,3.7f,7.66f,.077f,.078f,2.12f,"516678",false,.27f);
+        if(crafted) UraharaShopFrontArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         B(0,4.54f,7.48f,5.92f,1.42f,.33f,Wood);
         B(0,4.54f,7.67f,5.61f,1.16f,.13f,Plaster);
         // 浦原商店 painted on the lintel with simple brush strokes.
@@ -213,6 +220,7 @@ public partial class WorldArt
         Stroke(3,.54f,.24f,.54f,.58f); Stroke(3,.54f,.39f,.91f,.39f);
         Stroke(3,.29f,.58f,.84f,.58f); Stroke(3,.29f,.91f,.84f,.91f); Stroke(3,.29f,.58f,.29f,.91f); Stroke(3,.84f,.58f,.84f,.91f);
         CandyShopInterior();
+        CandyShopSubmittedForQa(_instances);
     }
 
     private void CandyShopInterior()

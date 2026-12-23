@@ -74,9 +74,17 @@ internal struct GuardianMind
     public int Turns { get; private set; }
     public GuardianMove? Last { get; private set; }
     public TollOutcome Toll;
-    bool choirLeapEscaped,tollRepulseParried;
+    bool choirLeapEscaped,tollRepulseParried,wardenSideEscaped,wardenMidrangeFlashCut;
     public bool ChoirGroundAnswer { get; private set; }
     public bool TollCloseAnswer { get; private set; }
+
+    // Only a live, grounded post-Lattice midrange lane can teach this
+    // counter-pattern. The impact resolver owns the geometric observation.
+    public void ObserveWardenFlashCut(bool lateralEscape)
+    {
+        if(Last==GuardianMove.FlashCut)
+            wardenSideEscaped=wardenMidrangeFlashCut&&lateralEscape;
+    }
 
     // The live impact resolver supplies an observed, freshly accepted parry.
     // It is not a guess from held RMB or a read of a future input.
@@ -136,7 +144,7 @@ internal struct GuardianMind
     }
 
     public GuardianAttack Commit(int realm, float gap, bool released, bool followUp = false, bool dive = false,
-        bool postSignature = false,bool allowTollCloseAnswer=true)
+        bool postSignature = false,bool allowTollCloseAnswer=true,bool allowWardenCrossAnswer=false)
     {
         bool pressure = Blocking >= .45f && !(Last is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor);
         bool answer = Toll == TollOutcome.Hit || followUp || (released && !Answered);
@@ -151,6 +159,9 @@ internal struct GuardianMind
         TollCloseAnswer=allowTollCloseAnswer&&realm==0&&tollRepulseParried&&gap<3.5f&&
             !answer&&!pressure&&!dive&&!released;
         tollRepulseParried=false;
+        bool wardenMidrange=allowWardenCrossAnswer&&realm==1&&postSignature&&gap>=3.6f&&gap<6f;
+        bool wardenCrossAnswer=wardenMidrange&&wardenSideEscaped&&!answer&&!pressure&&!dive;
+        wardenSideEscaped=false; // any real next commitment consumes the observation
         Last = dive && !answer && !pressure && Last != GuardianMove.Skyfall ? GuardianMove.Skyfall : realm switch
         {
             0 => answer ? GuardianMove.Volley : pressure ? GuardianMove.Rain :
@@ -162,6 +173,7 @@ internal struct GuardianMind
                 // at their committed position; close and aerial responses
                 // retain their normal priority and timing.
                 postSignature && gap >= 6f && Last == GuardianMove.FlashCut ? GuardianMove.Binding :
+                wardenCrossAnswer ? GuardianMove.CrossCut :
                 gap < 3.6f && Last != GuardianMove.DrawCut ? GuardianMove.DrawCut : GuardianMove.FlashCut,
             2 => answer ? GuardianMove.Cero : pressure ? GuardianMove.Tremor :
                 ChoirGroundAnswer ? GuardianMove.Tremor :
@@ -169,6 +181,7 @@ internal struct GuardianMind
                 Last == GuardianMove.Pounce ? GuardianMove.Cero : GuardianMove.Pounce,
             _ => throw new ArgumentOutOfRangeException(nameof(realm))
         };
+        wardenMidrangeFlashCut=wardenMidrange&&Last==GuardianMove.FlashCut;
         return GuardianAttack.For(Last.Value);
     }
 }
