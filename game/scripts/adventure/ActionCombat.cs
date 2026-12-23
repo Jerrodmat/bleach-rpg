@@ -125,8 +125,14 @@ public partial class Expedition
         // Keep remote/party prediction on its original audio route.
         bool localContact=!Online&&!duel;
         if(!localContact)audio.PlayBasicContact(Form,hit.Step,PanteraBasicClaw);
-        lastHit=hit.Target;
-        flow.Confirm();
+        // A live shield can close between the input and actual contact.
+        // The ordinary damage resolver rejects exactly these protected
+        // primaries; do not grant a confirmed link or replace the last
+        // genuine target for that local miss. Keep resolving the sweep so
+        // any legitimately accepted collateral retains its original hit.
+        bool shieldReject=localContact&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
+            (hit.Target.Boss&&hit.Target.SignatureLocked||hit.Target.IsRaid&&!RaidVulnerable(body.Position));
+        if(!shieldReject){lastHit=hit.Target;flow.Confirm();}
         ApplyDamage(0,hit.Target,hit.Power,hit.Reach,localBasicContact:localContact?hit:null);
     }
 

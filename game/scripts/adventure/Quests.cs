@@ -112,6 +112,7 @@ public partial class Expedition
                 });
             }
             OfferPassage(list);
+            OfferChroniclePaths(list,-1);
             Button(list,"Leave",Close);
         }else if(Near(boardPos)){
             int n=j.Jobs[r];

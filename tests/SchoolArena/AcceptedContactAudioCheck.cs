@@ -138,7 +138,7 @@ public partial class Expedition
                 var boss=foes.FirstOrDefault(f=>f.Boss);if(boss==null){Spawn(origin+axis*2.2f,true);boss=foes.Last();}
                 ResetBout(boss);stage=$"{sample}/shield";Press(MouseButton.Left);var blocked=pending;Need(blocked!=null&&blocked.Target==boss,"Real pending boss strike");
                 boss.SignatureUntil=time+10;Need(boss.SignatureLocked,"Real shield state");ClearAudio();time=blocked!.At;Contact();
-                Need(boss.Hp==hp&&pending==null&&flow.Confirmed,"Original shield reject/flow semantics maintained");
+                Need(boss.Hp==hp&&pending==null&&flow.Confirmed==baseline,"Original shield damage rejected; no local phantom primary confirm");
                 if(baseline){Need(Cues().Length==1,"Old false shield confirmation");Verify(oldBody,1.1f,-9,oldLen);}else Silent();
                 boss.ClearSignature();ClearAudio();
                 // Legacy blocked/defensive and body hit controls remain exact.

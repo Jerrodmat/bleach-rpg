@@ -938,9 +938,10 @@ public partial class Expedition
                 Click("Turn the stamp toward me");await Wait(4);Click("Two pulls. I’m safe.");await Wait(4);
                 Click("Send two pulls");await Wait(4);Check(j.PlatformAnswered,"actual rail answer");Close();
             }
-            // Optional dedicated native alternative test. The default smoke
+            // Optional dedicated native alternative tests. The default smoke
             // and all existing --campaign routes retain their old hunt path.
-            bool route7=args.Contains("--route7");
+            bool inverseRoute7=args.Contains("--route7-inverse");
+            bool route7=inverseRoute7||args.Contains("--route7");
             if(route7)
             {
                 stage="actual Route 7 guardian alternative";
@@ -948,15 +949,37 @@ public partial class Expedition
                     "Actual first release, chapter and unfinished hunt qualify alternate, clue still required");
                 var before=(j.Kills,j.Jobs[0],j.HollowKills,j.PatrolCount,j.StoryChapter,j.OriginStep,j.Errands[0]);
                 int coins=j.Coins;
-                await InReach(mentorPos,"Route 7 local guide");Tap(Key.J);await Wait(4);
-                Click("Local story   ·   Route 7");await Wait(4);Click("Mark Crossing");await Wait(4);
-                Check(townPin?.Point==BusPoints[0],"Actual J Route 7 existing local guide marks current stop");
+                if(inverseRoute7)
+                {
+                    stage="inverse Route 7 western clue first";
+                    await InReach(CluePos,"cracked bell");Tap(Key.E);await Wait(4);
+                    Check(!j.NeedsClue&&j.Examined[0]&&j.Coins==coins+5&&j.NextBusSite==BusSite.Crossing&&
+                        !j.BossReady&&Guardian==null,"Actual bell receipt precedes the alternate; no guardian yet");
+                    Click("Follow the last bus");await Wait(4);
+                    Click("Mark Crossing");await Wait(4);
+                    GD.Print("ROUTE7 INVERSE actual cracked bell → Follow the last bus");
+                }
+                else
+                {
+                    await InReach(mentorPos,"Route 7 local guide");Tap(Key.J);await Wait(4);
+                    Click("Local story   ·   Route 7");await Wait(4);Click("Mark Crossing");await Wait(4);
+                }
+                Check(townPin?.Point==BusPoints[0],"Actual local guide marks current crossing stop");
                 foreach(var site in new[]{BusSite.Crossing,BusSite.School,BusSite.Tea,BusSite.Clinic})
                 {
                     stage="actual Route 7 "+site;
                     await InReach(BusPoints[(int)site],stage);
                     Check(NearbyBusSite()==site&&j.NextBusSite==site,"Actual reached authored Route 7 stop "+site+" at "+body.Position);
                     bool sensed=site is BusSite.School or BusSite.Clinic;
+                    if(inverseRoute7&&site==BusSite.Clinic)
+                    {
+                        Check(busDriver is {Root.Visible:false}&&Prompt()=="Hold Q   ·   E Read the timetable",
+                            "Actual clinic Isao hidden without Q");
+                        Tap(Key.E);await Wait(4);
+                        Check(Buttons().All(b=>!b.Text.StartsWith("Share the tea"))&&j.NextBusSite==BusSite.Clinic,
+                            "Actual unsensed clinic timetable cannot offer tea or award restoration");
+                        Click("Leave");await Wait(4);
+                    }
                     if(sensed)
                     {
                         KeyState(Key.Q,true);await Wait(4);
@@ -965,21 +988,60 @@ public partial class Expedition
                     Tap(Key.E);await Wait(4);
                     if(sensed)KeyState(Key.Q,false);
                     Click(site switch{BusSite.Crossing=>"Take the ticket",BusSite.School=>"Ask about his usual drink",BusSite.Tea=>"Cold barley tea",_=>"Share the tea and see him off"});
-                    await Wait(4);Click("Continue");await Wait(4);
-                    Check((int)j.NextBusSite==(int)site+1&&!j.BossReady&&Guardian==null,"Actual next Route 7 receipt; no west clue, no guardian yet");
+                    await Wait(4);
+                    bool receiptReady=inverseRoute7&&site==BusSite.Clinic;
+                    Check((int)j.NextBusSite==(int)site+1&&j.BossReady==receiptReady&&(Guardian!=null)==receiptReady,
+                        "Actual next Route 7 receipt; guardian only when both prerequisites are earned");
+                    if(receiptReady)
+                    {
+                        var summoned=Guardian!;
+                        Check(j.Examined[0]&&summoned is {Hp:380,Max:380,WorldId:7}&&summoned.Home==new Vector3(0,0,-24),
+                            "Actual Isao's final receipt summons full-health Tollkeeper at the authored north road");
+                        Check(Buttons().All(b=>!b.Text.StartsWith("Mark the cracked bell")),
+                            "Actual final receipt does not send player back to the bell");
+                        Click("Mark the north road");await Wait(4);
+                        Check(townPin?.Point==summoned.Home&&ReferenceEquals(Guardian,summoned),
+                            "Actual final receipt marks the real summoned guardian home");
+                        GD.Print($"ROUTE7 INVERSE actual final receipt pin={townPin?.Point} guardian={summoned.Home} health={summoned.Hp}, hunts={j.Kills}/{j.Goal}");
+                    }
+                    else{Click("Continue");await Wait(4);}
                     Log("ROUTE7 "+site+" complete");
+                    if(inverseRoute7&&site==BusSite.School)
+                    {
+                        stage="inverse Route 7 archive reload at tea";
+                        var actual=ExistingCharacters().Single(x=>x.Path==characterPath);
+                        Check(!actual.Legacy&&!ReferenceEquals(actual.Journey,j)&&actual.Journey.NextBusSite==BusSite.Tea&&
+                            actual.Journey.Examined[0]&&actual.Journey.Coins==coins+5&&actual.Journey.KarakuraTrailQualified&&
+                            !actual.Journey.BossReady&&actual.Journey.Kills==before.Item1,
+                            "Actual isolated archive read preserves bell and exactly two bus clues");
+                        EnterJourney(actual.Path,actual.Journey,actual.Wardrobe);await Wait(8);
+                        Check(j.NextBusSite==BusSite.Tea&&!j.NeedsClue&&Guardian==null&&townPin==null,
+                            "Actual world reload reconstructs correct unfinished alternate, without a stale pin");
+                        await InReach(mentorPos,"resumed local Route 7 guide");Tap(Key.J);await Wait(4);
+                        Click("Local story   ·   Route 7   /   2 of 4");await Wait(4);
+                        Check(Buttons().All(b=>!b.Text.StartsWith("Mark Crossing")&&!b.Text.StartsWith("Mark School")),
+                            "Actual resumed J local guide does not send player to completed stops");
+                        Click("Mark West road vending");await Wait(4);
+                        Check(townPin?.Point==BusPoints[(int)BusSite.Tea],
+                            "Actual resumed J pins the next unfinished Tea stop");
+                        GD.Print("ROUTE7 INVERSE actual two-clue archive reload → J 2/4 → West road vending");
+                    }
                 }
-                Check(j.BusRestored&&j.KarakuraTrailComplete&&j.Coins==coins+8&&
+                Check(j.BusRestored&&j.KarakuraTrailComplete&&j.Coins==coins+8+(inverseRoute7?5:0)&&
                     before==(j.Kills,j.Jobs[0],j.HollowKills,j.PatrolCount,j.StoryChapter,j.OriginStep,j.Errands[0]),
                     "Actual Route 7 restored original 8 coins, no fake hunt, quest or mastery/progression credit");
                 var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
-                Check(receipt.BusRestored&&receipt.KarakuraTrailComplete&&!receipt.BossReady,"Actual restored bus archived before western clue");
+                Check(receipt.BusRestored&&receipt.KarakuraTrailComplete&&receipt.BossReady==inverseRoute7&&
+                    receipt.Examined[0]==inverseRoute7,"Actual restored bus and independent bell archived");
             }
-            stage="clue and hunt";
-            await InReach(CluePos,"cracked bell");Tap(Key.E);await Wait(4);Click("Continue");await Wait(4);
-            Check(!j.NeedsClue,"actual clue interaction");
+            if(!inverseRoute7)
+            {
+                stage="clue and hunt";
+                await InReach(CluePos,"cracked bell");Tap(Key.E);await Wait(4);Click("Continue");await Wait(4);
+                Check(!j.NeedsClue,"actual clue interaction");
+            }
             if(route7)Check(j.Kills<j.Goal&&j.KarakuraTrailComplete&&j.BossReady&&Guardian is {Hp:380,Max:380},
-                "Actual west clue now calls original full-health Tollkeeper without four hunts");
+                "Actual both prerequisites call original full-health Tollkeeper without four hunts");
             while(!route7&&j.Kills<j.Goal)
             {
                 var f=LivePatrol();int old=j.Kills;
@@ -1007,7 +1069,7 @@ public partial class Expedition
                 var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
                 Check(receipt.Cleared==1&&receipt.BusRestored&&!receipt.KarakuraTrailComplete&&!receipt.BossReady,
                     "Actual saved guardian aftermath and ordinary rematch gate");
-                GD.Print($"ROUTE7 GUARDIAN PASS genuine full-health Tollkeeper defeated, actual prior hunts={priorHunts}, coins={guardianCoins}->{j.Coins}, bus preserved, chapter ready, rematch unchanged");
+                GD.Print($"ROUTE7 GUARDIAN PASS order={(inverseRoute7?"bell first / archive resumed":"bus first")} genuine full-health Tollkeeper defeated, actual prior hunts={priorHunts}, coins={guardianCoins}->{j.Coins}, bus preserved, chapter ready, rematch unchanged");
             }
             Log("TOLLKEEPER DEFEATED");
 

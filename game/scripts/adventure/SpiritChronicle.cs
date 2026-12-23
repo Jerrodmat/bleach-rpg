@@ -128,7 +128,7 @@ public partial class Expedition
         string bodyText=stage switch{
             0=>site.Clue+"\n\nA faint spiritual trace leads along this road. Hold Q at the trace to listen.",
             2=>site.Clue+"\n\n"+site.Memory+"\n\n"+retry+"What does this spirit need?",
-            _=>site.Closure+"\n\nThis refuge now restores health and spirit outside combat."};
+            _=>site.Closure+"\n\nThis refuge now restores health and spirit outside combat. In quiet solo play, use its restored spirit paths to the realm gate and other earned local refuges."};
         var list=Menu("Spirit Chronicle   /   "+site.Name,bodyText);
         if(stage==0)
             Button(list,"Follow the trace",()=>{
@@ -153,6 +153,7 @@ public partial class Expedition
                     OpenChronicleSite(site);
                 });
             }
+        if(stage==3)OfferChroniclePaths(list,site.Id);
         Button(list,"Open outer atlas",OpenChronicle);
         Button(list,"Return to field",Close);
     }
@@ -186,7 +187,7 @@ public partial class Expedition
         var sites=SpiritChronicle.For(j.Realm).ToArray();
         var list=Menu("Spirit Chronicle   /   "+j.RealmName,
             $"REGION   {j.ChronicleCount(j.Realm)}/3    ·    ALL REALMS   {j.ChronicleTotal}/9\n"+
-            "Discover the roads beyond the crossing. Investigate with E, listen with Q, and interpret each memory. Restored echoes become safe refuges. Select a site to track it.");
+            "Discover the roads beyond the crossing. Investigate with E, listen with Q, and interpret each memory. Restored echoes become safe refuges and local spirit paths. Use E at a restored refuge or realm gate to travel. Select a site here to track it.");
         var atlas=new Control{CustomMinimumSize=new(0,230),MouseFilter=Control.MouseFilterEnum.Ignore};
         list.AddChild(atlas);
         atlas.Draw+=()=>{

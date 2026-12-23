@@ -75,6 +75,7 @@ public sealed partial class Journey
     internal int ChronicleCount(int realm)=>SpiritChronicle.For(realm).Count(x=>ChronicleStage(x.Id)==3);
     internal int ChronicleTotal=>SpiritChronicle.All.Count(x=>ChronicleStage(x.Id)==3);
     internal bool ChronicleOpen=>Route>0&&Awakened&&!OpeningActive;
+    internal bool ChroniclePathOpen(int id)=>ChronicleOpen&&SpiritChronicle.Find(id) is {} site&&site.Realm==Realm&&ChronicleStage(id)==3;
     internal bool AdvanceChronicle(int id,int expected)
     {
         if(!ChronicleOpen||SpiritChronicle.Find(id) is not {} site||site.Realm!=Realm||

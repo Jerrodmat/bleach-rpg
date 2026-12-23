@@ -39,6 +39,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
     AudioStreamWav? _benihimeRestructure;
+    readonly AudioStreamWav?[] _nozarashiCleaverFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _arroganteDecayFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _wolfPackFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
@@ -249,6 +250,13 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        for(int i=0;i<_nozarashiCleaverFinale.Length;i++)
+            _nozarashiCleaverFinale[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkNozarashiCleaverCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.Bone,i!=0,false,true,0)].Data,
+                    swordWind,shockPressure,i!=0)
+            };
         _beamStruggle=new AudioStreamWav
         {
             Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
@@ -813,6 +821,14 @@ public partial class ProceduralAnimeAudio : Node
     // dedicated dispatch routes. No invented lore or extra overlapping voice.
     internal bool PlaySwordSecondary(string name,string motif,bool peak,bool release,bool finisher)
     {
+        // The actual admitted Nozarashi finale is a steel cleaver, not
+        // the shared Bone family voiced for Sōō's articulated skeleton.
+        // Keep one ordinary existing owner, unchanged awakenings/openers.
+        if(name=="Wild Cleaver"&&!release&&finisher&&_nozarashiCleaverFinale[peak?1:0] is {} cleaver&&_pool.Count!=0)
+        {
+            PlayStream(cleaver,1f,-5.5f);
+            return true;
+        }
         var v=InkSoundSynth.ForSwordSecondary(name,motif,peak);
         return PlayMaterial(v,peak,release,finisher,0,release?-7f:finisher?-5.5f:-8f);
     }
