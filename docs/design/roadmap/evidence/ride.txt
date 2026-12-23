@@ -1,0 +1,86 @@
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+
+snap rail (38.9, 0, -4.95) E Inspect the rail panel 0, seven False Blank
+click ·  ·      Short, short
+snap reply (38.9, 0, -4.95) E Answer the bracelet 0, seven False Found
+click Two pulls. I’m safe.
+click Send two pulls
+snap lamp (38.9, 0, -4.95) E Read the paper lamp 0, seven False Safe
+snap bell (-34, 0, 2)  0, seven False Safe
+click Continue
+click Throw the first pitch
+click Make a wish
+click Answer the taiko
+snap bench (150, 0, -50.3) E Inspect the glove   ·   Hold Q for the sightline 3, seven False Safe
+click Call her from the stands
+click Middle seat   ·   Short, short, long
+snap wave (150, 0, -50.3) E Inspect the glove   ·   Hold Q for the sightline 3, seven True Safe
+snap danger (0, 0, -21)  3, seven True Safe
+snap ring (0, 0, -21)  3, seven True Safe
+boarding (-10, 0, -8.65) E Cross the realm gate 
+Free ride   ·   Team bus   /   Left field
+boarding (151, 0, -51.1) E Inspect the glove   ·   Hold Q for the sightline 
+Free ride   ·   Realm gate
+ROUND TRIP Ballpark
+click Follow   ·   The unwritten return   /   Division courtyard
+click Open the letter and release the butterfly
+click Make the return impression
+click Leave the sealed letter beside the lamp
+SUMMONED Warden Shino from trail 3
+Local story   ·   The wrong seal
+click Pin Division courtyard
+prompt E The wrong seal   /   Recall memory
+click Optional   ·   The wrong seal
+click Rub charcoal across both impressions
+Local story   ·   The wrong seal
+click Pin Rukongai Dye Wharf · cloth rack
+prompt E Compare the dye marks
+click The withdrawal   ·   one disc
+Local story   ·   The wrong seal
+click Pin North gate
+prompt E The wrong seal   /   Recall memory
+click Optional   ·   The wrong seal
+click Post the forgery   ·   call the relief watch
+boarding (-10, 0, -8.65) E Cross the realm gate 
+Free ride   ·   Relief watch   /   North gate
+boarding (6, 0, -182.1) E The wrong seal   /   Recall memory 
+Free ride   ·   Realm gate
+ROUND TRIP NorthGate
+click Follow   ·   Rain under bone   /   Quartz Hollow
+click Repeat the first note
+click Low
+click Repeat the two notes
+click Low
+click High
+click Play the three notes in order
+click Low
+click High
+click Middle
+SUMMONED The Bone Choir from trail 3
+Local story   ·   Shelter in the ribs
+click Pin Quartz Hollow
+prompt E Shelter in the ribs   /   Recall memory
+click Optional   ·   Shelter in the ribs
+click Scatter wet sand into the hunter’s call
+Local story   ·   Shelter in the ribs
+click Pin Leviathan Ribs
+prompt E Shelter in the ribs   /   Recall memory
+click Optional   ·   Shelter in the ribs
+click Lead the scouts south through the shadows
+Walked 0 1 Tracked
+Walked 1 2 Tracked
+Walked 2 -1 Sheltered
+Local story   ·   Shelter in the ribs
+click Pin Third rib shadow
+prompt E Speak to the scouts
+click Stand with the pack and roar
+Local story   ·   Shelter in the ribs
+click Pin Moonwell · scout marks
+prompt E Speak to the scouts
+click Pin Leviathan Ribs
+boarding (-10, 0, -8.65) E Cross the realm gate 
+Free ride   ·   Scout escort   /   Leviathan Ribs
+boarding (38, 0, -92.1) E Shelter in the ribs   /   Recall memory 
+Free ride   ·   Realm gate
+ROUND TRIP Ribs
+STAGE COMPLETE

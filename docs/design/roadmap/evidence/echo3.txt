@@ -1,0 +1,31 @@
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+
+pos=(-159, 0, -137) site=The seventh pair near=True opening=False
+Route 1 (-159, 0, -137) E The seventh pair
+click Call seven names
+click Enter her on the class roll   /   Seat 7   /   Present
+ECHO OK Six voices call the next name together. A small voice answers for herself.
+pos=(-171, 13, -150) site=A crooked north near=True opening=False
+Route 2 (-171, 13, -150) E A crooked north
+click Rotate clockwise
+click Rotate clockwise
+click Rotate clockwise
+click Leave a star for her father   /   The Archer
+ECHO OK Iori ties the loose thread to the brightest point. It holds even when the clouds come in.
+pos=(-36, 0, -77) site=The last rice ball near=True opening=False
+Route 3 (-36, 0, -77) E The last rice ball
+click Taste the salt
+click Pin the next scent
+click Pick up the rice
+click Pin the next scent
+click Lift the plum stone
+click Leave a whole bowl for the hidden cub   /   One full bowl
+ECHO OK A little snout appears. It pushes half the rice back to you.
+pos=(246, 0, -7) site=The other hand near=True opening=False
+Route 5 (246, 0, -7) E The other hand
+click Rub the front
+click Turn the plate and rub the back
+click Two hands writing in opposite directions
+click Let the second hand write first   /   A second pen
+ECHO OK You let go of the pen. In a small careful hand someone writes, ‘My turn?’
+ROUTES COMPLETE

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="960" viewBox="-192 -228 384 480">
+  <!-- Face-space threshold field. Dark planes catch the key first. -->
+  <defs>
+    <linearGradient id="skin" x1="0%" x2="100%" y1="0%" y2="0%">
+      <stop offset="0" stop-color="#242424"/>
+      <stop offset=".33" stop-color="#313131"/>
+      <stop offset=".52" stop-color="#464646"/>
+      <stop offset=".70" stop-color="#767676"/>
+      <stop offset=".88" stop-color="#c1c1c1"/>
+      <stop offset="1" stop-color="#ededed"/>
+    </linearGradient>
+    <linearGradient id="jaw" x1="0%" x2="100%" y1="0%" y2="0%">
+      <stop offset="0" stop-color="#808080"/>
+      <stop offset=".39" stop-color="#bcbcbc"/>
+      <stop offset="1" stop-color="#fbfbfb"/>
+    </linearGradient>
+  </defs>
+  <rect x="-192" y="-228" width="384" height="480" fill="url(#skin)"/>
+  <!-- Opposing temple planes, slanted brow and orbital rim. -->
+  <path fill="#bfbfbf" d="M109 -148L192 -210V12L141 25L121 20L150 -37L136 -91Z"/>
+  <path fill="#9f9f9f" d="M16 -13L88 -47L132 -44L110 -37L54 -20L22 -2Z"/>
+  <path fill="#868686" d="M-19 -12L-83 -43L-132 -39L-101 -37L-32 -11L-21 -4Z"/>
+  <path fill="#acacac" d="M44 21L81 24L121 11L95 27L61 28Z"/>
+  <!-- Zygomatic break and long angular terminator above the jaw. -->
+  <path fill="url(#jaw)" d="M161 -16L141 21L98 60L103 59L67 100L59 139L35 171L24 203L-1 239L16 253H192V-16Z"/>
+  <path fill="#dadada" d="M149 47L113 91L124 90L81 148L52 201L59 235H192V30Z"/>
+  <!-- Nose wedge, reflected edge, lip shelf and chin. -->
+  <path fill="#a7a7a7" d="M6 34L26 82L10 93L14 84Z"/>
+  <path fill="#c2c2c2" d="M-7 86L12 82L20 86L10 94L0 94Z"/>
+  <path fill="#606060" d="M-5 96L-14 87L-8 91L2 95Z"/>
+  <path fill="#979797" d="M-21 151L19 149L11 159L-12 157Z"/>
+  <path fill="#bcbcbc" d="M-69 200L-24 224L7 232L42 208L59 219L5 252L-36 246Z"/>
+</svg>

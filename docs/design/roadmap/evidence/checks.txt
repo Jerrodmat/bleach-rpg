@@ -1,0 +1,14 @@
+  BleachRpg.Core -> .\src\BleachRpg.Core\bin\Debug\net10.0\BleachRpg.Core.dll
+  BleachRpg -> .\game\.godot\mono\temp\bin\Debug\BleachRpg.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.47
+  BleachRpg.Core -> .\src\BleachRpg.Core\bin\Debug\net10.0\BleachRpg.Core.dll
+  BleachRpg.Core.Tests -> .\tests\BleachRpg.Core.Tests\bin\Debug\net10.0\BleachRpg.Core.Tests.dll
+Test run for .\tests\BleachRpg.Core.Tests\bin\Debug\net10.0\BleachRpg.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   597, Skipped:     0, Total:   597, Duration: 965 ms - BleachRpg.Core.Tests.dll (net10.0)

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bleach RPG · Soul Society in game</title>
+<style>
+:root{color-scheme:dark;--ink:#101217;--paper:#f5f0e9;--sub:#b4b7c2;--rule:#30333d;--accent:#f0bbab}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{width:min(94%,1680px);margin:auto;padding:0 0 42px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font:normal 38px/1.12 Georgia,serif;letter-spacing:-.025em}
+button,a{color:inherit;font:inherit}
+button{border:none;background:none;padding:0;cursor:pointer;line-height:1.3;transition:color .15s}
+button:hover,a:hover{color:var(--accent)}
+a{color:var(--accent);text-underline-offset:4px;text-decoration-color:#856459}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header,.brand,nav,.tools,.modes,.filelinks,footer{display:flex;align-items:center}
+header{justify-content:space-between;gap:16px;border-bottom:1px solid var(--rule);margin-bottom:28px}
+.brand{font:normal 24px Georgia,serif;gap:13px;white-space:nowrap}
+.brand span,.eyebrow,.label{font:600 11px/1.3 "Segoe UI",sans-serif;letter-spacing:.15em;text-transform:uppercase}
+.brand span{border-left:1px solid #52525b;padding-left:15px;color:var(--sub)}
+nav{gap:clamp(14px,2.25vw,44px);flex-wrap:wrap}
+nav button{color:var(--sub);font-size:15px;padding:25px 0 23px;border-bottom:2px solid transparent}
+nav [aria-pressed=true]{border-color:var(--accent);color:var(--paper)}
+#layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(292px,24.5vw,380px);gap:clamp(22px,3vw,54px);align-items:start}
+#surface{position:relative;isolation:isolate;background:#1b1c22;aspect-ratio:1.6;--pos:35%;overflow:hidden}
+#surface img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.mono img{filter:grayscale(1)}
+#slide{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:4}
+#surface:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+#bar{position:absolute;top:0;bottom:0;width:2px;left:var(--pos);transform:translateX(-50%);background:#fff9ed;box-shadow:0 0 6px #0e12285c}
+#bar:after{content:"‹ ›";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:42px;height:42px;background:var(--paper);color:#161924;text-align:center;font:23px/39px Arial;box-shadow:0 2px 12px #15162345}
+.label{position:absolute;top:13px;padding:7px 11px;color:#fff;background:#11131de0;border-radius:3px;font-size:10px;letter-spacing:.12em}
+#labelA{left:13px}#labelB{right:13px}
+#surface.portraits .label{top:auto;bottom:10px}
+.tools{justify-content:space-between;flex-wrap:wrap;gap:10px;margin:15px 0 11px;font-size:14px;color:var(--sub)}
+.modes{background:#1b1d25;border-radius:5px;padding:3px}
+.modes button{padding:7px 16px;border-radius:3px}
+.modes button[aria-pressed=true]{background:#3b3f4a;color:white}
+#gray{display:flex;align-items:center;gap:8px;padding:7px 1px}
+#gray:before{content:"";display:inline-block;width:13px;height:13px;border:1px solid;border-radius:100%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+#gray[aria-pressed=true]{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.small,.filelinks{font-size:13px;color:var(--sub)}
+.filelinks{gap:20px;margin-top:14px;flex-wrap:wrap}
+.filelinks a{color:var(--sub)}
+aside{padding-top:3px}
+.eyebrow{color:var(--accent);margin-bottom:13px}
+h1{font-size:clamp(32px,2.75vw,49px)}
+#intro{color:#d3d4db;margin:14px 0 21px;line-height:1.55}
+#passes{border-top:1px solid var(--rule)}
+#passes button{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--rule);color:var(--sub);font-size:15px}
+#passes img{width:72px;aspect-ratio:1.6;object-fit:cover;opacity:.74;border-radius:1px}
+#passes button:is(:hover,[aria-pressed=true]){color:var(--accent)}
+#passes button[aria-pressed=true] img{opacity:1;outline:1px solid var(--accent);outline-offset:2px}
+#passes button small{color:var(--sub);font-size:12px;display:block;margin-top:3px}
+#note{color:var(--sub);font-size:15px;margin-top:18px}
+#note b{color:var(--paper);font-weight:600}
+#note p{margin:0 0 16px}
+#palette{display:flex;margin:23px 0 12px}
+#palette div{flex:1;height:28px}
+#palette div span{display:block;font:11px/1.25 monospace;padding-top:35px;letter-spacing:-.04em}
+#swatches{padding:27px 0 0;font-size:12px;color:var(--sub)}
+section{border-top:1px solid var(--rule);margin-top:35px;padding:32px 0 8px}
+.reading{display:grid;grid-template-columns:1fr 1fr 1fr;gap:36px;margin-top:26px}
+.reading article{font-size:15px;color:var(--sub);max-width:60ch}
+h2{font-size:32px}h3{font-size:23px;color:var(--paper);margin-bottom:12px}
+footer{border-top:1px solid var(--rule);margin-top:30px;gap:24px;flex-wrap:wrap;padding-top:22px;font-size:14px}
+footer span{margin-left:auto;color:var(--sub)}
+#walk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#walk img{width:100%;display:block;margin-bottom:7px;aspect-ratio:1.6;object-fit:cover}
+#walk a{text-decoration:none;font-size:14px}
+@media(max-width:640px){#walk{grid-template-columns:1fr 1fr}}
+[hidden]{display:none!important}
+@media(min-width:1500px){main{width:min(92%,1620px)}aside{padding-top:12px}#intro{font-size:18px}#passes button{padding:16px 0;grid-template-columns:86px 1fr}#passes img{width:86px}#note{font-size:16px}}
+@media(max-width:1050px){header{flex-wrap:wrap;padding-top:18px;gap:4px}nav button{padding:13px 0}#layout{grid-template-columns:1fr}#passes{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}#palette{max-width:430px}#note{max-width:78ch}.reading{grid-template-columns:1fr;gap:24px}.reading article{max-width:80ch}}
+@media(max-width:600px){main{width:93%}header{margin-bottom:16px}nav{width:100%;gap:0;justify-content:space-between}nav button{font-size:12px;padding:16px 0 11px}.label{font-size:9px;top:7px;padding:6px 8px}#labelA{left:7px}#labelB{right:7px}#passes{display:block}.brand span{font-size:10px}.tools{font-size:12px}.modes button{padding:7px 10px}#bar:after{width:32px;height:32px;line-height:30px;font-size:18px}.filelinks{margin-top:9px}footer span{margin-left:0}footer{gap:15px}h2{font-size:28px}#layout{gap:23px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="30" height="30" viewBox="-18 -18 36 36" fill="#efb9a8" aria-hidden="true"><defs><path id="petal" d="M-3 -5 Q-10 -16 0 -17 Q10 -16 3 -5 L0 -4 Z"/></defs><use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="2.45"/></svg>Bleach RPG<span>Art direction</span></div>
+<nav aria-label="Studies"><button data-view="live">In game</button><button data-view="study">Study</button><button data-view="academy">Academy</button><button data-view="karakura">Karakura</button><button data-view="hueco">Hueco Mundo</button><button data-view="portraits">Portraits</button></nav>
+</header>
+<div id="layout">
+<figure>
+<div id="surface">
+<img id="right" alt=""><img id="left" alt="">
+<span class="label" id="labelA">Baseline</span><span class="label" id="labelB">Godot test</span>
+<div id="bar"></div>
+<input id="slide" aria-label="Share of the original image visible on the left" type="range" min="0" max="100" value="35">
+</div>
+<div class="tools">
+<div class="modes" aria-label="Image display"><button id="before">Baseline</button><button id="both">Split</button><button id="after">Test</button></div>
+<button id="gray" aria-pressed="false">Grayscale</button>
+</div>
+<figcaption class="small" id="caption"></figcaption>
+<div class="filelinks"><a id="source" target="_blank" rel="noopener">Open original ↗</a><a id="out" target="_blank" rel="noopener">Open study ↗</a></div>
+</figure>
+<aside>
+<div id="kind" class="eyebrow"></div>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<div id="passes"></div>
+<div id="note" aria-live="polite"></div>
+<div id="palette"></div><div id="swatches">Suggested colors for the scene</div>
+</aside>
+</div>
+<section id="walk" aria-label="Soul Society screenshots">
+<a href="live/slash.png"><img src="live/slash.png" alt="A sword technique lands in front of the torii">First hunt ↗</a>
+<a href="live/roof.png"><img src="live/roof.png" alt="View of the Academy gate across the cherry trees">Above the courtyard ↗</a>
+<a href="live/garden.png"><img src="live/garden.png" alt="Bamboo, flowering irises and a koi pond">Healing Spring ↗</a>
+<a href="live/village.png"><img src="live/village.png" alt="Dye merchants and lanterns along a country road">Rukongai ↗</a>
+</section>
+<section>
+<p class="eyebrow">Research &amp; production</p>
+<h2>What to take from Wuthering Waves</h2>
+<div class="reading">
+<article><h3>Light the player and the street together</h3>
+<p><a href="https://www.unrealengine.com/developer-interviews/exploring-the-post-apocalyptic-charm-of-asg-open-worlds-in-wuthering-waves">Kuro Games producer Solon Li</a> describes independent character lighting that tracks the world, gradients painted into materials and scene-specific color grading. Keep the face readable as the light changes. Let cloth and hair pick up the sky and the sun.</p></article>
+<article><h3>Spend detail where the camera goes</h3>
+<p>Kuro changes trees with viewing distance. Start with one carefully shaped tree over the yard. Keep the near branches modeled, then use simpler clusters and distant silhouettes. Godot supports <a href="https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html">distance-based swaps</a> and <a href="https://docs.godotengine.org/en/stable/tutorials/3d/standard_material_3d.html">shadow-casting leaf cutouts</a>.</p></article>
+<article><h3>Give the Academy a signature</h3>
+<p>Repeat the gate’s plum crest on the practice standards. Let a gust lift the cloth, stir the canopy and carry loose petals across the same strip of sunlight. Test the effect against the <a href="../../path-drain.png">timed ambush</a>. A player should see the strike coming even in the busiest frame.</p></article>
+</div>
+</section>
+<footer><a href="README.md">Technical notes &amp; sources</a><a href="study/AcademyStudy.cs">Godot study source</a><a href="prompts.md">Paintover prompts</a><span>Local visual study · Godot 4.8 Forward+</span></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const scenes = {
+  live:{
+    title:'Spring in Soul Society',
+    intro:'Follow the light from the cherry tree to Instructor Nao. Compare the playable Academy with the original game or the painting that guided the redesign.',
+    src:'live/beforeYard.png'
+  },
+  study:{
+    title:'Shin’ō Academy',
+    intro:'Follow the shadow across the practice yard. Each pass keeps the same camera, actors and poses. Choose a pass to compare it with the starting frame.',
+    src:'study/baseline.png',
+  },
+  academy:{
+    title:'Spring at the Academy',src:'../../opening-kaito.png',
+    intro:'The gate is the landmark. The instructor is the destination. Put the instructor in a break between tree shadows and carry the eye through the gate to a pale mountain ridge.',
+    notes:[['Shape the canopy','Give one old tree a long, low arm. Leave pockets of sky between sprays of pink. Use the far trees as soft masses so the nearest one feels tangible.'],['Make the roof cast a shadow','Layer tile ends over a heavy fascia, recess the plaster and let the timber brackets catch the sun. Repeat the plum crest on the gate and standards.'],['Leave the middle open','Collect petals and damp patches around the edges. Reserve sharp marks at the player’s feet for combat warnings.']],
+    colors:['25243B','636B91','C34636','E5A0AE','F5E1C9']
+  },
+  karakura:{
+    title:'After the last bell',src:'../../opening-emi.png',
+    intro:'A school the player could have attended, just after a shower. Blue sky sits in the road and the last warm light catches the clock tower. One small blue glint gives the archer away.',
+    notes:[['Give the windows depth','Recess the entrance. Put a layer of curtains behind the glass and vary a few bays with plants or a dark classroom. Keep the stair and clock as anchors.'],['Break the reflection','Let asphalt dry in irregular patches. Save the brightest reflected sky for the edges, away from the archer and the player’s feet.'],['Tell one small story','A bicycle left under the tree and a lit classroom after school are enough. Keep the street open for a dash.']],
+    colors:['252B45','55648A','84A9D6','E99972','FFDFCC']
+  },
+  hueco:{
+    title:'Under a white moon',src:'../../opening-nox.png',
+    intro:'Make the desert feel enormous and still. The sand stays white in the fiction. In moonlight most of it can read as blue-gray, with silver saved for crests, bone and the crescent.',
+    notes:[['Separate three distances','Frame the view with a dark root, keep a clear midtone behind both fighters and lower the contrast at the base of the fortress.'],['Use the ribs as a rhythm','Let their shadows cross a side dune. Keep the center path almost bare. Ground mist should drift behind the enemy.'],['Protect the tell','Give the dark coat one cool edge. Keep the strongest red on the spirit and its attack. Check the fight with the enemy directly ahead as well as offset.']],
+    colors:['0B1428','263B5D','657FA6','DDEAF5','AD304A']
+  },
+  portraits:{
+    title:'Dusk & Dawn',src:'../../soul-reaper-portraits.png',
+    intro:'Keep the black robes, the red brush circle and the contrast between the two characters. The biggest gains are at the edges of the hair, along the shoulder and inside the dark fabric.',
+    notes:[['Shape before shading','Round the transition from neck to shoulder. Taper the jaw and group the hair into broad locks with a few finer tips. Check the profile while the head turns.'],['Paint light into the materials','Use cool roots, a broken highlight along the hair and a small catchlight in the eye. Keep the upper lash sharp and the jaw line lighter.'],['Give cloth a direction','Run two or three folds away from the collar and elbow. Save narrow highlights for silk binding and the blade. Check black and ivory dyes in both worlds.']],
+    colors:['151523','36354B','9A3141','DCAB7B','EDE3D8']
+  }
+}
+const passes = [
+ ['lighting','Light & atmosphere','Sun, sky fill, fog and tone curve','The roof shadow reaches the foreground. Cool fill separates the white uniform from the stone. The pink crowns still look solid.'],
+ ['canopy','Cherry trees','Light plus branching silhouettes','Open spaces between blossom clusters let light through. A third tree casts the diagonal shadow that connects the foreground to the player.'],
+ ['materials','Finished study','Trees, paving, crests and skyline','The Academy crest replaces the lettering. Damp stone breaks up the tile grid. The three ridges behind the gate extend the view. The roofs still need depth.'],
+ ['fine','Denser foliage','Alternate take on the finished study','The older grove uses 136,122 triangles. The chosen version uses 51,216. Both keep the branch silhouette. Smaller blossoms and a different scatter change the shadow pattern.']
+]
+const comparisons = [
+ ['live/beforeYard.png','live/yard.png','Before','Courtyard','Original game and new scenery','Both captures use the same starting position. The HUD, instructor label and quest ring are hidden so you can see the shadows and rooflines.'],
+ ['academy.png','live/yard.png','Concept','Concept and game','AI paintover and Godot render','The brushwork on the left comes from the concept. On the right, the tree and gate are modeled in 3D and the painted mountains wrap the horizon.'],
+ ['live/beforePlay.png','live/start.png','Before','Player view','Opening with the HUD visible','The smaller objective leaves the right-hand blossoms and gate lantern visible. The full combat panel returns when you accept the first hunt.']
+]
+let current='live', split=35
+function position(value){
+  const p=Number(value)
+  $('slide').value=p
+  $('slide').setAttribute('aria-valuetext',p+'% '+$('before').textContent+', '+(100-p)+'% '+$('after').textContent)
+  $('surface').style.setProperty('--pos',p+'%')
+  $('bar').hidden=p===0||p===100
+  $('labelA').hidden=p*$('surface').clientWidth/100<117
+  $('labelB').hidden=(100-p)*$('surface').clientWidth/100<145
+  for(const [id,on] of [['before',p===100],['both',p>0&&p<100],['after',p===0]])$(id).setAttribute('aria-pressed',String(on))
+}
+function selectComparison(i){
+  const [left,right,label,title,,note]=comparisons[i]
+  $('left').src=$('source').href=left
+  $('right').src=$('out').href=right
+  $('source').textContent='Open '+label.toLowerCase()+' ↗'
+  $('out').textContent='Open game capture ↗'
+  $('right').alt='Playable Academy · '+title
+  $('left').alt=label+' · '+title
+  $('before').textContent=$('labelA').textContent=label
+  $('after').textContent=$('labelB').textContent='In game'
+  $('note').innerHTML='<p>'+note+'</p><a href="live/academy.mp4">Watch the in-engine preview ↗</a>'
+  Array.from($('passes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+  position(split)
+}
+function selectPass(i){
+  const [file,title,,text]=passes[i]
+  $('right').src=$('out').href='study/'+file+'.png'
+  $('right').alt='Isolated Godot render of the Academy. '+title
+  $('note').innerHTML='<p>'+text+'</p><b>Scope</b> · One still camera, no HUD. Movement and frame time remain untested.'
+  Array.from($('passes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+  if(+$('slide').value===100)position(split)
+}
+function loadView(id){
+  current=id
+  const s=scenes[id], test=id==='study', live=id==='live'
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===id)))
+  $('surface').style.aspectRatio=id==='portraits'?'1580/824':'1.6'
+  $('title').textContent=s.title
+  $('intro').textContent=s.intro
+  $('kind').textContent=live?'Godot gameplay  /  1440 × 900':test?'In-engine experiment  /  1280 × 800':'Concept art  /  AI paintover'
+  $('source').textContent='Open original ↗'
+  $('left').src=$('source').href=s.src
+  $('left').alt=(test?'Baseline without the HUD':'Project screenshot')+' · '+s.title
+  $('labelA').textContent=$('before').textContent=test?'Baseline':'Original'
+  $('labelB').textContent=test?'Godot test':'AI concept'
+  $('after').textContent=test?'Test':'Concept'
+  $('out').textContent=test?'Open render ↗':'Open concept ↗'
+  $('surface').classList.toggle('portraits',id==='portraits')
+  $('caption').textContent=test?'Drag across the image or use the arrow keys. These are Godot renders from a separate test scene.':'Drag to compare with the project screenshot. The AI paintover explores a possible direction and changes some positions and proportions.'
+  $('walk').hidden=!live
+  $('passes').hidden=!test&&!live
+  $('palette').hidden=$('swatches').hidden=test||live
+  if(test||live) buildOptions(live)
+  if(live){
+    $('caption').textContent='Drag the divider or use the arrow keys. The right image is a frame from the running game.'
+    selectComparison(0)
+  }
+  else if(test) selectPass(2)
+  else{
+    $('right').src=$('out').href=id+'.png'
+    $('right').alt='Concept paintover · '+s.title
+    $('note').innerHTML=s.notes.map(([h,p])=>'<p><b>'+h+'</b><br>'+p+'</p>').join('')
+    $('palette').innerHTML=s.colors.map(c=>'<div style="background:#'+c+'"><span>#'+c+'</span></div>').join('')
+  }
+  position(live?split:test?35:0)
+}
+function buildOptions(live){
+  $('passes').replaceChildren()
+  const options=live?comparisons.map(([left,right,,title,detail],i)=>[i===1?left:right,title,detail]):passes.map(([file,title,detail])=>['study/'+file+'.png',title,detail])
+  options.forEach(([src,title,detail],i)=>{
+    const b=document.createElement('button')
+    b.innerHTML='<img alt="" src="'+src+'"><span>'+title+'<small>'+detail+'</small></span>'
+    b.onclick=()=>live?selectComparison(i):selectPass(i)
+    $('passes').append(b)
+  })
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{loadView(b.dataset.view);history.replaceState(null,'','#'+current)})
+$('slide').oninput=e=>{const n=+e.target.value;if(n>0&&n<100)split=n;position(n)}
+$('before').onclick=()=>position(100)
+$('after').onclick=()=>position(0)
+$('both').onclick=()=>position(split)
+$('gray').onclick=()=>$('gray').setAttribute('aria-pressed',String($('surface').classList.toggle('mono')))
+window.addEventListener('resize',()=>position($('slide').value))
+const showHash=()=>loadView(Object.hasOwn(scenes,location.hash.slice(1))?location.hash.slice(1):'live')
+window.addEventListener('hashchange',showHash)
+showHash()
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+
+Human 0.0s hp 100/100 lv 1 pos (-159, 0, -124) Speak to Aya
+choice Go after the Hollow
+Human 0.6s hp 100/100 lv 1 pos (-159.89294, 0.0008833729, -126.67931) Defeat the Schoolyard Hollow
+Human 2.1s hp 100/100 lv 1 pos (-158.60133, 0.00088328397, -132.62448) Examine the broken bracelet
+choice Send me your ticket.
+Fullbringer 2.2s hp 120/120 lv 1 pos (-158.60133, 0.00088328397, -132.62448) Defeat the Paper-eater Hollow
+Fullbringer 4.9s hp 120/132 lv 2 pos (-164.53069, 0.000883323, -130.78949) Follow the echo to Karakura
+choice Enter Karakura   ·   25 XP + 5 coins
+Fullbringer 5.8s hp 144/144 lv 3 pos (0, 0, 10.5) Karakura Town Chapter 2   1/5 Read “Lost property”
+choice Continue   /   +10 XP   ·   +5 coins
+Fullbringer 5.8s hp 144/144 lv 3 pos (0, 0, 10.5) Karakura Town Release trial   2/3 2 · Hit with Pulse Reel
+Fullbringer 6.7s hp 144/144 lv 3 pos (0.27394125, 0.0008831417, 15.893053) Karakura Town Lost in transit   0/3 Accept Aya’s request
+choice Accept request
+Fullbringer 8.6s hp 144/144 lv 3 pos (-5.2621217, 0.0008831602, 7.023368) Karakura Town Lost in transit   1/3 Recover the paper crane
+Fullbringer 10.0s hp 144/144 lv 3 pos (2.694855, 0.0008831234, 5.3672338) Karakura Town Lost in transit   1/3 Recover the paper crane
+Fullbringer 15.1s hp 144/144 lv 3 pos (34.647842, 0.00088316516, 0.50961787) Karakura Town Lost in transit   2/3 Return the paper crane to Aya
+Fullbringer 20.0s hp 144/144 lv 3 pos (4.60271, 0.00088310026, 3.0133862) Karakura Town Lost in transit   2/3 Return the paper crane to Aya
+choice Return the paper crane
+Fullbringer 21.4s hp 144/144 lv 3 pos (-3.474811, 0.0008831528, 3.7002451) Karakura Town Neri’s train Hold Aya’s stub under the east rail sign 01   ·   J to pin
+choice Pin the rail panel
+choice Turn the stamp toward me
+Fullbringer 28.2s hp 144/144 lv 3 pos (37.08865, 0.00088314345, -6.593594) Karakura Town Neri’s train Answer Neri under the east rail sign 01   ·   J to pin
+choice Four pulls. Remember this?
+choice Send four pulls
+Fullbringer 28.4s hp 144/144 lv 3 pos (37.08865, 0.00088314345, -6.593594) Karakura Town The silent crossing Examine the cracked bell
+choice Leave
+Fullbringer 30.0s hp 144/144 lv 3 pos (28.336937, 0.0008831331, -5.870961) Karakura Town The silent crossing Examine the cracked bell
+Fullbringer 39.3s hp 144/156 lv 4 pos (-30.496168, 0.0008831578, -0.32999718) Karakura Town The silent crossing   0/4 Hunt Bell Thief to draw out The Tollkeeper
+choice Continue
+Fullbringer 40.0s hp 148/156 lv 4 pos (-28.72011, 0.00088294694, -0.29554033) Karakura Town The silent crossing   0/4 Hunt Bell Thief to draw out The Tollkeeper
+Fullbringer 40.1s hp 148/156 lv 4 pos (-28.72011, 0.00088294694, -0.29554033) Karakura Town The silent crossing   1/4 Hunt Bell Thief to draw out The Tollkeeper
+Fullbringer 42.7s hp 148/156 lv 4 pos (-13.884373, 0.00088316033, 5.706579) Karakura Town The silent crossing   2/4 Hunt Bell Thief to draw out The Tollkeeper
+Fullbringer 46.4s hp 152/156 lv 4 pos (-1.9422003, 0.0008830191, -11.64295) Karakura Town The silent crossing   3/4 Hunt Bell Thief to draw out The Tollkeeper
+Fullbringer 49.2s hp 152/156 lv 4 pos (11.079096, 0.00088300847, -3.10722) Karakura Town The silent crossing Defeat The Tollkeeper
+Fullbringer 50.0s hp 152/156 lv 4 pos (8.947975, 0.00088315393, -7.1260114) Karakura Town The silent crossing Defeat The Tollkeeper
+[toll 53.13] dealt=46 stagger=False boss=199 defeated=False
+[toll 53.32] dealt=46 stagger=False boss=153 defeated=False
+[toll 54.10] dealt=19 stagger=False boss=134 defeated=False
+[toll 54.10] Returning origin=Fullbringer level=4 build=TrainingPlan { Points = Build { Zanjutsu = 0, Hoho = 0, Hakuda = 0, Arts = 0, Spent = 0 }, Signature = None } skills=1,2,3,4,11,12,0,0,0,0 hp=110.0 boss=134
+[toll 54.10] warning=1 duration=2.00 footprint=TollFootprint { Inner = 0, Outer = 4, Disc = 0 }
+[toll 56.12] beat=1 offset=(4.482769, 0.0008830516, 3.0109062) danger=False guard=False evade=False ward=False damage=0.0 ko=False
+[toll 56.12] warning=2 duration=1.25 footprint=TollFootprint { Inner = 4, Outer = 8, Disc = 0 }
+[toll 57.37] beat=2 offset=(2.1710768, 0.0008830927, 1.4582176) danger=False guard=False evade=False ward=False damage=0.0 ko=False
+[toll 57.37] warning=3 duration=1.25 footprint=TollFootprint { Inner = 8, Outer = 11, Disc = 4 }
+[toll 58.62] beat=3 offset=(4.48277, 0.00088312634, 3.0109024) danger=False guard=False evade=False ward=False damage=0.0 ko=False
+[toll 58.62] Avoided stagger=2.20
+[toll 58.62] dealt=57 stagger=True boss=77 defeated=False
+[toll 58.80] dealt=57 stagger=True boss=20 defeated=False
+[toll 59.22] dealt=20 stagger=True boss=0 defeated=True
+Fullbringer 59.9s hp 110/168 lv 5 pos (-6.896163, 0.00088330376, -33.92558) Karakura Town Chapter 3   2/5 Read “The conductor”
+choice I’ll get you a return ticket.
+Fullbringer 60.0s hp 110/168 lv 5 pos (-6.954734, 0.0008831321, -33.96492) Karakura Town Realm gate Take the gate to Seireitei
+Fullbringer 60.0s hp 110/168 lv 5 pos (-7.1052856, 0.000883149, -34.003498) Karakura Town Realm gate Take the gate to Seireitei
+choice Soul Society  /  Seireitei
+Fullbringer 63.6s hp 168/168 lv 5 pos (0, 0, 8) Seireitei Lost in transit   0/3 Accept Ren’s request
+choice Accept request
+Fullbringer 64.5s hp 168/168 lv 5 pos (-4.0187106, 0.0008831062, 5.7035885) Seireitei Lost in transit   1/3 Recover the temple seal
+Fullbringer 70.0s hp 168/168 lv 5 pos (29.970682, 0.00088309706, 1.0352349) Seireitei Lost in transit   1/3 Recover the temple seal
+Fullbringer 70.7s hp 168/168 lv 5 pos (34.62548, 0.0008831422, 0.43508148) Seireitei Lost in transit   2/3 Return the temple seal to Ren
+choice Return the temple seal
+Fullbringer 77.0s hp 168/168 lv 5 pos (-3.578085, 0.0008831189, 3.7042584) Seireitei The stolen chime Examine the stolen clapper
+Fullbringer 80.0s hp 168/168 lv 5 pos (-22.570076, 0.00088309834, 1.8279922) Seireitei The stolen chime Examine the stolen clapper
+Fullbringer 82.4s hp 168/168 lv 5 pos (-37.430595, 0.00088316685, 0.35404098) Seireitei The stolen chime   0/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+choice Follow   ·   The unwritten return   /   Division courtyard
+Fullbringer 84.1s hp 168/180 lv 6 pos (-29.944294, 0.0008830105, 0.6474186) Seireitei The stolen chime   1/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+Fullbringer 90.0s hp 168/180 lv 6 pos (-12.445892, 0.0008831804, -8.37088) Seireitei The stolen chime   1/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+Fullbringer 97.1s hp 168/180 lv 6 pos (-5.406489, 0.00088296196, -13.342441) Seireitei The stolen chime   2/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+Fullbringer 100.0s hp 168/180 lv 6 pos (9.951937, 0.00088315335, -3.777941) Seireitei The stolen chime   2/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+Fullbringer 100.7s hp 168/180 lv 6 pos (12.017962, 0.00088295573, -2.5774848) Seireitei The stolen chime   3/4 Hunt Fallen Guard to draw out Warden Shino
+or deliver the watch letter   ·   Z
+Fullbringer 104.7s hp 172/180 lv 6 pos (2.9669316, 0.00088300684, 18.723787) Seireitei The stolen chime Defeat Warden Shino
+Fullbringer 110.0s hp 180/180 lv 6 pos (0.6566004, 0.00088309887, -14.544949) Seireitei The stolen chime Defeat Warden Shino
+Fullbringer 117.7s hp 128/192 lv 7 pos (0.093044974, 0.00088307407, -22.660164) Seireitei Chapter 4   3/5 Read “Platform zero”
+choice Continue   /   +25 XP   ·   +15 coins
+Fullbringer 117.8s hp 128/192 lv 7 pos (0.093044974, 0.00088307407, -22.660164) Seireitei Realm gate Take the gate to Hueco Mundo
+Fullbringer 120.0s hp 128/192 lv 7 pos (-7.927887, 0.000883149, -11.526312) Seireitei Realm gate Take the gate to Hueco Mundo
+choice Hueco Mundo
+Fullbringer 120.0s hp 192/192 lv 7 pos (0, 0, 8) Hueco Mundo Echoes in the sand Examine the singing bone
+Fullbringer 127.2s hp 192/192 lv 7 pos (-44.468567, 0.00088311115, 0.5885556) Hueco Mundo Echoes in the sand   0/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+choice Follow   ·   Rain under bone   /   Quartz Hollow
+Fullbringer 130.0s hp 192/192 lv 7 pos (-30.520979, 0.00088301575, -0.71772695) Hueco Mundo Echoes in the sand   0/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+Fullbringer 130.3s hp 192/192 lv 7 pos (-30.520979, 0.00088301575, -0.71772695) Hueco Mundo Echoes in the sand   1/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+Fullbringer 135.4s hp 192/204 lv 8 pos (-5.9359655, 0.0008829448, -13.560944) Hueco Mundo Echoes in the sand   2/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+Fullbringer 139.2s hp 192/204 lv 8 pos (10.742237, 0.000883001, -3.8256404) Hueco Mundo Echoes in the sand   3/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+Fullbringer 140.0s hp 192/204 lv 8 pos (9.2238455, 0.00088312605, 0.5753462) Hueco Mundo Echoes in the sand   3/4 Hunt Dune Stalker to draw out The Bone Choir
+or play the rain song   ·   Z
+Fullbringer 143.8s hp 196/204 lv 8 pos (1.5586144, 0.0008829562, 19.005219) Hueco Mundo Echoes in the sand Defeat The Bone Choir
+Fullbringer 150.0s hp 204/204 lv 8 pos (0.48452744, 0.0008831199, -10.6308565) Hueco Mundo Echoes in the sand Defeat The Bone Choir
+Fullbringer 158.9s hp 144/216 lv 9 pos (0.5115304, 0.0008830535, -9.885799) Hueco Mundo Chapter 5   4/5 Read “The long way home”
+choice Finish   /   +50 XP   ·   +25 coins
+Fullbringer 159.0s hp 144/216 lv 9 pos (0.5115304, 0.0008830535, -9.885799) Hueco Mundo The bells restored F2   ·   Last train out   /   Lv 8
+Restore the signal before the last passenger fades.
+FINISH 4  

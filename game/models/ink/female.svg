@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="960" viewBox="-192 -228 384 480">
+  <!-- Narrower planes for the shorter chin and softer orbital shelf. -->
+  <defs>
+    <linearGradient id="skin" x1="0%" x2="100%" y1="0%" y2="0%">
+      <stop offset="0" stop-color="#222222"/>
+      <stop offset=".52" stop-color="#353535"/>
+      <stop offset=".76" stop-color="#6e6e6e"/>
+      <stop offset=".90" stop-color="#bebebe"/>
+      <stop offset="1" stop-color="#efefef"/>
+    </linearGradient>
+    <linearGradient id="jaw" x1="0%" x2="100%" y1="0%" y2="0%">
+      <stop offset="0" stop-color="#787878"/>
+      <stop offset=".36" stop-color="#adadad"/>
+      <stop offset="1" stop-color="#efefef"/>
+    </linearGradient>
+  </defs>
+  <rect x="-192" y="-228" width="384" height="480" fill="url(#skin)"/>
+  <path fill="#bebebe" d="M105 -166L192 -187V25L145 18L149 -31L123 -98Z"/>
+  <path fill="#9a9a9a" d="M23 -13L56 -31L105 -48L132 -41L111 -40L71 -28Z"/>
+  <path fill="#808080" d="M-28 -16L-75 -36L-108 -45L-136 -38L-92 -39L-44 -18Z"/>
+  <path fill="#afafaf" d="M58 24L106 18L128 4L112 21L79 29Z"/>
+  <path fill="url(#jaw)" d="M161 -5L143 28L114 52L119 52Q81 78 75 110L63 145L44 164L24 202L-2 230L26 242H192V-5Z"/>
+  <path fill="#cccccc" d="M158 44L136 74L143 72L96 126L67 173L50 201L65 223H192V45Z"/>
+  <path fill="#a2a2a2" d="M8 44L18 72L8 80L12 72Z"/>
+  <path fill="#c4c4c4" d="M-4 75L12 71L14 75L4 82Z"/>
+  <path fill="#979797" d="M-15 135L16 135L6 141L-9 140Z"/>
+  <path fill="#b4b4b4" d="M-63 187L-23 211L6 218L47 189L58 221L2 240L-47 214Z"/>
+</svg>

@@ -1,0 +1,156 @@
+using Godot;
+using System;
+
+namespace Adventure;
+
+internal sealed partial class SkillBook
+{
+    const int PerPage=12;
+    Control? library;
+
+    void BackToBar()
+    {
+        library?.Hide();
+        library?.QueueFree();
+        library=null;
+        Refresh();
+        Select(selected);
+    }
+
+    void Library(int tab,int? preview=null)
+    {
+        library?.Hide();
+        library?.QueueFree();
+        library=new Control { Size=sheet.Size };
+        sheet.AddChild(library);
+        library.AddChild(new ColorRect{Color=Ink,Size=sheet.Size});
+        library.AddChild(new ColorRect{Color=tint,Size=new(1120,3)});
+        int count=tab switch { 0=>j.Schools.Length+1,1=>j.Disciplines.Length,_=>Passive.Book.Length };
+        int active=tab switch { 0=>j.SchoolIndex+1,1=>j.DisciplineIndex,_=>(int)j.ActiveTalent };
+        int pick=preview??(tab==0 && active==0 ? 1 : Math.Max(0,active));
+        int page=pick/PerPage;
+        int pages=(count+PerPage-1)/PerPage;
+        bool Available(int i)=>tab switch
+        {
+            0=>i==0 || j.CanStudy(j.Schools[i-1]),
+            1=>j.Awakened && j.Disciplines[i].Learned(j),
+            _=>j.HasTalent((Talent)i)
+        };
+        string NameAt(int i)=>tab switch
+        {
+            0=>i==0?"Origin path":j.Schools[i-1].Title,
+            1=>j.Disciplines[i].Name,
+            _=>Passive.Book[i].Name
+        };
+        Motif? IconAt(int i)=>tab switch
+        {
+            0 when i>0=>j.Schools[i-1].Motif,
+            1=>j.Disciplines[i].Motif,
+            _=>null
+        };
+        Copy($"{Journey.RouteName(j.Route).ToUpperInvariant()}    /    LV {j.Level}",34,17,310,22,14,Gold);
+        Copy("Schools & perks",32,39,305,44,31,Paper,true);
+        string[] labels=["Releases","Techniques","Passives"];
+        for(int i=0;i<labels.Length;i++)
+        {
+            int n=i;
+            var b=Add(labels[i],338+163*i,27,153,44,()=>Library(n));
+            Highlight(b,tab==n,tint);
+        }
+        Add("Back to hotbar",902,27,184,44,BackToBar);
+        Copy(tab switch{0=>"RELEASE SCHOOL",1=>"RACE TECHNIQUE",_=>"OPTIONAL PASSIVE"}+
+            $"     /     {count} CHOICES",34,100,510,26,14,Gold);
+        for(int i=page*PerPage;i<Math.Min(count,(page+1)*PerPage);i++)
+        {
+            int n=i;
+            bool open=Available(n);
+            var b=Add("",34+268*(i%2),142+67*((i%PerPage)/2),257,58,()=>Library(tab,n));
+            b.Draw+=()=>
+            {
+                Color accent=open?tint:Muted.Darkened(.32f);
+                if(IconAt(n) is {} motif)SchoolGlyph.Draw(b,new(28,28),19,motif,accent);
+                else b.DrawString(ThemeDB.FallbackFont,new(7,34),n==0?"—":$"{n:00}",HorizontalAlignment.Center,40,17,accent);
+                int size=17;
+                while(size>11 && ThemeDB.FallbackFont.GetStringSize(NameAt(n),fontSize:size).X>178)size--;
+                b.DrawString(ThemeDB.FallbackFont,new(56,25),NameAt(n),HorizontalAlignment.Left,181,size,open?Paper:Muted);
+                string tag=tab==0 && n>0 ? j.Schools[n-1].AdvancedTitle??j.Schools[n-1].Starter.Name :
+                    tab==1 ? j.Disciplines[n].Source.Split(" · ")[0] : n==active?"Equipped":!open?"Locked":"Available";
+                if(n==active || !open)
+                    b.DrawCircle(new(241,18),4,n==active?Gold:Muted.Darkened(.4f));
+                int fontSize=13;
+                while(fontSize>10 && ThemeDB.FallbackFont.GetStringSize(tag,fontSize:fontSize).X>194)fontSize--;
+                b.DrawString(ThemeDB.FallbackFont,new(56,45),tag,HorizontalAlignment.Left,196,fontSize,n==active?Gold:accent);
+            };
+            Highlight(b,n==pick,tint);
+        }
+        if(pages>1)
+        {
+            Add("‹   Previous",34,564,152,44,()=>Library(tab,((page+pages-1)%pages)*PerPage));
+            Copy($"Page  {page+1}  /  {pages}",243,564,154,44,16,Muted);
+            Add("Next   ›",407,564,152,44,()=>Library(tab,((page+1)%pages)*PerPage));
+        }
+        var border=new ColorRect{Color=Edge,Position=new(580,102),Size=new(1,503)};
+        library.AddChild(border);
+        Copy(pick==active?"EQUIPPED":Available(pick)?"PREVIEW":"LOCKED",607,100,450,26,14,Gold);
+        int titleSize=30;
+        while(titleSize>16 && heading.GetStringSize(NameAt(pick),fontSize:titleSize).X>470)titleSize--;
+        Copy(NameAt(pick),605,135,475,42,titleSize,Paper,true);
+        if(tab==0)
+        {
+            var school=pick==0?null:j.Schools[pick-1];
+            var style=school?.Style??ReleaseStyle.At(j.Route,ReleaseStyle.Index(j));
+            var start=(school?.Starter??Technique.Get(11,j.Route)).AtHealth(j.BaseHp);
+            var end=(school?.Finale??Technique.Get(12,j.Route,ReleaseStyle.Index(j))).AtHealth(j.BaseHp);
+            string subtitle=Available(pick) ? school?.AdvancedTitle??school?.Condition??style.Name : school!.Requirement;
+            string line=$"{style.Stat}   +{j.Stats.Bonus(style.Stat)}%   /   {subtitle}";
+            int lineSize=16;
+            while(lineSize>12 && ThemeDB.FallbackFont.GetStringSize(line,fontSize:lineSize).X>470)lineSize--;
+            Copy(line,607,181,480,28,lineSize,tint);
+            Copy($"Opener    ·    {start.Name}",607,218,480,28,18,Gold);
+            Copy(school==null?start.Guide:start.AreaGuide(school.Play.Opener),607,247,477,63,16,Paper);
+            Copy($"Release    ·    {end.Name}    /    V",607,316,480,27,18,Gold);
+            Copy(school==null?end.Guide:end.AreaGuide(school.Play.Finale),607,344,477,63,16,Paper);
+            string bonus=school?.Payoff.Describe(j.Route)??"";
+            string combo=school==null ? "Follow the path you develop in M." :
+                $"Pair within 5 s. {school.Combo}."+(bonus.Length==0?"":" "+bonus+".");
+            Copy(combo,607,409,477,63,15,tint);
+            if(school!=null)Copy(school.Play.Guide,607,475,477,40,15,Gold);
+            string note=$"During V   /   {style.Cue} → {style.Reward(j).Text(j)}";
+            if(school?.Pattern==Pattern.Sting)
+            {
+                var hit=new SchoolCast(0,0,false,false,1,1,100,j.Stats);
+                note=$"Armor {hit.Armor} · −15% per Hakuda focus, −2% per Hakuda training point, −35% warded. Repeat Pinprick for +20%.";
+            }
+            Copy(note,607,516,479,45,14,Muted);
+        }
+        else if(tab==1)
+        {
+            var art=j.Disciplines[pick];
+            Copy(art.Source,607,186,475,58,18,tint);
+            Copy(j.DisciplineGuide(art),607,263,475,123,20,Paper);
+            Copy("Equip one race technique. Its key and cooldown carry over when you switch. Assign it to a free slot on the hotbar.",607,410,474,104,17,Muted);
+        }
+        else
+        {
+            var perk=Passive.Book[pick];
+            Copy(perk.Source,607,186,475,58,18,tint);
+            Copy(perk.Effect,607,263,475,123,20,Paper);
+            Copy($"One passive at a time. Triggers once every {PassiveTracker.Delay} seconds against live enemies. Story choices are unique to this origin.",607,410,474,104,17,Muted);
+        }
+        var status=Copy(busy()?"Leave combat and end release to make changes.":
+            !Available(pick) && !j.Awakened?"Awaken first to start unlocking these choices.":
+            tab==0?"Changing schools replaces your opener and release technique. Both keep their hotbar keys.":
+            "Changes are saved for this origin.",34,621,1048,36,16,Muted);
+        var use=Add(pick==active?"Equipped":!Available(pick)?"Locked":$"Equip   /   {NameAt(pick)}",607,564,479,44,()=>
+        {
+            if(busy()){status.Text="Leave combat and end release to make changes.";return;}
+            bool ok=tab switch {0=>j.Study(pick-1),1=>j.ChooseDiscipline(pick),_=>j.EquipTalent((Talent)pick)};
+            if(!ok)return;
+            save();
+            if(tab!=2)selected=tab==0?12:14;
+            BackToBar();
+        });
+        use.Disabled=pick==active || !Available(pick);
+        Highlight(use,!use.Disabled,Gold);
+    }
+}

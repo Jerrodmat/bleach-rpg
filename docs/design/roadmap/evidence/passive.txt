@@ -1,0 +1,16 @@
+[toll 55.52] dealt=46 stagger=False boss=199 defeated=False
+[toll 55.70] dealt=46 stagger=False boss=153 defeated=False
+[toll 56.48] dealt=19 stagger=False boss=134 defeated=False
+[toll 56.48] Returning origin=Fullbringer level=4 build=TrainingPlan { Points = Build { Zanjutsu = 0, Hoho = 0, Hakuda = 0, Arts = 0, Spent = 0 }, Signature = None } skills=1,2,3,4,11,12,0,0,0,0 hp=110.0 boss=134
+[toll 56.48] warning=1 duration=2.00 footprint=TollFootprint { Inner = 0, Outer = 4, Disc = 0 }
+[toll 58.50] beat=1 offset=(1.146049, 0.00088295323, 0.71349716) danger=True guard=False evade=False ward=False damage=21.0 ko=False
+[toll 58.50] warning=2 duration=1.25 footprint=TollFootprint { Inner = 4, Outer = 8, Disc = 0 }
+[toll 59.75] beat=2 offset=(1.146049, 0.00088295323, 0.71349716) danger=False guard=False evade=False ward=False damage=0.0 ko=False
+[toll 59.75] warning=3 duration=1.25 footprint=TollFootprint { Inner = 8, Outer = 11, Disc = 4 }
+[toll 61.00] beat=3 offset=(1.146049, 0.00088295323, 0.71349716) danger=True guard=False evade=False ward=False damage=21.0 ko=False
+[toll 61.00] Hit stagger=0.80
+[toll 61.03] dealt=51 stagger=True boss=83 defeated=False
+[toll 61.40] dealt=25 stagger=True boss=58 defeated=False
+[toll 61.65] dealt=30 stagger=True boss=28 defeated=False
+[toll 61.82] volley warning=1.35 axis=(0.8489236, 0, 0.5285154)
+[toll 62.02] dealt=28 stagger=False boss=0 defeated=True

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunt planner · Adventure</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--ink:#f5efdf;--muted:#afb8bd;--line:#384551;--gold:#ffd08d;--sea:#88ded1}
+body{margin:0;background:radial-gradient(ellipse at 0 0,#243141,transparent 65%),#10161e;color:var(--ink);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:30px auto 40px}
+header,.row,.summary,.head{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.eyebrow,small,label{display:block;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:650;color:var(--muted)}
+.eyebrow{color:var(--gold)}
+h1{font:normal clamp(36px,5vw,56px)/1.1 Georgia,serif;margin:6px 0}
+a{color:var(--gold)}
+p{margin:6px 0;color:var(--muted)}
+section,article{border:1px solid var(--line);background:#19232ee8;border-radius:12px;padding:20px}
+section{margin:18px 0}
+.controls{display:grid;gap:14px;grid-template-columns:1fr 1.5fr 1fr 2.1fr 1.1fr}
+select,button,input{font:inherit;color:var(--ink);border:1px solid #475767;border-radius:5px;background:#111a24;padding:7px;min-width:0}
+.controls>*{min-width:0}
+.controls select,.controls input{width:100%;display:block;margin-top:6px;height:39px;font:15px system-ui}
+select,button{cursor:pointer}
+button:hover:not(:disabled){color:var(--tone,var(--gold));border-color:currentColor}
+:disabled{opacity:.46;cursor:default}
+:focus-visible{outline:2px solid var(--tone,var(--gold));outline-offset:2px}
+.summary{padding-top:14px;margin-top:16px;border-top:1px solid var(--line)}
+#cue{flex:1;font-size:14px;max-width:46%;color:#d1dbe0}
+.summary b{display:block;font:normal 26px Georgia;color:var(--gold)}
+.twins{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+article{--tone:var(--gold);border-top:3px solid var(--tone);min-width:0}
+article+article{--tone:var(--sea)}
+h2{color:var(--tone);font:normal 26px Georgia;margin:0}
+.head select{width:45%}
+.scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.score{background:#111923;border-radius:6px;padding:12px;line-height:1.2}
+.score strong{font:normal 36px Georgia;color:var(--tone);display:block}
+.score span{color:#c2cbd0;font-size:13px}
+dl{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin:10px 0 18px}
+dl div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--line);padding:6px 0}
+dt{color:var(--muted);font-size:14px}
+dd{margin:0;font-weight:600}
+.grid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px;align-items:center;text-align:center}
+.grid small{letter-spacing:.6px}
+.grid>span{text-align:left}
+.adjust{display:grid;align-items:center;grid-template-columns:1fr 1.1fr 1fr;background:#111923;border-radius:4px}
+.adjust button{padding:2px;font-size:17px;background:none}
+.adjust b{font-weight:500}
+#comparison{border-left:2px solid var(--sea);padding:0 14px;margin:18px 0;color:var(--ink)}
+details{margin:14px 0;font-size:14px;color:var(--muted)}
+summary{cursor:pointer;color:var(--ink)}
+.notes{font-size:13px;min-height:40px;margin:14px 0 0}
+.hint{color:var(--tone);font-size:14px;margin-top:10px}
+@media(max-width:840px){.twins{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}.summary{flex-wrap:wrap}#cue{max-width:100%;flex-basis:100%}header{align-items:start;flex-direction:column;gap:4px}}
+@media(max-width:490px){main{margin:16px auto}section,article{padding:12px}dl{grid-template-columns:1fr}.grid{gap:5px;font-size:13px}.grid small{font-size:10px}.summary{gap:10px}.summary b{font-size:22px}.controls{gap:10px}.controls label:nth-child(4){grid-column:1/-1;grid-row:3}}
+</style>
+<main>
+<header>
+  <div><span class="eyebrow">Adventure &nbsp; / &nbsp; PvE design study</span><h1>Hunt planner</h1></div>
+  <a href="../progression.md">Read the roadmap ↗</a>
+</header>
+<p>Compare two builds against one target. Changing your level leaves the enemy alone. This preview never touches your save.</p>
+<section aria-label="Encounter">
+  <div class="controls">
+    <label>Player level<input id="level" type="number" min="1" max="100" value="40"></label>
+    <label>Path<select id="path"></select></label>
+    <label>Mastery<select id="rank"></select></label>
+    <label>Opponent<select id="enemy"></select></label>
+    <label>Contract level<select id="tier"></select></label>
+  </div>
+  <div class="summary" id="target"></div>
+</section>
+<div class="twins"><article id="a"></article><article id="b"></article></div>
+<p id="comparison" aria-live="polite"></p>
+<details open>
+  <summary>What the numbers cover</summary>
+  <p>Ground hits count repeated three-hit strings. The lethal hit is the first unguarded primary hit that would drop you from full health. Special mechanics, movement, healing, missed attacks, releases, faction and origin bonuses are excluded. Aerial damage covers one full chain. All swords use two-handed Kendo.</p>
+  <p>Levels 1–2 use the human prologue. The mastery setting applies equally to every discipline for comparison. Focus grants a technique at two points. Proposed training points grant 2% damage each through ten, then 1% through twenty. Hakuda also adds half its training bonus to base HP. Changing player level reapplies the last presets to both builds.</p>
+  <p>Story stats use existing targets. Contract stats show solo values before defenses. Contract XP covers the whole first clear. In Adventure, use B for training and F2 for contracts.</p>
+</details>
+</main>
+<script src="model.js"></script>
+<script>
+const m = HuntModel;
+const get = id => document.getElementById(id);
+const option = (text, value) => new Option(text, value);
+const add = (select, labels, offset=0) => labels.forEach((text,i) => select.add(option(text,i+offset)));
+add(get("path"), m.paths.slice(1), 1);
+add(get("rank"), Array.from({length:6}, (_,i) => "Rank "+i));
+get("rank").value = 5;
+const rows = [...m.story, ...m.roster];
+for (const [i, group] of ["Story", ...m.realms].entries()) {
+  const list = document.createElement("optgroup");
+  list.label = i ? group+" · contract" : group;
+  rows.forEach((r,n) => {
+    if (i === 0 ? r.role === "Story" : r.role !== "Story" && r.realm === i-1)
+      list.append(option(r.name,n));
+  });
+  get("enemy").append(list);
+}
+get("enemy").value = m.story.length+6;
+for(let t=8;t<=100;t+=2) get("tier").add(option("Lv "+t,t));
+get("tier").value = 40;
+let level = 40;
+const panels = ["a","b"].map((id,i) => {
+  const el = get(id);
+  el.innerHTML = '<div class="head"><h2>Build '+id.toUpperCase()+'</h2><select aria-label="Build '+id+' preset"></select></div><div class="body"></div>';
+  const menu = el.querySelector("select");
+  add(menu,m.presets.map(p=>p[0]));
+  menu.add(option("Custom", -1));
+  menu.lastChild.disabled = true;
+  menu.value = i;
+  const panel = {menu, body:el.querySelector(".body"), preset:i, draft:m.build(level,i)};
+  menu.onchange = () => {
+    panel.preset = Number(menu.value);
+    panel.draft = m.build(level,panel.preset);
+    refresh();
+  };
+  el.onclick = event => {
+    const button = event.target.closest("button");
+    if(!button) return;
+    const {key,index,delta} = button.dataset;
+    panel.draft[key][index] += Number(delta);
+    menu.value = -1;
+    refresh();
+    const next = el.querySelector('[aria-label="'+button.getAttribute("aria-label")+'"]');
+    if(!next.disabled) next.focus({preventScroll:true});
+  };
+  return panel;
+});
+function render(panel, enemy) {
+  const {draft,body} = panel;
+  const args = [level,+get("path").value,+get("rank").value,draft,enemy];
+  const r = m.evaluate(...args);
+  const spare = m.spareGroundPoints(...args);
+  const left = {points:m.focus(level)-m.total(draft.points),investment:m.budget(level)-m.total(draft.investment)};
+  function adjust(key,i) {
+    const n = draft[key][i], max = key === "points" ? 3 : 20;
+    const btn = d => '<button data-key="'+key+'" data-index="'+i+'" data-delta="'+d+'" aria-label="'+
+      (d>0?"Add ":"Refund ")+m.disciplines[i]+(key==="points"?" focus":" training")+'" '+
+      ((d>0 ? !left[key] || n>=max : n<=0)?"disabled":"")+'>'+(d>0?"+":"−")+'</button>';
+    return '<div class="adjust">'+btn(-1)+'<b>'+n+'</b>'+btn(1)+'</div>';
+  }
+  const stats = [["Ground chain", r.chain],["Aerial chain",r.air],["Counter",r.counter],["Art 1",r.art],
+    ["Art 4",r.ultimate||"Locked"],["Max HP",r.hp],["Power",r.power],["Dodge",r.dodge+" SP"]];
+  const techniques = ["Finisher resets art 1","Perfect dodge resets dash","Counter heals 12 HP","Linked art halves cooldown"];
+  const active = techniques.filter((_,i)=>draft.points[i]>=2);
+  body.innerHTML = '<div class="scores"><div class="score"><strong>'+r.hits+'</strong><span>Ground hits to win</span></div>'+
+    '<div class="score"><strong>'+r.lethal+'</strong><span>Lethal enemy hit</span></div></div><dl>'+
+    stats.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+
+    '</dl><div class="grid"><small>Unspent</small><small>Focus · '+left.points+'</small><small>Training · '+left.investment+'</small>'+
+    m.disciplines.map((name,i)=>'<span>'+name+'</span>'+adjust("points",i)+adjust("investment",i)).join("")+
+    '</div><p class="notes">'+(active.join(" &nbsp; / &nbsp; ")||"Spend two focus in a discipline to unlock its technique.")+'</p>'+
+    '<p class="hint">'+(spare ? 'Move up to '+spare+' Zanjutsu training '+(spare===1?'point':'points')+' and keep the same ground hit count.' :
+      draft.investment[0] ? 'Refunding one Zanjutsu training point costs at least one extra ground hit.' :
+      'Ground hits deal '+r.ground.join(' + ')+' damage.')+'</p>';
+  return r;
+}
+function refresh() {
+  const row = rows[get("enemy").value];
+  const enemy = m.target(row,+get("tier").value);
+  const story = row.role === "Story";
+  get("tier").disabled = story;
+  get("tier").parentElement.hidden = story;
+  get("path").disabled = level < 3;
+  const stats = [[enemy.role,"Lv "+enemy.level],["Enemy HP",enemy.hp],["Primary hit",enemy.hit],["Warning",enemy.warning.toFixed(2)+" s"]];
+  if(!story) stats.push(["First clear",enemy.level===100?"Cap":m.contractXp(enemy.level)+" XP"]);
+  get("target").innerHTML = stats.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join("")+'<div id="cue">'+enemy.cue+'</div>';
+  const [a,b] = panels.map(p=>render(p,enemy));
+  const hits = Math.abs(a.hits-b.hits), lethal = Math.abs(a.lethal-b.lethal);
+  get("comparison").textContent = (hits ? "Build "+(a.hits<b.hits?"A":"B")+" needs "+hits+" fewer ground "+(hits===1?"hit":"hits")+"." : "Both builds need the same number of ground hits.")+
+    (lethal ? " Build "+(a.lethal>b.lethal?"A":"B")+" can survive "+lethal+" more incoming "+(lethal===1?"hit.":"hits.") : " Both fall on the same incoming hit.");
+}
+get("level").onchange = event => {
+  level = Math.max(1,Math.min(100,Math.round(+event.target.value)));
+  event.target.value = level;
+  for(const p of panels) {
+    p.menu.value = p.preset;
+    p.draft = m.build(level,p.preset);
+  }
+  refresh();
+};
+for(const id of ["path","rank","tier","enemy"]) get(id).onchange = refresh;
+refresh();
+</script>
+</html>

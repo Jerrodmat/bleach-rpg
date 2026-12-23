@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release gallery · Bleach RPG</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0d1421;color:#f6f0e2;font:16px/1.5 system-ui,sans-serif;max-width:1570px;padding:clamp(18px,4vw,65px)}
+h1,h2,p{margin:0}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.12}h1{font-size:clamp(40px,6vw,72px);margin:.14em 0 .21em}h2{font-size:clamp(23px,2.05vw,33px)}
+header{padding:8px 0 22px}small,.tag{font-weight:650;letter-spacing:.16em;font-size:11px;text-transform:uppercase;color:#f6c879}
+p{color:#bdc8d9}section{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:5px 0 18px}input,select,button{font:inherit;background:#151f30;color:inherit;border:1px solid #374157;padding:10px 15px;border-radius:5px;cursor:pointer}input{width:min(100%,345px);cursor:text}input::placeholder{color:#a6b1c6}button:hover,button:focus-visible{border-color:#f6c879}button[aria-pressed=true]{color:#141b26;background:#f6c879}output{margin-left:auto;color:#d5d9e3;font-variant-numeric:tabular-nums}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(385px,100%),1fr));gap:22px 18px}
+figure{margin:0;display:flex;flex-direction:column;min-width:0;background:#151f30;border-bottom:2px solid var(--tint);overflow:hidden}figure button{padding:0;border:0;display:block;width:100%;cursor:zoom-in}figure button:focus-visible{outline:3px solid #fff;outline-offset:-5px}img{display:block;width:100%;height:auto;aspect-ratio:5/3}
+figcaption{padding:16px 20px 21px}figcaption p{font-size:14px;margin-top:9px}.tag{display:block;color:var(--tint);margin-bottom:7px;letter-spacing:.13em}.second{color:#f0c379;font-size:16px;margin-top:5px}
+dialog{width:min(935px,97vw);padding:0;background:#101a28;color:inherit;border:1px solid #667388}dialog::backdrop{background:#060a13e8}dialog section{margin:0 18px 16px}dialog header{padding:16px 19px}dialog button:last-child{margin-left:auto}footer{margin-top:28px;color:#a8b6ca;font-size:14px}
+</style>
+<header><small>Bleach RPG &ensp; / &ensp; Adventure</small><h1>Release gallery</h1><p>Explore 209 schools on the player rig. Select a render to compare stages or step through the results.</p></header>
+<section><input id="query" type="search" placeholder="Search name, former name or attack" aria-label="Search releases">
+<select id="race" aria-label="Race"><option value="">All races</option><option>Soul Reaper</option><option>Quincy</option><option>Hollow</option><option>Fullbringer</option><option>Arrancar</option></select>
+<button id="early" aria-pressed="false">Opening form</button><button id="late" aria-pressed="true">Peak form</button><output id="count"></output></section>
+<main></main>
+<footer>Captured in Godot. These are game interpretations of weapons, releases, techniques and items. Unnamed forms retain the school title. Hollow and Fullbringer schools use the same model throughout the release.</footer>
+<dialog><img alt=""><header></header><section><button id="prev">← Previous</button><button id="next">Next →</button><button id="swap">Switch form</button><button id="close">Close</button></section></dialog>
+<script>
+const rows=/*SCHOOLS*/[]
+const el=s=>document.querySelector(s), panel=el('dialog'), list=el('main')
+let filtered=rows, opening=false, position=0, first=false
+const simple=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+function caption(root,r,early){
+    root.style.setProperty('--tint','#'+r.tint)
+    root.replaceChildren()
+    function put(tag,text,css=''){const n=document.createElement(tag);n.textContent=text;n.className=css;root.append(n)}
+    put('span',r.race+(r.first?(early?'  /  Opening':'  /  Peak'):''),'tag')
+    put('h2',!early&&r.advanced?r.advanced:r.title)
+    if(r.advanced)put('p',early?'Next · '+r.advanced:'From · '+r.title,'second')
+    put('p',r.combo)
+}
+function render(){
+    const q=simple(el('#query').value.trim()), race=el('#race').value
+    filtered=rows.filter(r=>(!race||r.race===race)&&simple([r.title,r.advanced,r.key,r.combo].join(' ')).includes(q))
+    el('#early').setAttribute('aria-pressed',opening)
+    el('#late').setAttribute('aria-pressed',!opening)
+    el('#count').textContent=filtered.length+' / 209'
+    list.replaceChildren()
+    if(!filtered.length)list.textContent='No matching schools. Try a shorter name or change the race.'
+    filtered.forEach((r,i)=>{
+        const item=document.createElement('figure')
+        item.style.setProperty('--tint','#'+r.tint)
+        const button=document.createElement('button'), img=new Image()
+        img.loading='lazy';img.src=opening&&r.first?r.first:r.image;img.alt='Inspect '+r.title
+        button.append(img);button.onclick=()=>{position=i;first=opening;display();panel.showModal()}
+        const info=document.createElement('figcaption')
+        caption(info,r,opening)
+        item.append(button,info);list.append(item)
+    })
+}
+function display(){
+    const r=filtered[position], img=el('dialog img')
+    img.src=first&&r.first?r.first:r.image;img.alt=r.title
+    const summary=el('dialog header')
+    caption(summary,r,first)
+    const notes=document.createElement('p')
+    notes.textContent='Aura · '+r.path+' / '+r.border+'     •     Particles · '+r.shape+' / '+r.flight
+    summary.append(notes)
+    el('#swap').hidden=!r.first;el('#swap').textContent=first?'Show peak':'Show opening'
+}
+function step(n){position=(position+n+filtered.length)%filtered.length;display()}
+el('#prev').onclick=()=>step(-1);el('#next').onclick=()=>step(1)
+el('#close').onclick=()=>panel.close();el('#swap').onclick=()=>{first=!first;display()}
+el('#query').oninput=el('#race').onchange=render
+el('#early').onclick=()=>{opening=true;render()};el('#late').onclick=()=>{opening=false;render()}
+panel.onkeydown=e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}
+render()
+</script>
+</html>

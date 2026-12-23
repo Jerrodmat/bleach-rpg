@@ -1,0 +1,7 @@
+# Hollow and Arrancar release references
+
+The 26 Hollow and 47 Arrancar keys in `MaskTitlesProgress.cs` follow the [school catalog](schools.md). Creature names, Hollow classes and techniques such as Hierro identify their own entries. A slash pairs two references. The dart volley suffix distinguishes two Pantera builds and describes a move. The less documented TV creatures retain the catalog spellings and [research notes](ability-research.md).
+
+The [Hollow and Arrancar roster](https://en.wikipedia.org/wiki/List_of_Hollows_in_Bleach) describes Gerifalte’s hinged weapon, Erizo’s three tails, Arrogante’s crown and axe, and Cierva’s antlers. It also identifies Tigre Estoque El Sable as a further transformation. Only Murciélago’s Segunda Etapa is a named second release here. A blank advanced title means the catalog supplies no separate name for the stronger state.
+
+The [Pantera](https://bleach.neoseeker.com/wiki/Grimmjow_Jaggerjack), [Tiburón](https://bleach.neoseeker.com/wiki/Tia_Harribel), [Murciélago](https://bleach.neoseeker.com/wiki/Ulquiorra_Cifer) and [Los Lobos](https://bleach.neoseeker.com/wiki/Starrk) summaries informed the claws and whip tail, shark tooth gauntlet, bat wings and paired pistols. These are secondary references. The procedural pieces fit the existing player rig. The second pistol floats beside the player, and the dart volley uses the weapon grip as its anchor.

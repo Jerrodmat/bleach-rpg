@@ -1,0 +1,210 @@
+race,school,stat,condition,entry,opener_shape,finale_shape,follow_up,opener_targets,opener_damage,entry_travel_m,recast,gap_before_reset_m,finale_targets,finale_damage,combined_damage,sp_left
+Soul Reaper,Hornet Moon,Hoho,Sting,Recoil,Point,Point,Quickdraw,1,135,2.80,passive,5.91,1,570,705,63.7
+Soul Reaper,Night Arc,Zanjutsu,Weave,Stand,Line,Fan,Reversal,4,517,0.00,passive,3.11,5,792,1309,63.7
+Soul Reaper,Orchid Rain,Arts,Barrage,Orbit,Sweep,Fork,Retreat,5,365,1.79,ok,9.23,3,867,1232,78.2
+Soul Reaper,Winter Veil,Arts,Trap,Hold,Line,Ring,Snare,4,451,0.00,ok,3.00,5,616,1067,64.2
+Soul Reaper,Spine Whip,Zanjutsu,Duel,Pull,Point,Sweep,Anchor,1,185,0.00,passive,1.62,5,742,927,67.7
+Soul Reaper,Plum Spark,Arts,Trap,Stand,Burst,Cross,Snare,5,418,0.00,ok,3.11,5,616,1034,71.2
+Soul Reaper,Bent Scales,Zanjutsu,Reap,Hold,Point,Point,Sacrifice,1,195,0.00,ok,3.00,1,475,670,76.0
+Soul Reaper,Ash Drift,Hoho,Ambush,Recoil,Sweep,Burst,Retreat,5,343,2.80,ok,10.16,5,695,1038,69.2
+Soul Reaper,War Drum,Zanjutsu,Weave,Launch,Fan,Sweep,Reversal,5,475,0.00,passive,3.15,5,638,1113,63.7
+Soul Reaper,Violet Plume,Arts,Siphon,Hold,Point,Fork,Sacrifice,1,230,0.00,ok,3.00,3,630,860,88.0
+Soul Reaper,Twin Harvest,Hoho,Reap,Pull,Line,Cross,Advance,4,396,0.00,ok,1.48,5,894,1290,70.2
+Soul Reaper,Iron Globe,Hakuda,Duel,Scatter,Sweep,Burst,Advance,5,396,0.00,ok,3.37,4,798,1194,65.2
+Soul Reaper,Three Peaks,Zanjutsu,Riposte,Stand,Cross,Sweep,Parry,4,418,0.00,passive,3.11,5,563,981,69.7
+Soul Reaper,Red Salve,Hakuda,Rescue,Stand,Point,Line,Guard,1,160,0.00,ok,3.11,4,885,1045,55.2
+Soul Reaper,Spiral Pool,Zanjutsu,Pursuit,Vault,Point,Sweep,Chase,1,175,1.24,passive,3.34,5,727,902,67.7
+Soul Reaper,Clay Fault,Hakuda,Siege,Stand,Cross,Line,Focus,5,462,0.00,passive,3.11,4,1001,1463,77.7
+Soul Reaper,Crow Flock,Hoho,Barrage,Recoil,Fan,Fork,Retreat,5,409,2.80,ok,15.51,3,763,1172,84.2
+Soul Reaper,Static Palm,Hakuda,Blitz,Close,Point,Sweep,Quickdraw,1,165,1.50,passive,1.61,5,689,854,70.7
+Soul Reaper,Cicada Shell,Hoho,Ambush,Orbit,Point,Line,Feint,1,155,2.34,ok,4.30,4,572,727,73.2
+Soul Reaper,Storm Verse,Arts,Siege,Stand,Fan,Line,Focus,5,431,0.00,passive,3.11,4,1073,1504,74.7
+Soul Reaper,Sixfold Seal,Arts,Trap,Hold,Fork,Cross,Snare,3,400,0.00,ok,3.00,5,695,1095,68.2
+Soul Reaper,Rain Clinic,Arts,Rescue,Stand,Sweep,Ring,Guard,5,299,0.00,ok,3.88,5,594,893,53.2
+Soul Reaper,Rime Crown,Hoho,Pursuit,Vault,Line,Burst,Reversal,4,396,1.24,passive,3.34,5,756,1152,64.7
+Soul Reaper,Viper Reed,Zanjutsu,Ambush,Recoil,Line,Point,Advance,4,396,2.80,ok,1.50,1,365,761,66.2
+Soul Reaper,Red Loom,Arts,Rescue,Hold,Cross,Point,Guard,5,409,0.00,ok,3.00,1,366,775,56.2
+Soul Reaper,Iron Regent,Hakuda,Rampart,Close,Sweep,Cross,Anchor,5,330,0.08,passive,3.81,5,740,1070,61.7
+Soul Reaper,Mute Bell,Hoho,Duel,Hold,Ring,Sweep,Guard,4,341,0.00,ok,3.00,5,727,1068,58.2
+Soul Reaper,Gold Miasma,Arts,Weave,Hold,Point,Ring,Reversal,1,215,0.00,passive,3.00,5,607,822,63.7
+Soul Reaper,Twin Rivers,Arts,Riposte,Stand,Point,Fork,Parry,1,185,0.00,passive,3.11,3,725,910,72.7
+Soul Reaper,Blast Cuffs,Hakuda,Echo,Scatter,Point,Point,Advance,1,205,0.00,ok,1.69,1,426,631,70.2
+Soul Reaper,Gilt Strings,Arts,Weave,Orbit,Line,Ring,Reversal,4,418,2.34,passive,3.07,5,594,1012,69.7
+Soul Reaper,Ember Mace,Hakuda,Blitz,Close,Fan,Burst,Advance,4,418,1.50,ok,1.50,5,674,1092,69.2
+Soul Reaper,Sawtooth,Zanjutsu,Duel,Pull,Point,Point,Snare,1,160,0.00,ok,1.62,1,413,573,73.2
+Soul Reaper,Black Darter,Hoho,Pursuit,Vault,Fan,Ring,Chase,5,409,1.24,passive,3.34,5,646,1055,69.7
+Soul Reaper,Backwards Sun,Hoho,Riposte,Orbit,Fan,Fan,Parry,5,387,2.34,passive,3.07,5,585,972,65.7
+Soul Reaper,Thunder Veil,Arts,Barrage,Hold,Line,Fork,Focus,4,473,0.00,passive,9.00,3,920,1393,86.7
+Soul Reaper,Scorched Moon,Zanjutsu,Devour,Stand,Fan,Burst,Sacrifice,5,462,0.00,ok,3.11,5,962,1424,77.0
+Soul Reaper,Split Visor,Zanjutsu,Ambush,Recoil,Point,Burst,Sacrifice,1,180,2.80,ok,5.91,5,761,941,77.0
+Soul Reaper,Furnace Hook,Zanjutsu,Trap,Pull,Point,Ring,Snare,1,230,0.00,ok,1.62,5,629,859,66.2
+Soul Reaper,Triple Gale,Hoho,Blitz,Vault,Fan,Cross,Feint,5,409,1.24,ok,4.38,5,674,1083,70.2
+Soul Reaper,Prism Haze,Arts,Ambush,Orbit,Fork,Cross,Recall,3,358,2.39,ok,8.11,5,815,1173,69.2
+Soul Reaper,Storm Catcher,Hakuda,Riposte,Stand,Point,Ring,Parry,1,175,0.00,passive,3.11,5,739,914,66.7
+Soul Reaper,Scarlet Bath,Hakuda,Devour,Pull,Point,Burst,Sacrifice,1,185,0.00,ok,1.60,5,689,874,75.0
+Soul Reaper,Wild Cleaver,Zanjutsu,Reap,Launch,Point,Line,Chase,1,245,0.00,passive,3.15,4,1045,1290,60.7
+Soul Reaper,Shadow Play,Zanjutsu,Trap,Close,Point,Cross,Snare,1,180,1.50,ok,1.61,5,629,809,66.2
+Soul Reaper,Still Mirror,Arts,Riposte,Recoil,Point,Cross,Recall,1,180,2.80,ok,3.11,5,704,884,68.2
+Soul Reaper,Sacred Mirror,Hakuda,Riposte,Stand,Point,Cross,Parry,1,180,0.00,passive,3.11,5,761,941,63.7
+Soul Reaper,Mutiny,Arts,Echo,Stand,Fork,Fork,Reversal,3,451,0.00,passive,3.11,3,844,1295,70.7
+Soul Reaper,Folded Path,Hoho,Ambush,Orbit,Line,Burst,Recall,4,363,2.39,ok,8.11,5,771,1134,69.2
+Soul Reaper,Dark Parasol,Arts,Siphon,Pull,Sweep,Line,Focus,5,409,0.00,passive,1.62,4,693,1102,89.7
+Soul Reaper,Ember Compass,Zanjutsu,Siege,Scatter,Sweep,Line,Focus,5,418,0.00,passive,6.64,4,1088,1506,70.7
+Soul Reaper,Black Script,Arts,Echo,Hold,Line,Point,Feint,4,495,0.00,ok,4.24,1,420,915,66.2
+Soul Reaper,Fate Shuttle,Arts,Weave,Hold,Fan,Cross,Reversal,5,418,0.00,passive,3.00,5,616,1034,64.7
+Soul Reaper,Bare Steel,Zanjutsu,Blitz,Close,Point,Line,Feint,1,165,1.50,ok,3.40,4,892,1057,72.2
+Soul Reaper,Golden Baths,Hakuda,Rescue,Recoil,Sweep,Point,Guard,5,343,2.80,ok,6.60,1,366,709,56.2
+Soul Reaper,Spirit Orchard,Arts,Siphon,Stand,Burst,Sweep,Focus,5,462,0.00,passive,3.11,5,528,990,82.7
+Soul Reaper,Black Zenith,Zanjutsu,Siphon,Stand,Point,Fan,Sacrifice,1,245,0.00,ok,3.11,5,836,1081,72.0
+Soul Reaper,Triple Shadow,Zanjutsu,Echo,Orbit,Fan,Sweep,Feint,5,431,2.34,ok,4.30,5,688,1119,70.2
+Soul Reaper,Hanging Bloom,Arts,Trap,Hold,Sweep,Burst,Snare,5,330,0.00,ok,3.00,5,607,937,72.2
+Soul Reaper,Caged Fists,Hakuda,Weave,Pull,Line,Point,Reversal,4,418,0.00,passive,1.62,1,340,758,66.7
+Soul Reaper,Twin Bones,Hakuda,Echo,Stand,Point,Burst,Quickdraw,1,205,0.00,passive,3.11,3,964,1169,65.7
+Soul Reaper,Passing Needle,Hoho,Ambush,Close,Point,Fork,Retreat,1,165,1.50,ok,5.21,3,661,826,70.2
+Soul Reaper,Grasshopper,Hoho,Pursuit,Vault,Point,Ring,Catapult,1,175,1.24,ok,3.90,5,703,878,71.2
+Soul Reaper,Four Gates,Arts,Rampart,Hold,Cross,Cross,Guard,5,365,0.00,ok,3.00,5,674,1039,55.2
+Soul Reaper,Storm Cat,Hoho,Blitz,Close,Point,Burst,Catapult,1,150,1.50,ok,1.95,4,727,877,72.2
+Soul Reaper,Paper Hawk,Arts,Barrage,Stand,Fork,Line,Focus,2,279,0.00,passive,9.11,4,947,1226,94.7
+Soul Reaper,Bear Print,Hakuda,Duel,Scatter,Sweep,Point,Advance,5,396,0.00,ok,3.37,1,431,827,67.2
+Soul Reaper,Cinder Bird,Zanjutsu,Pursuit,Vault,Burst,Fan,Chase,5,440,1.24,passive,3.34,5,770,1210,62.7
+Soul Reaper,Hunger Blade,Zanjutsu,Devour,Pull,Point,Fan,Sacrifice,1,220,0.00,ok,1.60,5,784,1004,76.0
+Quincy,Silver Kite,Arts,Barrage,Recoil,Fork,Fan,Quickdraw,2,349,2.80,passive,11.91,5,962,1311,75.7
+Quincy,Blue Veins,Hakuda,Rampart,Stand,Burst,Sweep,Parry,5,352,0.00,passive,3.11,5,674,1026,63.7
+Quincy,Red Artery,Zanjutsu,Duel,Close,Point,Line,Sacrifice,1,205,1.50,ok,1.61,3,1019,1224,76.0
+Quincy,Silver Circuit,Zanjutsu,Trap,Hold,Line,Cross,Recall,4,440,0.00,ok,3.00,5,616,1056,67.2
+Quincy,Glass Capsule,Arts,Weave,Pull,Fork,Ring,Reversal,3,409,0.00,passive,1.62,5,572,981,64.7
+Quincy,Sky Runner,Hoho,Ambush,Recoil,Fan,Line,Retreat,5,352,2.80,ok,9.51,4,671,1023,71.2
+Quincy,Puppet Frame,Hoho,Devour,Orbit,Point,Fork,Chase,1,185,2.34,passive,3.07,3,801,986,66.7
+Quincy,Broken Scales,Hakuda,Riposte,Stand,Line,Ring,Parry,4,407,0.00,passive,3.11,5,748,1155,63.7
+Quincy,Blast Seed,Arts,Trap,Stand,Burst,Burst,Snare,5,409,0.00,ok,3.11,5,616,1025,67.2
+Quincy,Dread Briar,Arts,Trap,Scatter,Line,Fork,Retreat,4,396,0.00,ok,10.29,3,736,1132,69.2
+Quincy,Cinder Finger,Zanjutsu,Siege,Stand,Line,Burst,Focus,4,407,0.00,passive,3.11,2,749,1156,76.7
+Quincy,Iron Letter,Hakuda,Rampart,Hold,Point,Point,Guard,1,185,0.00,ok,3.00,1,384,569,57.2
+Quincy,Closed Cell,Arts,Duel,Pull,Cross,Sweep,Advance,5,409,0.00,ok,1.48,5,703,1112,70.2
+Quincy,Heavy Arms,Hakuda,Duel,Close,Point,Point,Chase,1,165,1.50,passive,1.61,1,375,540,69.7
+Quincy,Unsaid Word,Arts,Echo,Stand,Point,Fork,Quickdraw,1,155,0.00,passive,3.11,3,730,885,78.7
+Quincy,Great Voice,Hakuda,Siege,Recoil,Sweep,Fan,Anchor,5,387,2.80,passive,6.60,5,1018,1405,64.7
+Quincy,Sky Circuit,Hoho,Pursuit,Vault,Point,Cross,Catapult,1,175,1.24,ok,3.90,5,947,1122,68.2
+Quincy,Polar Shift,Hoho,Riposte,Orbit,Point,Line,Recall,1,175,2.34,ok,3.11,4,671,846,67.2
+Quincy,Dose Measure,Arts,Echo,Stand,Fork,Point,Focus,3,378,0.00,passive,3.11,1,414,792,82.7
+Quincy,Gorge,Hakuda,Devour,Pull,Point,Sweep,Sacrifice,1,185,0.00,ok,1.60,5,674,859,76.0
+Quincy,Clockwork Eye,Arts,Barrage,Hold,Fork,Line,Focus,2,318,0.00,passive,9.00,4,963,1281,86.7
+Quincy,Heart Halo,Arts,Weave,Pull,Ring,Fan,Reversal,4,396,0.00,passive,1.62,5,541,937,80.7
+Quincy,Wind Pistol,Hoho,Blitz,Close,Fan,Fork,Feint,5,321,1.50,ok,3.40,3,748,1069,75.2
+Quincy,Kill Tally,Zanjutsu,Reap,Close,Cross,Point,Quickdraw,5,453,1.50,passive,1.61,1,456,909,65.7
+Quincy,Ring Hero,Hakuda,Rescue,Launch,Sweep,Point,Guard,5,321,0.00,ok,3.21,1,408,729,57.2
+Quincy,Blind Seam,Arts,Trap,Orbit,Line,Point,Snare,4,341,2.34,ok,3.07,1,345,686,70.2
+Quincy,Bent Arrow,Hoho,Riposte,Orbit,Fan,Cross,Feint,5,387,2.34,ok,4.30,5,704,1091,69.2
+Quincy,Stolen Face,Zanjutsu,Echo,Orbit,Ring,Point,Advance,4,407,2.34,ok,1.50,1,384,791,70.2
+Quincy,Stolen Memory,Arts,Echo,Recoil,Point,Fork,Recall,1,185,2.80,ok,3.11,3,806,991,83.2
+Quincy,Blood Marionette,Hakuda,Devour,Pull,Line,Burst,Sacrifice,4,396,0.00,ok,1.60,5,632,1028,76.0
+Quincy,Halo Engine,Hoho,Siphon,Vault,Sweep,Line,Anchor,5,374,1.24,passive,4.08,4,715,1089,74.7
+Quincy,Broken Glove,Arts,Siphon,Recoil,Point,Line,Retreat,1,240,2.80,ok,9.51,4,836,1076,60.2
+Quincy,Nerve Tree,Arts,Echo,Hold,Line,Fork,Snare,4,396,0.00,ok,3.00,3,726,1122,68.2
+Quincy,Giant Heart,Hakuda,Devour,Close,Sweep,Ring,Sacrifice,5,431,0.08,ok,3.03,5,717,1148,76.0
+Quincy,Meteor Sketch,Arts,Siege,Stand,Point,Burst,Focus,1,225,0.00,passive,3.11,2,790,1015,72.7
+Quincy,White Barrel,Arts,Barrage,Stand,Point,Line,Anchor,1,215,0.00,passive,9.11,4,1033,1248,72.7
+Quincy,Forked Future,Arts,Trap,Stand,Cross,Fork,Recall,5,453,0.00,ok,3.11,3,725,1178,72.2
+Quincy,Absent Star,Hoho,Ambush,Recoil,Fork,Point,Feint,3,358,2.80,ok,6.62,1,330,688,70.2
+Quincy,Hollow Medal,Arts,Riposte,Stand,Ring,Line,Parry,4,396,0.00,passive,3.11,4,770,1166,63.7
+Quincy,White Choir,Hoho,Pursuit,Vault,Fork,Fan,Catapult,3,367,1.24,ok,3.90,5,947,1314,68.2
+Hollow,Caustic Coil,Hakuda,Duel,Pull,Point,Fan,Chase,1,185,0.00,passive,1.62,4,868,1053,67.7
+Hollow,Fish Spines,Zanjutsu,Blitz,Close,Line,Point,Anchor,3,363,1.50,passive,1.61,1,394,757,70.7
+Hollow,Six Footfalls,Hoho,Pursuit,Vault,Fan,Sweep,Reversal,5,365,1.24,passive,3.34,5,674,1039,69.7
+Hollow,Screech Nest,Arts,Trap,Hold,Fork,Burst,Focus,3,400,0.00,passive,3.00,5,748,1148,78.7
+Hollow,Deep Angler,Hoho,Ambush,Pull,Point,Point,Advance,1,165,0.00,ok,1.42,1,452,617,68.2
+Hollow,Nettle Lamp,Arts,Echo,Launch,Line,Fork,Focus,4,330,0.00,passive,3.15,3,806,1136,87.7
+Hollow,Broken Shackle,Hakuda,Pursuit,Close,Fan,Sweep,Catapult,5,409,1.50,ok,1.95,5,674,1083,70.2
+Hollow,Lion Mask,Hakuda,Rampart,Stand,Point,Line,Parry,1,175,0.00,passive,3.11,4,897,1072,64.7
+Hollow,Sand Eel,Hoho,Ambush,Recoil,Sweep,Line,Retreat,5,286,2.80,ok,10.16,4,682,968,72.2
+Hollow,Sun Worm,Arts,Siphon,Pull,Fan,Ring,Guard,5,453,0.00,ok,1.60,5,528,981,66.2
+Hollow,Dune Giant,Arts,Siege,Scatter,Sweep,Line,Retreat,5,365,0.00,ok,10.17,4,1001,1366,66.2
+Hollow,Body Thief,Hakuda,Devour,Close,Point,Burst,Sacrifice,1,195,1.50,ok,1.61,4,892,1087,76.0
+Hollow,Choir Maw,Arts,Siege,Stand,Sweep,Line,Focus,5,374,0.00,passive,3.88,4,1057,1431,78.7
+Hollow,Golden Cage,Arts,Rescue,Hold,Cross,Line,Guard,5,374,0.00,ok,3.00,4,831,1205,55.2
+Hollow,Lone Hunter,Hoho,Reap,Orbit,Fan,Point,Advance,5,374,2.34,ok,1.50,1,413,787,68.2
+Hollow,Deep Brood,Arts,Barrage,Hold,Burst,Fork,Focus,1,180,0.00,passive,9.00,3,905,1085,88.7
+Hollow,Reef Shield,Hakuda,Riposte,Stand,Point,Sweep,Parry,1,180,0.00,passive,3.11,5,770,950,65.7
+Hollow,Green Grip,Hakuda,Duel,Pull,Line,Sweep,Snare,3,429,0.00,ok,1.62,5,756,1185,69.2
+Hollow,Tall Tusk,Zanjutsu,Rampart,Close,Fan,Cross,Quickdraw,5,409,1.50,passive,1.61,5,674,1083,64.7
+Hollow,Night Sniffer,Hoho,Echo,Orbit,Point,Line,Chase,1,175,2.34,passive,3.07,3,818,993,68.7
+Hollow,Hound Pack,Hoho,Weave,Scatter,Fan,Fork,Reversal,5,365,0.00,passive,6.64,3,561,926,67.7
+Hollow,Knit Bone,Hakuda,Rescue,Hold,Point,Sweep,Anchor,1,160,0.00,passive,3.00,5,594,754,61.7
+Hollow,Rift Stalker,Hoho,Blitz,Orbit,Line,Cross,Recall,4,319,2.34,ok,3.11,5,852,1171,72.2
+Hollow,Twin Husk,Zanjutsu,Echo,Launch,Point,Burst,Reversal,1,205,0.00,passive,3.15,5,938,1143,65.7
+Hollow,Ivory Hunter,Zanjutsu,Reap,Close,Cross,Line,Chase,5,506,1.50,passive,1.61,4,1033,1539,61.7
+Hollow,Broken Horn,Arts,Devour,Recoil,Ring,Line,Sacrifice,4,396,2.80,ok,6.68,4,1045,1441,73.0
+Fullbringer,Giant Cuff,Hakuda,Rampart,Close,Point,Cross,Guard,1,185,1.50,ok,1.61,4,963,1148,58.2
+Fullbringer,Flower Pins,Arts,Rescue,Stand,Ring,Burst,Anchor,4,341,0.00,passive,3.11,5,566,907,61.7
+Fullbringer,Cross Pendant,Zanjutsu,Siphon,Pull,Line,Fan,Quickdraw,4,517,0.00,passive,1.62,5,717,1234,73.7
+Fullbringer,Folded Page,Zanjutsu,Echo,Orbit,Point,Cross,Recall,1,195,2.34,ok,3.11,5,924,1119,70.2
+Fullbringer,Storm Boots,Hoho,Pursuit,Vault,Fan,Sweep,Catapult,4,385,1.24,ok,3.90,5,717,1102,71.2
+Fullbringer,Pocket Room,Arts,Trap,Hold,Cross,Burst,Snare,5,453,0.00,ok,3.00,5,585,1038,69.2
+Fullbringer,Arcade Pad,Arts,Weave,Stand,Fork,Cross,Reversal,3,378,0.00,passive,3.11,5,761,1139,70.7
+Fullbringer,Brass Watch,Arts,Trap,Stand,Line,Sweep,Guard,4,341,0.00,ok,3.11,5,585,926,62.2
+Fullbringer,Lucky Charm,Hakuda,Blitz,Close,Fork,Point,Sacrifice,3,325,1.50,ok,1.61,1,381,706,79.0
+Fullbringer,Worn Badge,Zanjutsu,Rampart,Stand,Fan,Ring,Parry,5,396,0.00,passive,3.11,5,688,1084,63.7
+Fullbringer,Loose Laces,Hoho,Ambush,Recoil,Sweep,Cross,Retreat,5,286,2.80,ok,10.16,5,638,924,73.2
+Fullbringer,Rubber Band,Hoho,Weave,Pull,Line,Ring,Reversal,4,407,0.00,passive,1.62,5,528,935,69.7
+Fullbringer,Skull Glove,Hakuda,Reap,Close,Point,Burst,Advance,1,205,1.50,ok,1.50,4,1033,1238,66.2
+Fullbringer,Four Petals,Arts,Riposte,Stand,Sweep,Cross,Parry,5,321,0.00,passive,3.88,5,748,1069,62.7
+Fullbringer,Black Badge,Hoho,Blitz,Orbit,Fan,Line,Feint,5,330,2.34,ok,4.30,4,853,1183,72.2
+Fullbringer,Empty Pendant,Zanjutsu,Weave,Pull,Point,Ring,Reversal,1,220,0.00,passive,1.62,5,616,836,62.7
+Fullbringer,Storm Locket,Arts,Pursuit,Vault,Line,Ring,Catapult,4,374,1.24,ok,3.90,5,742,1116,69.2
+Fullbringer,Coal Ring,Hakuda,Rescue,Stand,Burst,Fan,Sacrifice,5,352,0.00,ok,3.11,5,646,998,76.0
+Fullbringer,Silver Beads,Zanjutsu,Weave,Orbit,Fork,Ring,Reversal,3,378,2.34,passive,3.07,5,594,972,70.7
+Fullbringer,Scale Belt,Hakuda,Rampart,Hold,Sweep,Fan,Guard,5,321,0.00,ok,3.00,5,830,1151,56.2
+Fullbringer,Bottle Caps,Arts,Echo,Pull,Burst,Fork,Advance,5,330,0.00,ok,1.48,3,674,1004,71.2
+Fullbringer,Folding Fan,Zanjutsu,Riposte,Orbit,Fan,Point,Parry,5,396,2.34,passive,3.07,1,350,746,64.7
+Fullbringer,Seed Earrings,Hoho,Echo,Hold,Fan,Point,Advance,5,409,0.00,ok,1.50,1,390,799,70.2
+Fullbringer,Whale Brooch,Hakuda,Devour,Pull,Fan,Sweep,Sacrifice,5,396,0.00,ok,1.60,5,674,1070,76.0
+Fullbringer,Marked Cards,Hoho,Trap,Stand,Fork,Fork,Focus,3,378,0.00,passive,3.11,3,714,1092,82.7
+Fullbringer,Mantis Pin,Hoho,Reap,Orbit,Cross,Point,Chase,5,387,2.34,passive,3.07,1,444,831,65.7
+Fullbringer,Blood Vial,Arts,Siphon,Pull,Ring,Burst,Sacrifice,4,418,0.00,ok,1.60,5,541,959,84.0
+Arrancar,Blue Prowler,Hoho,Blitz,Close,Point,Sweep,Feint,1,185,1.50,ok,3.40,5,727,912,70.2
+Arrancar,Steel Skin,Hakuda,Rampart,Stand,Sweep,Ring,Anchor,5,387,0.00,passive,3.11,5,660,1047,63.7
+Arrancar,Echo Step,Hoho,Ambush,Recoil,Point,Line,Recall,1,170,2.80,ok,3.11,4,682,852,71.2
+Arrancar,Pulse Hunter,Arts,Barrage,Stand,Line,Fork,Focus,4,330,0.00,passive,9.11,3,775,1105,100.0
+Arrancar,Eight Ribbons,Arts,Duel,Pull,Fan,Sweep,Snare,5,409,0.00,ok,1.62,5,727,1136,75.2
+Arrancar,Jade Lancer,Zanjutsu,Riposte,Stand,Cross,Line,Parry,5,396,0.00,passive,3.11,4,770,1166,63.7
+Arrancar,Windmill,Hoho,Pursuit,Vault,Ring,Sweep,Reversal,4,396,1.24,passive,3.34,5,703,1099,67.7
+Arrancar,Wing Sickle,Hoho,Barrage,Recoil,Line,Fan,Retreat,4,418,2.80,ok,15.51,5,852,1270,82.2
+Arrancar,Sun Fists,Hakuda,Siege,Recoil,Point,Fan,Guard,1,185,2.80,ok,5.91,5,1018,1203,56.2
+Arrancar,Lava Horn,Arts,Siege,Scatter,Line,Cross,Retreat,4,506,0.00,ok,10.29,3,955,1461,66.2
+Arrancar,Brass Bull,Hakuda,Blitz,Close,Point,Line,Chase,1,185,1.50,passive,1.61,4,782,967,68.7
+Arrancar,Split Jaw,Zanjutsu,Duel,Orbit,Fan,Cross,Parry,4,363,2.34,passive,3.07,4,892,1255,70.7
+Arrancar,Spike Tail,Hoho,Echo,Orbit,Line,Point,Advance,4,407,2.34,ok,1.50,1,366,773,71.2
+Arrancar,Iron Tumble,Hakuda,Pursuit,Vault,Sweep,Cross,Quickdraw,5,330,1.24,passive,4.08,5,717,1047,66.7
+Arrancar,Split Teeth,Arts,Weave,Hold,Fork,Sweep,Reversal,3,400,0.00,passive,3.00,5,572,972,71.7
+Arrancar,Cannon Arm,Arts,Siege,Stand,Line,Line,Focus,4,418,0.00,passive,3.11,4,1073,1491,74.7
+Arrancar,Flood Shark,Arts,Weave,Pull,Line,Burst,Reversal,4,429,0.00,passive,1.62,5,616,1045,64.7
+Arrancar,Dark Pinion,Hoho,Pursuit,Vault,Point,Line,Catapult,1,175,1.24,ok,3.90,4,963,1138,67.2
+Arrancar,Mantid Guard,Zanjutsu,Rampart,Hold,Sweep,Fan,Anchor,5,330,0.00,passive,3.00,5,712,1042,63.7
+Arrancar,Many Eyes,Arts,Trap,Hold,Line,Cross,Snare,4,396,0.00,ok,3.00,5,761,1157,69.2
+Arrancar,Pink Marionette,Arts,Echo,Pull,Point,Cross,Focus,1,190,0.00,passive,1.62,5,886,1076,83.7
+Arrancar,Glass Hunger,Hakuda,Devour,Pull,Burst,Sweep,Sacrifice,4,407,0.00,ok,1.60,5,674,1081,76.0
+Arrancar,Anger Engine,Hakuda,Devour,Stand,Fan,Burst,Anchor,4,451,0.00,passive,3.11,5,756,1207,64.7
+Arrancar,Gold Eagle,Zanjutsu,Pursuit,Launch,Fan,Line,Catapult,5,396,0.00,ok,3.23,4,923,1319,69.2
+Arrancar,Briar Queen,Zanjutsu,Trap,Hold,Ring,Burst,Snare,4,418,0.00,ok,3.00,5,607,1025,69.2
+Arrancar,Red Claw,Hakuda,Duel,Close,Line,Fork,Quickdraw,4,429,1.50,passive,1.61,3,932,1361,67.7
+Arrancar,Tusk Wall,Hakuda,Rampart,Scatter,Ring,Sweep,Guard,4,319,0.00,ok,6.69,5,726,1045,54.2
+Arrancar,Leaping Whale,Hakuda,Riposte,Vault,Point,Burst,Parry,1,180,1.24,passive,3.34,5,607,787,63.7
+Arrancar,Saber Cat,Zanjutsu,Reap,Orbit,Point,Point,Advance,1,205,2.34,ok,1.50,1,456,661,67.2
+Arrancar,White Stag,Hoho,Blitz,Close,Line,Fan,Feint,4,396,1.50,ok,3.40,5,837,1233,72.2
+Arrancar,Gold Pride,Hakuda,Reap,Hold,Point,Ring,Chase,1,190,0.00,passive,3.00,5,866,1056,66.7
+Arrancar,River Coil,Zanjutsu,Echo,Pull,Ring,Point,Snare,4,418,0.00,ok,1.62,1,414,832,74.2
+Arrancar,Paired Suns,Arts,Weave,Stand,Point,Fork,Reversal,1,215,0.00,passive,3.11,3,736,951,63.7
+Arrancar,Skull Orchard,Arts,Weave,Hold,Burst,Sweep,Focus,5,409,0.00,passive,3.00,5,585,994,82.7
+Arrancar,Fire Eater,Hakuda,Riposte,Stand,Fan,Line,Parry,5,409,0.00,passive,3.11,4,605,1014,62.7
+Arrancar,Cricket Wings,Hoho,Barrage,Orbit,Ring,Line,Reversal,1,170,2.39,passive,9.10,4,947,1117,77.7
+Arrancar,Chimera Heart,Hakuda,Siphon,Launch,Fan,Sweep,Guard,4,517,0.00,ok,3.03,5,629,1146,52.2
+Arrancar,Wolf Arsenal,Hoho,Barrage,Stand,Fork,Line,Reversal,2,287,0.00,passive,9.11,4,1033,1320,74.7
+Arrancar,Grey Breath,Arts,Trap,Hold,Fan,Ring,Focus,5,462,0.00,passive,3.00,5,616,1078,75.7
+Arrancar,Royal Scar,Arts,Devour,Hold,Cross,Point,Sacrifice,5,497,0.00,ok,3.00,1,475,972,73.0
+Arrancar,Black Antlers,Hoho,Ambush,Vault,Fan,Burst,Retreat,4,396,1.24,ok,6.74,5,827,1223,65.2
+Arrancar,Exile Box,Arts,Siphon,Scatter,Cross,Point,Guard,5,396,0.00,ok,6.69,1,325,721,65.2
+Arrancar,Poison Legs,Hoho,Trap,Launch,Point,Fan,Snare,1,170,0.00,ok,3.03,5,704,874,70.2
+Arrancar,Beast Tusks,Hakuda,Blitz,Close,Burst,Sweep,Quickdraw,4,407,1.50,passive,1.61,5,689,1096,67.7
+Arrancar,Twin Flare,Arts,Riposte,Stand,Ring,Cross,Parry,4,385,0.00,passive,3.11,5,792,1177,72.7
+Arrancar,Rain Shark,Arts,Barrage,Hold,Point,Fan,Retreat,1,185,0.00,ok,12.60,5,962,1147,79.2
+Arrancar,Sky Panther,Hoho,Barrage,Vault,Fork,Point,Chase,2,264,1.24,passive,9.19,1,388,652,80.7

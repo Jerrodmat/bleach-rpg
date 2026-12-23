@@ -1,0 +1,18 @@
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+
+PROBE 1 stay lv 4 damage 42.0 opening 0.80 Hit
+PROBE 1 move lv 4 damage 0.0 opening 2.20 Avoided
+PROBE 1 guard lv 4 damage 12.6 opening 2.20 Guarded
+PROBE 2 stay lv 4 damage 42.0 opening 0.80 Hit
+PROBE 2 move lv 4 damage 0.0 opening 2.20 Avoided
+PROBE 2 guard lv 4 damage 12.6 opening 2.20 Guarded
+PROBE 3 stay lv 4 damage 42.0 opening 0.80 Hit
+PROBE 3 move lv 4 damage 0.0 opening 2.20 Avoided
+PROBE 3 guard lv 4 damage 12.6 opening 2.20 Guarded
+PROBE 4 stay lv 4 damage 42.0 opening 0.80 Hit
+PROBE 4 move lv 4 damage 0.0 opening 2.20 Avoided
+PROBE 4 guard lv 4 damage 12.6 opening 2.20 Guarded
+PROBE 5 stay lv 4 damage 42.0 opening 0.80 Hit
+PROBE 5 move lv 4 damage 0.0 opening 2.20 Avoided
+PROBE 5 guard lv 4 damage 12.6 opening 2.20 Guarded
+ROUTES COMPLETE

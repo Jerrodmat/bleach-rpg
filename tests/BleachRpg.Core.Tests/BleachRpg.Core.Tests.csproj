@@ -14,6 +14,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../game/scripts/adventure/Journey.cs" Link="Journey.cs" />
+    <Compile Include="../../game/scripts/adventure/WorldLayout.cs" Link="WorldLayout.cs" />
+    <Compile Include="../../game/scripts/adventure/DistrictStreamer.cs" Link="DistrictStreamer.cs" />
+    <Compile Include="../../game/scripts/adventure/Balance.cs" Link="Balance.cs" />
+    <Compile Include="../../game/scripts/adventure/*Progress.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../game/scripts/adventure/JourneyArchive.cs" Link="JourneyArchive.cs" />
+    <Compile Include="../../game/scripts/adventure/ReleaseState.cs" Link="ReleaseState.cs" />
+    <Compile Include="../../game/scripts/adventure/Training.cs" Link="Training.cs" />
+    <Compile Include="../../game/scripts/adventure/CombatFlow.cs" Link="CombatFlow.cs" />
+    <Compile Include="../../game/scripts/adventure/StrikeTiming.cs" Link="StrikeTiming.cs" />
+    <Compile Include="../../game/scripts/adventure/Footwork.cs" Link="Footwork.cs" />
     <ProjectReference Include="..\..\src\BleachRpg.Core\BleachRpg.Core.csproj" />
   </ItemGroup>
 

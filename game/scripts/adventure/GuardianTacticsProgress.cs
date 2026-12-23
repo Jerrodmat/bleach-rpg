@@ -1,0 +1,114 @@
+using System;
+
+namespace Adventure;
+
+internal enum GuardianMove
+{
+    Arrow, Repulse, Rain, Volley,
+    FlashCut, DrawCut, Binding, CrossCut,
+    Pounce, Bite, Tremor, Cero, Skyfall
+}
+
+internal enum GuardianShape { Disc, Lane, Parallel, Cross }
+
+// Width and depth are half-extents in metres. Aimed attacks commit to a
+// point in space, so moving after the tell always works, even without i-frames.
+internal readonly record struct GuardianAttack(GuardianMove Move, string Name, string Cue,
+    GuardianShape Shape, float Width, float Depth, float Tell, int Damage, float Recovery)
+{
+    public const float Spacing = 3.6f;
+    public bool Melee => Move is GuardianMove.Repulse or GuardianMove.DrawCut or GuardianMove.Bite;
+    public bool Launcher => Melee || Move is GuardianMove.FlashCut or GuardianMove.Pounce;
+    public bool GuardPressure => Move is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor;
+    public bool Rush => Move is GuardianMove.FlashCut or GuardianMove.Pounce or GuardianMove.Skyfall;
+    public float Height => Move == GuardianMove.Tremor ? .7f : 2.25f;
+    public bool Hits(float side, float forward, float height)
+    {
+        if (Math.Abs(height) > Height) return false;
+        float x = Math.Abs(side), z = Math.Abs(forward);
+        return Shape switch
+        {
+            GuardianShape.Lane => x <= Width && z <= Depth,
+            GuardianShape.Parallel => Math.Min(x, Math.Abs(x - Spacing)) <= Width && z <= Depth,
+            GuardianShape.Cross => Math.Min(x,z) <= Width && Math.Max(x,z) <= Depth,
+            _ => x*x + z*z <= Width*Width
+        };
+    }
+
+    public static GuardianAttack For(GuardianMove move) => move switch
+    {
+        GuardianMove.Arrow => new(move,"Heilig Pfeil","Sidestep",GuardianShape.Lane,1.15f,10,.94f,22,1.05f),
+        GuardianMove.Repulse => new(move,"Reishi burst","Parry or back away",GuardianShape.Disc,4,0,1,18,1.15f),
+        GuardianMove.Rain => new(move,"Licht Regen","Leave the circle",GuardianShape.Disc,2.75f,0,1.2f,22,1.35f),
+        GuardianMove.Volley => new(move,"Threefold volley","Stand between lanes",GuardianShape.Parallel,.92f,10,1.35f,28,1.65f),
+        GuardianMove.FlashCut => new(move,"Shunpo cut","Sidestep the blade",GuardianShape.Lane,1.45f,9,.95f,27,1.2f),
+        GuardianMove.DrawCut => new(move,"Iai","Parry or disengage",GuardianShape.Disc,4.15f,0,1.02f,24,1.1f),
+        GuardianMove.Binding => new(move,"Bakudō seal","Leave the seal",GuardianShape.Disc,3,0,1.25f,24,1.4f),
+        GuardianMove.CrossCut => new(move,"Crosscut","Step diagonally",GuardianShape.Cross,1.45f,6,1.35f,34,1.65f),
+        GuardianMove.Pounce => new(move,"Devouring leap","Leave the landing",GuardianShape.Disc,3.2f,0,1.16f,31,1.4f),
+        GuardianMove.Bite => new(move,"Rending jaws","Parry or retreat",GuardianShape.Disc,4.4f,0,1.05f,28,1.2f),
+        GuardianMove.Tremor => new(move,"Bone tremor","Jump the shock",GuardianShape.Disc,5,0,1.28f,28,1.55f),
+        GuardianMove.Cero => new(move,"Choir Cero","Step out of the beam",GuardianShape.Lane,2.3f,10,1.48f,39,1.8f),
+        GuardianMove.Skyfall => new(move,"Skyfall","Step out of the landing",GuardianShape.Disc,3.15f,0,1.06f,26,1.15f),
+        _ => throw new ArgumentOutOfRangeException(nameof(move))
+    };
+}
+
+// Per encounter only. A tapped guard is a parry attempt, not a reason to
+// punish blocking. Answer each release once and never read a new input mid-tell.
+internal struct GuardianMind
+{
+    public float Blocking { get; private set; }
+    public bool Answered { get; private set; }
+    public int Turns { get; private set; }
+    public GuardianMove? Last { get; private set; }
+    public TollOutcome Toll;
+
+    // Knockout can happen during a tell or before the first attack is ever
+    // committed. Both discard the reply, only a committed attack owns a rig.
+    public bool Reset()
+    {
+        bool committed = Last.HasValue;
+        this = default;
+        return committed;
+    }
+
+    // Once cover or distance breaks the reply it cannot be rearmed by
+    // returning to view, even if there is still time left on the stagger.
+    public bool KeepVolley(bool engaged, bool visible)
+    {
+        if (Toll == TollOutcome.Hit && (!engaged || !visible)) Toll = TollOutcome.Interrupted;
+        return Toll == TollOutcome.Hit;
+    }
+
+    public void Observe(bool guarding, bool released, float dt)
+    {
+        Blocking = guarding ? Blocking + dt : 0;
+        if (!released) Answered = false;
+    }
+
+    // The Choir must finish recovering from a missed leap before falling back.
+    // A timed defense, block or release breaks the sequence at the opener.
+    public bool ShouldRegroup(bool avoided, bool defended, bool released) =>
+        Turns == 1 && !defended && !released && !Answered && (!avoided || Last == GuardianMove.Pounce);
+
+    public GuardianAttack Commit(int realm, float gap, bool released, bool followUp = false, bool dive = false)
+    {
+        bool pressure = Blocking >= .45f && !(Last is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor);
+        bool answer = Toll == TollOutcome.Hit || followUp || (released && !Answered);
+        Answered |= released;
+        Turns++;
+        Last = dive && !answer && !pressure && Last != GuardianMove.Skyfall ? GuardianMove.Skyfall : realm switch
+        {
+            0 => answer ? GuardianMove.Volley : pressure ? GuardianMove.Rain :
+                gap < 3.5f ? GuardianMove.Repulse : Last == GuardianMove.Arrow ? GuardianMove.Volley : GuardianMove.Arrow,
+            1 => answer ? GuardianMove.CrossCut : pressure ? GuardianMove.Binding :
+                gap < 3.6f && Last != GuardianMove.DrawCut ? GuardianMove.DrawCut : GuardianMove.FlashCut,
+            2 => answer ? GuardianMove.Cero : pressure ? GuardianMove.Tremor :
+                gap < 3.8f && Last != GuardianMove.Bite ? GuardianMove.Bite :
+                Last == GuardianMove.Pounce ? GuardianMove.Cero : GuardianMove.Pounce,
+            _ => throw new ArgumentOutOfRangeException(nameof(realm))
+        };
+        return GuardianAttack.For(Last.Value);
+    }
+}
