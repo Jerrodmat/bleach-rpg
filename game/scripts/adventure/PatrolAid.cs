@@ -12,7 +12,7 @@ public partial class Expedition
     }
 
     // Slot six becomes the independent Dusk patrol during the capture event.
-    bool OnWatch(Foe f)=>PatrolStanding.Grade(f.WorldId)>=0&&!(WarActive&&f.WorldId==6);
+    bool OnWatch(Foe f)=>!inDojo&&PatrolStanding.Grade(f.WorldId)>=0&&!(WarActive&&f.WorldId==6);
     bool Friendly(Foe f,long id,PatrolStanding standing)=>OnWatch(f)&&standing.Attitude(f.WorldId)<0&&
         !(Guest?f.LocalGrudge:f.Duty.Angry(id,time));
     bool Friendly(Foe f)=>Friendly(f,1,j.PatrolIdentity);

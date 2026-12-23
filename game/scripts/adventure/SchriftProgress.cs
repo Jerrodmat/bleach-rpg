@@ -69,7 +69,7 @@ public sealed partial class Journey
     // One credit per enemy struck. A piercing arrow can reach more than one.
     public Schrift RecordSchriftHit(int slot, bool airborne, float distance)
     {
-        if (!Awakened || Route != 2) return Schrift.None;
+        if (IsDraftRehearsal || !Awakened || Route != 2) return Schrift.None;
         var letter = slot switch
         {
             1 when distance >= 10 => Schrift.Horizon,

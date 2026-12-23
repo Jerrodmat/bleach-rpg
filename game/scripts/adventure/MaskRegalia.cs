@@ -362,7 +362,7 @@ internal sealed partial class ReleaseRegalia
             case "Mantid Guard":
                 SantaTeresa();return;
             case "Many Eyes":
-                MaskPods(9,.84f,1.89f,.18f); MaskWreath(4,.69f,1.40f,.19f,5.80f);
+                BrujeriaCanon();
                 Lattice(.76f,.25f,.42f,6,true); Head(.35f,.74f,.12f,.19f,4); Head(-.35f,.74f,.12f,.19f,4); break;
             case "Pink Marionette":
                 FornicarasCanon();
@@ -453,7 +453,7 @@ internal sealed partial class ReleaseRegalia
             // handpiece. Keep its principal profile visible between the rails.
             Cut(-.27f,.30f,-.40f,.79f,.062f,-.11f);
             Cut(.27f,.30f,.40f,.79f,.062f,.11f);
-            MaskWreath(4,.77f,.92f,.21f,5.6f);
+            if(name!="Many Eyes")MaskWreath(4,.77f,.92f,.21f,5.6f);
         }
         hand.Mount(weapon);
     }

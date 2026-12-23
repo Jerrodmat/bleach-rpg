@@ -45,7 +45,7 @@ public partial class Expedition : Node3D
     static float Facing(Vector3 v)=>Mathf.Atan2(-v.X,-v.Z);
     static readonly Color ember=new("ff6443"), cyan=new("55eae6");
     public override void _Ready(){
-        ReadPreferences();
+        if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
         hud.Visible=false;
@@ -276,10 +276,12 @@ public partial class Expedition : Node3D
         }
         if(panel!=null)return;
         if(e is InputEventMouseMotion m){
+            if(m.Relative.LengthSquared()>.25f)ClearReleaseSilhouetteFraming();
             if(focus==null)yaw-=m.Relative.X*.003f;
             pitch=Mathf.Clamp(pitch+m.Relative.Y*.003f,Flying?-1.25f:-.16f,Flying?1.35f:1.1f);
         }
         if(e is InputEventMouseButton b&&b.Pressed){
+            ClearReleaseSilhouetteFraming();
             if(b.ButtonIndex==MouseButton.Left)InputStrike(0);
             if(b.ButtonIndex==MouseButton.Right)GuardCancel();
             if(b.ButtonIndex==MouseButton.Middle)ToggleFocus();
@@ -420,6 +422,7 @@ public partial class Expedition : Node3D
         float tilt=Mathf.Lerp(pitch,Mathf.Max(pitch,.44f),bossView);
         var lens=FrameCombat(dt,ref aim,ref tilt);
         var end=aim+(-Forward.Rotated(Vector3.Up,lens.Y)*Mathf.Cos(tilt)+Vector3.Up*Mathf.Sin(tilt))*(zoom+bossView*3.1f)*lens.X;
+        FrameReleaseSilhouette(ref aim,ref end,dt);
         PlaceCombatCamera(aim,end,panel!=null&&!duel?0:dt);
         if(camera.Position.DistanceTo(aim)>.01f){
             camera.LookAt(aim);
@@ -541,8 +544,9 @@ public partial class Expedition : Node3D
         ApplyDamage(slot,target,power,range,link);
     }
     void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0,
-        AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false){
+        AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false,PendingHit? localBasicContact=null){
         bool extra=techniqueId!=0;
+        bool localBasicSoundPlayed=false;
         if(!extra && slot>0)AbilityEffect(slot,body.Position,target.A.Pos,slot==1||Piercing(slot)?0:range);
         var discipline=slot!=0?Discipline.Arts:flow.Countering?Discipline.Hakuda:
             flow.Aerial?Discipline.Hoho:Discipline.Zanjutsu;
@@ -616,6 +620,14 @@ public partial class Expedition : Node3D
             if(j.Opening==OpeningStep.Ambush)dealt=DefendRelic(f,dealt,slot);
             if(f==target&&techniqueId==12&&antithesis!=null)
                 dealt=ApplyAntithesisBudget(antithesis,f,dealt);
+            // The already accepted, post-defense damage owns the cue once
+            // per real local LMB action, including a released sweep. No
+            // early success on a shield/friendly/field or zero-damage reject.
+            if(dealt>0&&!localBasicSoundPlayed&&localBasicContact is {} contact)
+            {
+                audio.PlayAcceptedBasicContact(Form,contact.Step,PanteraBasicClaw,contact.Counter);
+                localBasicSoundPlayed=true;
+            }
             if(dealt>0&&!Guest&&OnWatch(f)&&j.PatrolIdentity.Attitude(f.WorldId)<0)Provoke(f,1);
             if(cero && dealt>0 && (f==target || !ceroPrimary && f.A.Pos.DistanceSquaredTo(ceroOrigin)<ceroDistance))
             {
@@ -668,7 +680,7 @@ public partial class Expedition : Node3D
                 dealt>0&&f==target&&!Guest&&f!=practice&&f!=bladeShadow&&!Friendly(f);
             if(!Guest||f==practice)DamageNumber(f,dealt,pairedImpact||slot==4||slot==0&&flow.Step==3);
             if(slot==0)player.Impact(flow.Step==3);
-            if(f==target)ImpactCue(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f),slot,pairedImpact);
+            if(f==target)ImpactCue(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f),slot,pairedImpact,localBasicContact!=null);
             if(f==practice)f.Hp=f.Max;
             // The reflection tests forms and cannot be farmed for kill rewards.
             if(f==bladeShadow)f.Hp=f.Max;

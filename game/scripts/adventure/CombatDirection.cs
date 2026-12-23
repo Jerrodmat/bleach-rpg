@@ -79,6 +79,7 @@ public partial class Expedition
         kick=impactWeight=lensYaw=lensPitch=lensRoll=0;
         dolly=1;framing=Vector3.Zero;
         releaseRevealPower=-1;
+        ClearReleaseSilhouetteFraming();
         lockRise=lockPitch=lockDistance=0;
         warningCameraWeight=0;
         combatArm.Reset();
@@ -91,6 +92,7 @@ public partial class Expedition
     {
         releaseRevealPower=cinematic?CurrentVisual.BurstPower:-1f;
         releaseRevealAt=ageOffset;
+        ArmReleaseSilhouetteFraming();
     }
 
     void EvadeCue(Vector3 dodgeDirection){
@@ -120,7 +122,7 @@ public partial class Expedition
         if(enemy!=null)player.Root.Rotation=Vector3.Up*Facing(subject-body.Position);
     }
 
-    void ImpactCue(Vector3 point,int slot,bool pairedSchool=false){
+    void ImpactCue(Vector3 point,int slot,bool pairedSchool=false,bool localBasicSoundOwned=false){
         bool counter=slot==0&&flow.Countering;
         // School arts only borrow Shot/Wave animation slots. Their actually
         // qualified paired finale deserves the existing strong contact envelope.
@@ -135,7 +137,7 @@ public partial class Expedition
             Accent(point,dir,SpiritTone,Form,counter?3:2);
             StrongContactSpark(point,counter);
             if(counter){
-                audio.Play(AnimeSfxKind.HitImpact,.64f,-4);
+                if(!localBasicSoundOwned)audio.Play(AnimeSfxKind.HitImpact,.64f,-4);
                 player.Impact(true);
             }
         }

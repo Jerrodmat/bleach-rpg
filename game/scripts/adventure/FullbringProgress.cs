@@ -53,8 +53,10 @@ public sealed partial class Journey
         if (!trigger) return default;
         if (MemoriesOfHome is not { Length: 3 }) MemoriesOfHome = new int[3];
         int before = Attunement(Treasure);
-        int after = Math.Min(before + 1, AttunementGoal);
-        MemoriesOfHome[(int)Treasure] = after;
+        // The draft rehearses your actually earned attunement, not a
+        // stronger keepsake that grows during repeated test swipes.
+        int after = IsDraftRehearsal?before:Math.Min(before + 1, AttunementGoal);
+        if(!IsDraftRehearsal)MemoriesOfHome[(int)Treasure] = after;
         bool complete = after == AttunementGoal;
         bool gained = complete && before != after;
         return Treasure switch

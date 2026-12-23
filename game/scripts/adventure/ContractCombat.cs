@@ -49,6 +49,7 @@ public partial class Expedition
             if (f.ContractKind >= 0 && f.Hp > 0 && f.Windup > 0 &&
                 (next == null || f.Windup < next.Windup) && InsideAttack(f)) next = f;
         var ward=foes.Find(WritWardInWarning);
+        if(LancerCrossHint(next) is {} crossed)return crossed;
         if (next == null)
         {
             if(ward!=null)return $"Warrant threatened · Bait the seal away or interrupt · {ward.Windup:0.0}s";
@@ -212,6 +213,7 @@ public partial class Expedition
         f.Ring = false;
         BeginSaltJackalCharge(f,second);
         PaintContract(f);
+        WitnessLancerCommitment(f);
         syncWorldAt = 0;
     }
 
@@ -219,6 +221,11 @@ public partial class Expedition
     {
         // Snapshot the first tell before the follow-up acquires a new target.
         bool sweptJackal=f.SaltChargeActive;
+        // An actual pair of opposed live locked lanes can bind only after
+        // the player physically leaves both. Snapshot before clearing the
+        // first warning; no damage authority is delegated to the geometry.
+        var boundLancer=LancerCrossPartner(f,true);
+        bool crossedExit=boundLancer!=null&&LancerPhysicalExit(f,boundLancer);
         var from = SaltJackalWarningOrigin(f);
         var center = f.ContractCenter;
         var heading = f.ContractHeading;
@@ -285,6 +292,8 @@ public partial class Expedition
         bool struck=Hits(body.Position);
         float hpBefore=life;
         if (struck) LauncherHit(f,damage,launcher);
+        if(crossedExit&&!struck&&boundLancer!=null&&life>=hpBefore)
+            ResolveLancerBind(f,boundLancer);
         if(soloBurrow && !contractRetry && f.Hp>0 && foes.Contains(f))
         {
             bool timedDefense=struck&&life>=hpBefore&&counterTarget==f&&time<perfectUntil&&

@@ -18,7 +18,7 @@ public sealed partial class Journey
     // The caller confirms a live hit once per attack, or a ward cast in combat.
     public bool RecordArt(int slot)
     {
-        if (!Awakened || !Unlocked(slot) || ArtUses(slot) == ArtMastered) return false;
+        if (IsDraftRehearsal || !Awakened || !Unlocked(slot) || ArtUses(slot) == ArtMastered) return false;
         if (Casts is not { Length: 4 }) Casts = new int[4];
         Casts[slot-1] = ArtUses(slot) + 1;
         return true;

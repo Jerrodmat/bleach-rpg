@@ -604,6 +604,7 @@ internal sealed partial class Actor
         RegaliaFx?.RefreshStarrk();
         RegaliaFx?.RefreshGinjo();
         RegaliaFx?.RefreshFornicaras();
+        RegaliaFx?.RefreshBrujeria();
         RegaliaFx?.RefreshGamuzaJoints();
         RegaliaFx?.UpdateSogyoCord();
         RegaliaFx?.UpdateKyokaVeil();

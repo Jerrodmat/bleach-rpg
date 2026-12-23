@@ -198,6 +198,15 @@ internal sealed partial class ReleaseRegalia
                     seen.Contains(rear.Upper.GetInstanceId())&&seen.Contains(rear.Shin.GetInstanceId())&&
                     seen.Contains(rear.Hoof.GetInstanceId()),"Detached Gamuza rear chain");
         }
+        bool bru=Visual.Race==5&&school=="Many Eyes";
+        Need(bru==(brujeriaPelvis!=null)&&bru==(brujeriaGourd!=null)&&bru==(brujeriaTorso!=null)&&
+            bru==(brujeriaLegs.Count>0),"Brujeria real shell / embedded eye torso ownership");
+        if(bru)
+        {
+            External(brujeriaPelvis,actor.Rig.VisualRoot,body);External(brujeriaTorso,upper,body);
+            Need(Live(brujeriaGourd)&&brujeriaGourd!.GetParent()==brujeriaPelvis&&seen.Contains(brujeriaGourd.GetInstanceId()),
+                "Detached actual Brujeria pelvic shell");
+        }
         bool forni=Visual.Race==5&&school=="Pink Marionette";
         Need(forni==(forniBack!=null)&&forni==(forniPalm!=null)&&forni==(forniDoll!=null)&&
             forniLobes.Count==(forni?4:0),"Fornicaras organic back and native puppet ownership");
@@ -363,6 +372,7 @@ public partial class Expedition
             (4,"Empty Pendant","base"),(4,"Empty Pendant","attuned"),
             (5,"Mantid Guard","base"),(5,"Mantid Guard","segunda"),
             (5,"Pink Marionette","base"),(5,"Pink Marionette","segunda"),
+            (5,"Many Eyes","base"),(5,"Many Eyes","segunda"),
             (5,"Grey Breath","base"),(5,"Grey Breath","segunda"),
             (2,"Giant Heart","base"),(2,"Giant Heart","final"),(2,"Giant Heart","voll")
         ];
@@ -397,6 +407,8 @@ public partial class Expedition
                         throw new Exception(key+" "+mode+": actual royal torso and facial owners mismatch");
                     if((key is "Cross Pendant" or "Empty Pendant")&&(result.WeaponMeshes!=1||result.BodyMeshes!=1))
                         throw new Exception(key+" "+mode+": actual necklace / native greatsword ownership mismatch");
+                    if(key=="Many Eyes"&&(result.WeaponMeshes!=1||result.BodyMeshes!=2))
+                        throw new Exception(key+" "+mode+": actual Brujeria shell/torso and unchanged weapon ownership mismatch");
                     if(key=="Pink Marionette"&&(result.WeaponMeshes!=2||result.BodyMeshes!=(mode=="segunda"?6:5)))
                         throw new Exception(key+" "+mode+": real Fornicaras connected lobe / puppet ownership mismatch");
                     if(key=="Black Badge"&&(result.WeaponMeshes!=1||result.BodyMeshes!=7))

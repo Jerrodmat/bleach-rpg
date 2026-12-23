@@ -24,6 +24,7 @@ public partial class Expedition
 {
     protected async Task CheckScoutEscortContract()
     {
+        bool pathBaseline=OS.GetCmdlineUserArgs().Contains("--scout-path-old");
         static void Need(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
         async Task Frames(int n=4){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
         async Task Press(Key key)
@@ -119,6 +120,70 @@ public partial class Expedition
             Need(!escortRoot!.FindChildren("*","CollisionObject3D",true,false).Any(),"Scout and lane art add no world collision");
             await BeginEscort(1);
             var f=Regent();f.A.Pos=site;f.Delay=100;
+
+            // Independent actual 60Hz physics regression. The prior
+            // native fixture uses .1s ticks for the long scripted route;
+            // that never exercises the ordinary 0.06m displacement.
+            const float motionDt=1f/60f;
+            Need(Engine.PhysicsTicksPerSecond==60,"actual project 60Hz physics rate");
+            var oldPos=escortActor!.Pos;
+            var nextPos=ScoutPoint(scoutEscort!.Candidate(motionDt));
+            var dir=(nextPos-oldPos).Normalized();
+            Need(Mathf.Abs(oldPos.DistanceTo(nextPos)-ScoutEscortProgress.Speed*motionDt)<.001f&&
+                nextPos.DistanceSquaredTo(oldPos)<.01f&&body.IsOnFloor()&&!InFlight&&!Flying&&
+                body.Position.DistanceTo(oldPos)<ScoutEscortProgress.Nearby&&ClearTownPath(body.Position,oldPos)&&
+                !ScoutThreat(oldPos)&&!ScoutThreat(nextPos),"actual grounded scout 0.06m movement, clear player leash/no threat");
+            var integrity=scoutEscort.Integrity;int arrived=scoutEscort.Arrived;
+            bool ExactWallHit(Vector3 from,Vector3 to,StaticBody3D obstacle)
+            {
+                using var ray=PhysicsRayQueryParameters3D.Create(from+Vector3.Up,to+Vector3.Up,1,[body.GetRid()]);
+                ray.HitFromInside=true;
+                using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                return hit.Count>0&&hit["collider"].AsGodotObject()==obstacle;
+            }
+            var wall=new StaticBody3D{CollisionLayer=1,CollisionMask=0,
+                Position=oldPos.Lerp(nextPos,.5f)+Vector3.Up*1.2f,Rotation=Vector3.Up*Facing(dir)};
+            wall.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(1.4f,2f,.02f)}});
+            AddChild(wall);await Frames(3);
+            try
+            {
+                Need(ExactWallHit(oldPos,nextPos,wall)&&ClearTownPath(oldPos,nextPos)&&
+                    ClearTownPath(body.Position,oldPos),
+                    "independent native exact chest ray hits real short-step obstacle while old visibility shortcut still clears");
+                Tick(motionDt);
+                float traveled=escortActor.Pos.DistanceTo(oldPos);
+                if(pathBaseline)
+                {
+                    Need(escortActor.Pos.DistanceTo(nextPos)<.002f&&traveled>.05f&&
+                        ExactWallHit(oldPos,escortActor.Pos,wall)&&escortPause=="Following",
+                        "actual old production movement crossed a genuine physics wall in one normal 60Hz step");
+                }
+                else
+                    Need(escortActor.Pos==oldPos&&ScoutPoint(scoutEscort.Position)==oldPos&&
+                        traveled==0&&escortPause=="Path obstructed"&&escortActor.LocalMotion==Vector3.Zero,
+                        "actual strict native 60Hz path obstructed, no movement/animation through obstacle");
+                Need(scoutEscort.Integrity==integrity&&scoutEscort.Arrived==arrived&&
+                    j.ContractStep(tier)==1&&!j.BountyPaid(tier)&&j.Xp==xp&&j.Coins==coins&&j.ContractTokens(2)==tokens,
+                    "real obstacle changes movement only, never receipt/HP/reward");
+                GD.Print($"SCOUT 60HZ WALL baseline={pathBaseline} planned={oldPos.DistanceTo(nextPos):F3} actual={traveled:F3} reason={escortPause}");
+            }
+            finally{wall.QueueFree();await Frames(3);}
+            var resumeOld=escortActor.Pos;var resumeNext=ScoutPoint(scoutEscort.Candidate(motionDt));
+            using(var ray=PhysicsRayQueryParameters3D.Create(resumeOld+Vector3.Up,resumeNext+Vector3.Up,1,[body.GetRid()]))
+            using(var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray))
+                Need(hit.Count==0,"actual removed wall and clear next step");
+            Tick(motionDt);
+            Need(escortActor.Pos.DistanceTo(resumeNext)<.002f&&escortActor.Pos.DistanceTo(resumeOld)>.05f&&
+                scoutEscort.Integrity==integrity&&scoutEscort.Arrived==arrived&&escortPause=="Following",
+                "actual ordinary scout resumes exact old speed after obstruction retires");
+            GD.Print($"SCOUT 60HZ RESUME baseline={pathBaseline} actual={escortActor.Pos.DistanceTo(resumeOld):F3}");
+            // Reopen the same actual optional detour without any changed
+            // receipt, so all pre-existing long-route/shelter tests retain
+            // precisely their original starting point and timing.
+            await Leave();await Press(Key.F2);await Click(b=>b.Text=="Resume scout escort   /   Pale Regent");
+            await BeginEscort(1);f=Regent();f.A.Pos=site;f.Delay=100;
+            Need(escortActor!.Pos==oldPos&&scoutEscort!.Integrity==integrity&&scoutEscort.Arrived==arrived,
+                "actual fresh escort matches prior fixture state after wall regression");
             Vector3 frozen=escortActor!.Pos;
             // Player orders a real wait and resumes using E. No scout jump
             // or teleport even though the physics fixture advances time.

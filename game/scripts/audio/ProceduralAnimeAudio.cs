@@ -41,6 +41,8 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
     AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
     AudioStreamWav? _senkaimonGate,_gargantaGate;
+    AudioStreamWav? _acceptedBladeContact;
+    readonly AudioStreamWav?[] _acceptedCounters=new AudioStreamWav?[4];
     const int PoolSize=8;
     readonly List<AudioStreamPlayer> _pool=new();
     // Metadata is fixed to the existing eight voices; no allocations per cue.
@@ -207,6 +209,15 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        static AudioStreamWav AcceptedClip(byte[] pcm)=>new()
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,Data=pcm
+        };
+        _acceptedBladeContact=AcceptedClip(InkAcceptedContactCue.Blade(swordWind,shockPressure));
+        _acceptedCounters[0]=AcceptedClip(InkAcceptedContactCue.Counter(_acceptedBladeContact.Data,shockPressure));
+        _acceptedCounters[1]=AcceptedClip(InkAcceptedContactCue.Counter(_basicStreams[InkSoundSynth.Voice.BasicArrowImpact].Data,shockPressure));
+        _acceptedCounters[2]=AcceptedClip(InkAcceptedContactCue.Counter(_basicStreams[InkSoundSynth.Voice.BasicClawImpact].Data,shockPressure));
+        _acceptedCounters[3]=AcceptedClip(InkAcceptedContactCue.Counter(_basicStreams[InkSoundSynth.Voice.BasicFistImpact].Data,shockPressure));
         byte[] gateWood=InkRealmWoodPcm.Decode(),gateBell=_streams[AnimeSfxKind.KidoChime].Data,
             gatePortal=_streams[AnimeSfxKind.GargantaTear].Data;
         _senkaimonGate=new AudioStreamWav
@@ -620,17 +631,35 @@ public partial class ProceduralAnimeAudio : Node
     {
         PlayPhysicalWindup(form,panteraClaw,step==3?.78f:1.2f,-8);
     }
+    static InkSoundSynth.Voice BasicContactMaterial(int form,bool panteraClaw)=>form switch
+    {
+        2=>InkSoundSynth.Voice.BasicArrowImpact,3=>InkSoundSynth.Voice.BasicClawImpact,
+        5 when panteraClaw=>InkSoundSynth.Voice.BasicClawImpact,
+        0 or 4=>InkSoundSynth.Voice.BasicFistImpact,_=>InkSoundSynth.Voice.Impact
+    };
+    // Existing callers (including party prediction) keep the legacy bank cue.
     public void PlayBasicContact(int form,int step,bool panteraClaw=false)
     {
         float pitch=step==3?.78f:1.1f;
-        var voice=form switch
-        {
-            2=>InkSoundSynth.Voice.BasicArrowImpact,3=>InkSoundSynth.Voice.BasicClawImpact,
-            5 when panteraClaw=>InkSoundSynth.Voice.BasicClawImpact,
-            0 or 4=>InkSoundSynth.Voice.BasicFistImpact,_=>InkSoundSynth.Voice.Impact
-        };
+        var voice=BasicContactMaterial(form,panteraClaw);
         if(voice==InkSoundSynth.Voice.Impact){Play(AnimeSfxKind.HitImpact,pitch,-9);return;}
         if(_pool.Count>0&&_basicStreams.TryGetValue(voice,out var stream))PlayStream(stream,pitch,-9);
+    }
+
+    internal void PlayAcceptedBasicContact(int form,int step,bool panteraClaw,bool counter)
+    {
+        if(_pool.Count==0)return;
+        var voice=BasicContactMaterial(form,panteraClaw);
+        int family=voice switch
+        {
+            InkSoundSynth.Voice.BasicArrowImpact=>1,InkSoundSynth.Voice.BasicClawImpact=>2,
+            InkSoundSynth.Voice.BasicFistImpact=>3,_=>0
+        };
+        if(counter&&_acceptedCounters[family] is {} counterClip)
+            PlayStream(counterClip,1f,-2f);
+        else if(family==0&&_acceptedBladeContact is {} blade)
+            PlayStream(blade,step==3?.78f:1.1f,-9f);
+        else PlayBasicContact(form,step,panteraClaw);
     }
 
     bool PlayMaterial(InkSoundSynth.Voice voice,bool peak,bool release,bool finale,int band,float volume)

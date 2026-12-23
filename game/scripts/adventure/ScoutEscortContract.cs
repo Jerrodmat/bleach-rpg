@@ -85,6 +85,19 @@ public partial class Expedition
         return false;
     }
 
+    // Sight queries deliberately ignore <0.1m. Scout movement at 60Hz
+    // is only 0.06m, so that shortcut would skip every actual movement
+    // ray. Keep the original chest height/mask/body exclusion, but sweep
+    // any nonzero physical step (including one that starts inside cover).
+    bool ClearScoutStep(Vector3 from,Vector3 to)
+    {
+        if(duel||from==to)return true;
+        using var ray=PhysicsRayQueryParameters3D.Create(from+Vector3.Up,to+Vector3.Up,1,[body.GetRid()]);
+        ray.HitFromInside=true;
+        using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        return hit.Count==0;
+    }
+
     // Called from the actual contract physics loop. Only the existing
     // committed warning may stop movement; its exact hit still resolves.
     void TickScoutEscort(float dt)
@@ -93,7 +106,7 @@ public partial class Expedition
         Vector3 old=escortActor.Pos,next=ScoutPoint(scoutEscort.Candidate(dt));
         bool grounded=body.IsOnFloor()&&!InFlight&&!Flying&&!AirWalking;
         bool near=body.Position.DistanceTo(old)<=ScoutEscortProgress.Nearby;
-        bool clear=ClearTownPath(old,next)&&ClearTownPath(body.Position,old);
+        bool clear=ClearScoutStep(old,next)&&ClearTownPath(body.Position,old);
         bool threatened=ScoutThreat(old),safe=!threatened&&!ScoutThreat(next);
         escortPause=threatened?"Scout in wave · Break spire":scoutEscort.Holding?"Holding · E follow":
             !grounded||!near?"Stay close on the ground":!clear?"Path obstructed":

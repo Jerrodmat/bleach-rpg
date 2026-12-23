@@ -121,10 +121,13 @@ public partial class Expedition
         pending=null;
         if(hit.Target.Hp<=0||delta.Length()>hit.Reach||!ClearTownPath(body.Position,hit.Target.A.Pos))return;
         if(Form==0&&!hit.Counter)Slash(Flat(delta).Normalized(),hit.Step,hit.Counter);
-        audio.PlayBasicContact(Form,hit.Step,PanteraBasicClaw);
+        // Solo ordinary hits own their accepted contact inside ApplyDamage.
+        // Keep remote/party prediction on its original audio route.
+        bool localContact=!Online&&!duel;
+        if(!localContact)audio.PlayBasicContact(Form,hit.Step,PanteraBasicClaw);
         lastHit=hit.Target;
         flow.Confirm();
-        ApplyDamage(0,hit.Target,hit.Power,hit.Reach);
+        ApplyDamage(0,hit.Target,hit.Power,hit.Reach,localBasicContact:localContact?hit:null);
     }
 
     void ResetFlow(){
@@ -301,6 +304,7 @@ public partial class Expedition
         CancelMawPattern(f);
         CancelSaltJackalCharge(f);
         CancelCantorRetreat(f);
+        f.LancerActualThreat=false;
         f.A.CancelFlankClaw();
         f.Windup=0;f.Warning?.QueueFree();f.Warning=null;
     }

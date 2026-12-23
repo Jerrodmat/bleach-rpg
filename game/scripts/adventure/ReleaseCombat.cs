@@ -158,6 +158,12 @@ public partial class Expedition
     void CreditOrigin(int slot, float distance, ref string reward)
     {
         if (!j.Awakened) return;
+        if(j.IsDraftRehearsal)
+        {
+            // Same already-earned release charging, no origin progression.
+            release.Land(false,slot==0&&flow.Countering,slot==0&&flow.Step==3,slot>0);
+            return;
+        }
         bool wasComplete = j.ReleaseUnlocked;
         string trial = j.OriginHit(slot,flow.Step,flow.Aerial,flow.Countering,distance);
         if (!wasComplete && j.ReleaseUnlocked) trial+=j.OpeningActive ? "   /   Choose a school after the crossing" :

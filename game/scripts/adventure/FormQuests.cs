@@ -5,6 +5,12 @@ public partial class Expedition
     // Called once per damaging core action, regardless of the number of splash targets.
     void CreditFormQuest(int slot,float distance,ref string reward)
     {
+        if(j.IsDraftRehearsal)
+        {
+            // Keep the real spent/earned combat perks, not new quest proof.
+            if(Form==2&&release.Vollstandig)energy=Math.Min(100,energy+5);
+            return;
+        }
         bool air=slot==0 && flow.Aerial && !flow.Countering;
         string text="";
         switch(Form)

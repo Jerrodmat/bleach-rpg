@@ -8,6 +8,7 @@ public partial class Expedition
     // The real character, enemy AI, cooldowns and position stay paused behind
     // this menu. The rehearsal has its own physics space and no network hooks.
     Expedition? dojo;
+    Action? dojoReturn;
     QaReleaseWarmup? dojoWarmup;
     bool inDojo, dojoDuel;
     int dojoDamage, dojoCombos;
@@ -18,8 +19,13 @@ public partial class Expedition
         if(Online || duel || inDojo || Participating || School.Find(j.Route,index)==null)return;
         using var qaEntry=QaPhaseTape.IsArmed&&QaDojoMsaa.SelectArm(OS.GetCmdlineUserArgs())!=QaDojoMsaa.Arm.None
             ?QaPhaseTape.Measure(QaPhase.DojoEnter):default;
-        var guest=j.Rehearsal(index);
+        MountRehearsal(j.Rehearsal(index));
+    }
+
+    void MountRehearsal(Journey guest,Action? returnToDraft=null)
+    {
         Close();
+        dojoReturn=returnToDraft;
         var frame=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore};
         menus.AddChild(frame);
         frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -32,14 +38,25 @@ public partial class Expedition
         Fit();
         frame.Texture=room.GetTexture();
         panel=frame;
-        dojo=new Expedition{inDojo=true,j=guest,wardrobe=wardrobe};
+        dojo=new Expedition{inDojo=true,j=guest,wardrobe=guest.IsDraftRehearsal?wardrobe.Draft():wardrobe,
+            swordStyle=guest.IsDraftRehearsal?swordStyle:0,cinematic=guest.IsDraftRehearsal?cinematic:true};
         room.AddChild(dojo);
         var rehearsal=dojo;
-        dojoWarmup=QaReleaseWarmup.TryStart(this,frame,room,rehearsal,rehearsal.worldActors,rehearsal.camera,
+        dojoWarmup=guest.IsDraftRehearsal?null:QaReleaseWarmup.TryStart(this,frame,room,rehearsal,rehearsal.worldActors,rehearsal.camera,
             guest.ActiveSchool?.Name,()=>{
                 if(dojo!=rehearsal||panel!=frame)return;
-                dojoWarmup=null;dojo=null;OpenPath(index);
+                LeaveRehearsal();
             });
+    }
+
+    void LeaveRehearsal()
+    {
+        if(dojo==null)return;
+        int index=dojo.j.SchoolIndex;
+        var back=dojoReturn;
+        dojoReturn=null;dojoWarmup=null;dojo=null;
+        if(back!=null)back();
+        else OpenPath(index);
     }
 
     void DojoInput(InputEvent e)
@@ -57,14 +74,11 @@ public partial class Expedition
             if(k.Echo)return;
             switch(k.Keycode)
             {
+                case Key.B:
+                    if(k.Pressed&&dojo.j.IsDraftRehearsal)LeaveRehearsal();
+                    return;
                 case Key.Escape: case Key.G:
-                    if(k.Pressed)
-                    {
-                        int index=dojo.j.SchoolIndex;
-                        dojoWarmup=null;
-                        dojo=null;
-                        OpenPath(index);
-                    }
+                    if(k.Pressed)LeaveRehearsal();
                     return;
                 case Key.R: if(k.Pressed)dojo.ResetDojo();return;
                 case Key.H: if(k.Pressed)dojo.CycleDojoTrial();return;
@@ -169,10 +183,10 @@ public partial class Expedition
     void DojoHud()
     {
         var s=j.ActiveSchool!;
-        hud.Zone="Mirror lake   /   Practice";
+        hud.Zone=j.IsDraftRehearsal?$"Mirror lake   /   Draft {(j.UsingB?"B":"A")}":"Mirror lake   /   Practice";
         hud.PlayerName=wardrobe.Name;
         hud.PressureHint=hud.MovementLine=hud.MasteryLabel=hud.FieldNotice=hud.GuardianHint="";
-        hud.BuildHint=$"R Reset · F {(dojoDuel?"Pause":"Spar")} · H Lesson";
+        hud.BuildHint=$"R Reset · F {(dojoDuel?"Pause":"Spar")} · "+(j.IsDraftRehearsal?"B Back":"H Lesson");
         hud.TrainingHint=$"Damage   {dojoDamage}      ·      Pairs   {dojoCombos}";
         hud.TargetName="";
         float gap=body.Position.DistanceTo(foes[0].A.Pos);

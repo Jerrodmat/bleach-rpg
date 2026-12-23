@@ -65,7 +65,7 @@ public static class Contracts
         new("Crossing Brute", "Elite", 4.5, 22, 1.25f, "A raised barrier precedes a slam. In solo, a close grounded finisher behind the locked shield stops the slam. Or dodge and punish the two-second recovery."),
         new("The Last Conductor", "Guardian", 14, 24, 1.35f, "One track lights up, then a second. Bait the first charge into a signal to cancel the next."),
         new("Ink Sentry", "Ranged", 1.2, 12, 1f, "A brush draws the shot's path. Cross it after aim locks or interrupt the stroke."),
-        new("Gate Lancer", "Frontline", 2, 15, .95f, "The spear lowers into a lane. Parry the thrust or circle past the tip."),
+        new("Gate Lancer", "Frontline", 2, 15, .95f, "The spear lowers into a lane. Parry the thrust or circle past the tip. Opposed solo lancers can cross their live thrusts: let both commit, then physically step clear of both lanes to interrupt the second."),
         new("Seal Magistrate", "Elite", 5, 20, 1.1f, "A seal follows your last cast. Leave its border or finish a string to dispel it."),
         new("The Empty Standard", "Guardian", 16, 25, 1.3f, "The banner copies a thrust one beat later. Cut the banner or dodge both lines. In solo, win a weapon clash to stop the echo; a lost clash leaves the second thrust."),
         new("Salt Jackal", "Scout", 1.1, 11, .8f, "The howling jackal commits first. Launch it or dodge toward its partner."),

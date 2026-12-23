@@ -234,6 +234,7 @@ public sealed partial class Journey
 
     private string Reward(int xp, int coins, string message)
     {
+        if(IsDraftRehearsal)return message;
         // Training and combat may be completed in either order.
         if (!Awakened && Training == TrialGoal && Kills == TrialGoal)
         {

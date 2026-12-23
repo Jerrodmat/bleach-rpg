@@ -156,6 +156,21 @@ public sealed partial class Journey
         return next!=ActiveBuild && (UsingB ? Equip(BuildA,next,true) : Equip(next,BuildB,false));
     }
 
+    // A real build draft is a deep, in-memory copy of this legal character,
+    // not the school catalogue's artificially level-6 preview. Both sets are
+    // validated through the same EquipPlans authority on the copy alone.
+    internal bool IsDraftRehearsal {get;private set;}
+    internal Journey? RehearseDraft(TrainingDraft draft)
+    {
+        if(IsTestRun||OpeningActive||!Awakened||!ReleaseUnlocked||ActiveSchool==null||CombatLevel!=Level)return null;
+        var copy=ValidateSave(System.Text.Json.JsonSerializer.Deserialize<Journey>(
+            System.Text.Json.JsonSerializer.Serialize(this,SaveOptions),SaveOptions));
+        if(copy==null||copy.ActiveSchool==null||!copy.EquipPlans(draft.FocusA,draft.FocusB,draft.UseB,draft.PlanA,draft.PlanB))return null;
+        copy.IsTestRun=true;
+        copy.IsDraftRehearsal=true;
+        return copy;
+    }
+
     // Rehearsals run in a separate world with a fresh, unsaveable character.
     // Copy hotkeys by value. Missing or removed moves are filled in the
     // rehearsal only, so it's always possible to try both parts of the pair.

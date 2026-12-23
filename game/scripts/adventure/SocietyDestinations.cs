@@ -176,6 +176,7 @@ public partial class WorldArt
     private void DyeWharf()
     {
         Lot(35,-221);
+        bool weave=dyeWatchWeave;
         TimberHouse(-13,-16.83f,true,false);
         TimberHouse(13,-16.83f,false,false);
         TimberHouse(0,-16.83f,true,false);
@@ -184,7 +185,10 @@ public partial class WorldArt
         silkFinish??=new ShaderMaterial{Shader=new Shader{Code="""
             shader_type spatial;
             render_mode world_vertex_coords, cull_disabled, specular_disabled;
+            uniform bool rukongai_watch_weave = false;
+            varying flat float bolt_height;
             void vertex(){
+                bolt_height=length(MODEL_MATRIX[2].xyz);
                 float hem=clamp(.5-(VERTEX.y-MODEL_MATRIX[3].y)/length(MODEL_MATRIX[2].xyz),0.,1.);
                 float wave=sin(TIME*2.3+VERTEX.x*1.12-hem*5.);
                 VERTEX.z+=hem*(.44+.4*wave+.11*sin(VERTEX.x*6.+TIME*1.6));
@@ -209,11 +213,28 @@ public partial class WorldArt
                 float crease=.82+.19*cos(fold)+.081*cos(fold*2.1+UV.y*6.);
                 vec3 thread=vec3(.98,.74,.4);
                 vec3 cloth=mix(COLOR.rgb,thread,.19*pattern+.72*piping);
+                if(rukongai_watch_weave){
+                    // Game-original watch uniform: the existing story's
+                    // three diamonds, actually repeated across each bolt.
+                    // Metric motifs keep their size on different bolt lengths.
+                    vec2 meters=vec2((UV.x-.5)*2.12,UV.y*bolt_height);
+                    float dy=abs((fract(meters.y/.95+.5)-.5)*.95);
+                    float dx=min(abs(meters.x),min(abs(meters.x-.45),abs(meters.x+.45)));
+                    float diamond=dx+dy;
+                    float edge_aa=max(.008,.5*length(fwidth(meters)));
+                    float outer=1.-smoothstep(.183-edge_aa,.183+edge_aa,diamond);
+                    float inner=1.-smoothstep(.106-edge_aa,.106+edge_aa,diamond);
+                    float readable=(1.-smoothstep(.075,.17,edge_aa))*
+                        smoothstep(.055,.13,min(UV.y,1.-UV.y));
+                    vec3 base_dye=mix(COLOR.rgb,thread,.10*pattern+.72*piping);
+                    cloth=mix(base_dye,vec3(.90,.65,.32),outer*(.64+.30*inner)*readable);
+                }
                 ALBEDO=cloth*crease;
                 EMISSION=cloth*.085;
                 BACKLIGHT=cloth*.44;
             }
             """}};
+        silkFinish.SetShaderParameter("rukongai_watch_weave",weave);
         var cloth=new MultiMesh{
             TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
             Mesh=new PlaneMesh{Size=Vector2.One,SubdivideWidth=5,SubdivideDepth=11,Material=silkFinish},
@@ -229,8 +250,11 @@ public partial class WorldArt
             for(int s=-1;s<=1;s+=2)B(x+s*.83f,7.42f,-8.45f,.16f,.46f,.25f,Beam);
         }
         _solid.AddChild(new MultiMeshInstance3D{Multimesh=cloth,ExtraCullMargin=1.5f});
-        B(0,7.47f,-8.45f,40,.25f,.24f,Beam);
-        B(0,7.72f,-8.45f,40.44f,.13f,.43f,"b87e46");
+        if(weave)DyeWharfArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
+        else{
+            B(0,7.47f,-8.45f,40,.25f,.24f,Beam);
+            B(0,7.72f,-8.45f,40.44f,.13f,.43f,"b87e46");
+        }
         B(0,.033f,-7.49f,39,.062f,3.21f,"266775");
         for(int i=0;i<15;i++)
             B(i*2.51f-17.4f,.071f,-7.17f+townRoll.NextSingle(),1.79f,.015f,.064f,"80bcb1");
@@ -242,17 +266,21 @@ public partial class WorldArt
                 float x=s*(6.12f+i*12.45f);
                 B(x,3.89f,-8.65f,.34f,7.78f,.38f,Beam,true);
                 B(x,.71f,-8.65f,.63f,1.42f,.64f,Jet);
-                L(new(x,5.62f,-8.65f),new(x-s*1.72f,7.46f,-8.65f),.22f,Beam);
-                L(new(x,5.62f,-8.65f),new(x+s*1.72f,7.46f,-8.65f),.22f,Beam);
+                if(!weave){
+                    L(new(x,5.62f,-8.65f),new(x-s*1.72f,7.46f,-8.65f),.22f,Beam);
+                    L(new(x,5.62f,-8.65f),new(x+s*1.72f,7.46f,-8.65f),.22f,Beam);
+                }
             }
             // Vats and rolled bolts occupy the edges, leaving a cart lane.
             for(int i=0;i<4;i++)
             {
                 float x=s*(7.46f+2.84f*i),z=-4.13f;
-                L(new(x,0,z),new(x,1.42f,z),2.28f,"8f4c2a");
+                if(!weave)L(new(x,0,z),new(x,1.42f,z),2.28f,"8f4c2a");
                 Collider(new(lotX+x,.71f,lotZ+z),new(2.09f,1.42f,2.07f));
-                L(new(x,1.41f,z),new(x,1.43f,z),2.03f,colors[(i+2)%7]);
-                for(int n=0;n<3;n++)L(new(x,.22f+.46f*n,z),new(x,.33f+.46f*n,z),2.32f,Jet);
+                if(!weave){
+                    L(new(x,1.41f,z),new(x,1.43f,z),2.03f,colors[(i+2)%7]);
+                    for(int n=0;n<3;n++)L(new(x,.22f+.46f*n,z),new(x,.33f+.46f*n,z),2.32f,Jet);
+                }
                 L(new(x,1.39f,z),new(x+s*.82f,2.68f,z-.28f),.12f,Beam);
             }
             TimberHouse(15.52f*s,12.7f,true,true);

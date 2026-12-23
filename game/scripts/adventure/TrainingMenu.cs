@@ -5,7 +5,27 @@ namespace Adventure;
 
 public partial class Expedition
 {
-    void OpenTraining()
+    string? DraftRehearsalLock()
+    {
+        if(duel||Online||OnlineBusy||PartyJoined||inDojo||dojo!=null||j.IsTestRun)
+            return "Rehearsal is solo only.";
+        if(j.OpeningActive||!j.ReleaseUnlocked||j.ActiveSchool==null)
+            return "Earn a release and equip a school in G first.";
+        if(HasFieldActivity||j.Invasion!=RiftPhase.Quiet||Participating||Released||Flying||InFlight||
+            MovementCombat||foes.Exists(f=>f.Hp>0&&Engaged(f)))
+            return "Land and finish combat or the current activity first.";
+        return null;
+    }
+
+    void TryTrainingDraft(TrainingDraft draft)
+    {
+        if(DraftRehearsalLock() is {} reason){Notify(reason);return;}
+        if(j.RehearseDraft(draft) is not {} copy){Notify("This draft cannot be rehearsed.");return;}
+        MountRehearsal(copy,()=>OpenTraining(draft));
+    }
+
+    void OpenTraining()=>OpenTraining(null);
+    void OpenTraining(TrainingDraft? pending)
     {
         if (duel) return;
         Close();
@@ -22,7 +42,7 @@ public partial class Expedition
             if (Fighting() || !j.EquipPlans(a,b,useB,trainingA,trainingB)) return;
             Close();
             Progress($"Build {(useB ? "B" : "A")} equipped · {j.MaxHp} HP · {j.Stats.DodgeCost} SP per dodge");
-        });
+        },TryTrainingDraft,pending,DraftRehearsalLock());
     }
 
 }
@@ -54,7 +74,7 @@ public partial class TrainingMenu : Control
     readonly Control sheet = new() { Size = new(1160,704) };
     readonly Button[] tabs = new Button[2], minus = new Button[4], plus = new Button[4];
     readonly Button[] refund = new Button[4], invest = new Button[4], signature = new Button[4];
-    Button reset = null!, apply = null!;
+    Button reset = null!, apply = null!, rehearseButton=null!;
     readonly Label[] trialStatus = new Label[4];
     Label releaseComparison=null!, survivalComparison=null!;
     Journey journey = null!;
@@ -65,6 +85,8 @@ public partial class TrainingMenu : Control
     bool useB, fighting;
     Action close = null!;
     Action<Build,Build,bool,TrainingPlan,TrainingPlan> equip = null!;
+    Action<TrainingDraft>? rehearse;
+    string? rehearseLock;
     Build Selected => useB ? b : a;
     TrainingPlan Plan => useB ? planB : planA;
     bool Advanced => journey.TrainingBudget > 0;
@@ -74,13 +96,20 @@ public partial class TrainingMenu : Control
         Training=(journey.CombatLevel<journey.Level?Plan.AtLevel(journey.CombatLevel):Plan).Points };
 
     public void Open(Journey state, bool combat, int swordStyle, string target, int hp, Action cancel,
-        Action<Build,Build,bool,TrainingPlan,TrainingPlan> save)
+        Action<Build,Build,bool,TrainingPlan,TrainingPlan> save,Action<TrainingDraft>? tryDraft=null,
+        TrainingDraft? pending=null,string? draftLock=null)
     {
         journey = state;
         (style,previewName,previewHp) = (swordStyle,target,hp);
         (a,b,useB) = (state.BuildA,state.BuildB,state.UsingB);
         (planA,planB) = (state.TrainingA,state.TrainingB);
         (fighting,close,equip) = (combat,cancel,save);
+        (rehearse,rehearseLock)=(tryDraft,draftLock);
+        if(pending is {} draft)
+        {
+            (a,b,useB)=(draft.FocusA,draft.FocusB,draft.UseB);
+            (planA,planB)=(draft.PlanA,draft.PlanB);
+        }
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var shade = new ColorRect { Color = new("050b14d9") };
         AddChild(shade);
@@ -93,10 +122,16 @@ public partial class TrainingMenu : Control
         survivalComparison=ComparisonLabel("BuildSurvivalComparison",492,73,308,24,16,Muted);
         tabs[0] = Btn("Build A",824,36,142,()=>SelectBuild(false));
         tabs[1] = Btn("Build B",978,36,142,()=>SelectBuild(true));
-        compareDamage=Btn("Compare damage",824,84,296,OpenDamageComparison);
-        compareDamage.Name="BuildDamageButton";compareDamage.Size=new(296,30);
-        compareDamage.AddThemeFontSizeOverride("font_size",14);
+        compareDamage=Btn("Compare damage",824,84,144,OpenDamageComparison);
+        compareDamage.Name="BuildDamageButton";compareDamage.Size=new(144,30);
+        compareDamage.AddThemeFontSizeOverride("font_size",16);
         compareDamage.TooltipText="Compare current equipped and draft skill damage. Tab switches draft A/B.";
+        rehearseButton=Btn("Try draft",976,84,144,()=>{
+            if(!rehearseButton.Disabled)rehearse?.Invoke(new(a,b,useB,planA,planB));
+        });
+        rehearseButton.Name="BuildRehearseButton";rehearseButton.Size=new(144,30);
+        rehearseButton.AddThemeFontSizeOverride("font_size",16);
+        rehearseButton.TooltipText=rehearseLock??"Try this unsaved draft with your earned level, school, mastery and keys in Mirror Lake. No growth or saves. One reflection: party, elite and groups are not modeled. B returns here.";
         for (int i=0;i<4;i++)
         {
             var d = (Discipline)i;
@@ -212,7 +247,9 @@ public partial class TrainingMenu : Control
         }
         Compare(releaseComparison,"V · "+journey.ReleaseBuildCaption(draft,active),14);
         Compare(survivalComparison,$"HP {journey.BaseHp+active.Health} → {journey.BaseHp+draft.Health}  ·  Dodge {active.DodgeCost} → {draft.DodgeCost} SP",16);
-        compareDamage.Text=$"{(journey.UsingB?"B":"A")} equipped   ·   Compare damage";
+        compareDamage.Text=$"Compare {(journey.UsingB?"B":"A")} → {(useB?"B":"A")}";
+        rehearseButton.Text=$"Try draft {(useB?"B":"A")}";
+        rehearseButton.Disabled=rehearse==null||rehearseLock!=null||fighting;
         Highlight(tabs[0],!useB);
         Highlight(tabs[1],useB);
         Highlight(apply,true);

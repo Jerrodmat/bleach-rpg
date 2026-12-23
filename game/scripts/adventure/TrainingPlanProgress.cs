@@ -91,6 +91,9 @@ public readonly record struct TrainingPlan(Build Points, TrainingSignature Signa
     }
 }
 
+// Value-only menu snapshot; never added to the player's saved Journey.
+public readonly record struct TrainingDraft(Build FocusA,Build FocusB,bool UseB,TrainingPlan PlanA,TrainingPlan PlanB);
+
 public sealed partial class Journey
 {
     public const int TrialLevel = 60, SignatureGoal = 5;
@@ -137,7 +140,7 @@ public sealed partial class Journey
     // Count once per confirmed action. Practice, misses and extra sweep targets don't qualify.
     public Gain RecordSignatureTrial(Discipline d, bool finisher, bool linked, bool live)
     {
-        if (!live || !CanTrainSignature(d)) return default;
+        if (IsDraftRehearsal || !live || !CanTrainSignature(d)) return default;
         bool qualifies = d switch
         {
             Discipline.Zanjutsu or Discipline.Hoho => finisher,

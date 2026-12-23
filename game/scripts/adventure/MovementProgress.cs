@@ -81,7 +81,7 @@ public sealed partial class Journey
 
     public Gain RecordMovement(int xp)
     {
-        if (!Awakened || xp <= 0 || MovementScore == Tiers[^1].Xp) return default;
+        if (IsDraftRehearsal || !Awakened || xp <= 0 || MovementScore == Tiers[^1].Xp) return default;
         int before = MovementRank;
         MovementXp += Math.Min(xp, Tiers[^1].Xp - MovementScore);
         return new(true, MovementRank > before ? $"{Mobility.Title} movement   ·   N to invest" : "");

@@ -129,6 +129,7 @@ internal sealed partial class ReleaseRegalia
         ClearStarrk();
         ClearGamuza();
         ClearFornicaras();
+        ClearBrujeria();
         ClearBarragan();
         ClearAlmightyEyes();
         ClearRoyalMantle();
@@ -202,6 +203,7 @@ internal sealed partial class ReleaseRegalia
         MoveStarrk(size);
         MoveGamuza(size);
         MoveFornicaras(size,speed);
+        MoveBrujeria(size);
         MoveBarragan(size);
         MoveAlmightyEyes(size);
         MoveRoyalMantle(size,speed);
@@ -252,6 +254,7 @@ internal sealed partial class ReleaseRegalia
         ClearStarrk();
         ClearGamuza();
         ClearFornicaras();
+        ClearBrujeria();
         ClearBarragan();
         ClearAlmightyEyes();
         ClearRoyalMantle();

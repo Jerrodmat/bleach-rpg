@@ -28,6 +28,7 @@ public partial class Expedition
         int exitCode=0;
         const int targetHp=100000;
         bool baseline=OS.GetCmdlineUserArgs().Contains("baseline");
+        bool acceptedBlade=!baseline&&!OS.GetCmdlineUserArgs().Contains("legacy-contact");
         static void Need(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
         static string Sha(byte[] raw)=>Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
         async Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
@@ -51,7 +52,9 @@ public partial class Expedition
                 var active=Cues();Need(active.Length==1,"Exactly one accepted sound owner "+label);
                 var clip=active[0].Stream as AudioStreamWav;
                 Need(clip!=null&&clip.MixRate==44100&&!clip.Stereo&&clip.Format==AudioStreamWav.FormatEnum.Format16Bits&&
-                    clip.Data.AsSpan().SequenceEqual(bank[new(v,false,false,false,0)])&&
+                    (acceptedBlade&&v==Voice.Impact?Sha(clip.Data)==
+                        "cba5729556022f0cb96e7046fbb3e8c6095fc1dfc1bcc0349572cb4d99d016ba":
+                        clip.Data.AsSpan().SequenceEqual(bank[new(v,false,false,false,0)]))&&
                     Mathf.IsEqualApprox(active[0].PitchScale,pitch)&&Mathf.IsEqualApprox(active[0].VolumeDb,gain),
                     "Exact material/pitch/gain "+label);
                 ulong id=clip!.GetInstanceId();

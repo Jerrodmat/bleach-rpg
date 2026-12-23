@@ -106,7 +106,7 @@ public sealed partial class Journey
     public readonly record struct Gain(bool Changed, string Notice);
     public Gain RecordUse(Discipline d, bool practice)
     {
-        if (Route == 0 || !Enum.IsDefined(d) || Count(d) >= Thresholds[^1]) return default;
+        if (IsDraftRehearsal || Route == 0 || !Enum.IsDefined(d) || Count(d) >= Thresholds[^1]) return default;
         bool first = Count(d) == 0;
         // Each lesson counts once. Only live opponents advance mastery past the first rank.
         if (practice && !first) return default;

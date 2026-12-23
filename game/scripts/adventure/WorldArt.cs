@@ -20,6 +20,7 @@ public partial class WorldArt : Node3D
     // Opt-in material experiment; no weather, clock, save, renderer or network change.
     internal static bool RainAfterglowRequested=OS.GetCmdlineUserArgs().Contains("karakura-rain-afterglow");
     private bool rainAfterglow;
+    private bool dyeWatchWeave;
     private Basis _district = Basis.Identity;
     private StaticBody3D _solid = null!;
     private ShaderMaterial? _leaves;
@@ -36,6 +37,7 @@ public partial class WorldArt : Node3D
         bool town = realm==0 && !duel;
         paintedTown=town&&PaintedTownRequested;
         rainAfterglow=town&&RainAfterglowRequested;
+        dyeWatchWeave=realm==1&&!duel&&DyeWharfArt.Enabled;
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
         Ground(realm,town);
         if(!duel){
