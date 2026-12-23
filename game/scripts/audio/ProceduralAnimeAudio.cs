@@ -39,6 +39,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
     AudioStreamWav? _benihimeRestructure;
+    readonly AudioStreamWav?[] _wolfPackFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
     AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
@@ -229,6 +230,14 @@ public partial class ProceduralAnimeAudio : Node
                     i>=2,peak)
             };
         }
+        byte[] wolfPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowMaw,false,false,false,5)].Data;
+        for(int i=0;i<_wolfPackFinale.Length;i++)
+            _wolfPackFinale[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkLosLobosCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.ArrancarSonic,i!=0,false,true,0)].Data,
+                    wolfPressure,i!=0)
+            };
         byte[] pressureReveal=_streams[AnimeSfxKind.BankaiBurst].Data;
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
@@ -659,6 +668,16 @@ public partial class ProceduralAnimeAudio : Node
         // Match original Fate release RMS (within .15dB in pinned V3):
         // a smaller bow transient, stronger crystalline wings at the top.
         PlayStream(stream,1f,vollstandig?-6.5f:finalForm?-8f:-8.5f,true);
+        return true;
+    }
+
+    // Only called by the real admitted solo Wolf finale after actual
+    // confirmation, never by each visual wolf or by practice/guest.
+    internal bool PlayWolfPackFinale(bool peak)
+    {
+        var clip=_wolfPackFinale[peak?1:0];
+        if(_pool.Count==0||clip==null)return false;
+        PlayStream(clip,1f,-5.5f);
         return true;
     }
 

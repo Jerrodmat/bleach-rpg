@@ -221,6 +221,7 @@ public partial class Expedition
     {
         // Snapshot the first tell before the follow-up acquires a new target.
         bool sweptJackal=f.SaltChargeActive;
+        bool acted=ContractChampionActingEligible(f);
         // An actual pair of opposed live locked lanes can bind only after
         // the player physically leaves both. Snapshot before clearing the
         // first warning; no damage authority is delegated to the geometry.
@@ -247,8 +248,10 @@ public partial class Expedition
             body.Position.DistanceSquaredTo(mentorPos)>16&&!InsideRaid(body.Position)&&
             ClearTownPath(from,body.Position);
         f.LastImpact = time;
-        ClearWarning(f);
-        f.A.Swing = .34f;
+        ClearWarning(f,preserveChampionPose:acted);
+        // The local authored owner already posed its real terminal frame.
+        // Do not start the old delayed generic swipe over the next tell.
+        f.A.Swing = acted ? 0 : .34f;
         if (f.Pattern.Lane)
         {
             var dir = Vector3.Forward.Rotated(Vector3.Up, f.ContractHeading);
@@ -336,7 +339,15 @@ public partial class Expedition
         {
             f.Windup -= dt;
             TickSaltJackalCharge(f,dt);
-            if (f.Windup <= 0) { StrikeContract(f, sensed); return; }
+            bool acting=ContractChampionActingEligible(f);
+            if(acting)a.CueContractChampionActing(f.ContractKind,f.SecondBeat,f.Broken,f.Duration,Mathf.Max(0,f.Windup));
+            if (f.Windup <= 0)
+            {
+                // One real contact pose on the same native resolve tick,
+                // before the existing geometry, movement and damage code.
+                if(acting)a.Pose(time,dt,false);
+                StrikeContract(f, sensed);return;
+            }
             UpdateContractPaint(f);
             a.Pose(time, dt, f.SaltChargeActive&&a.Dashing);
             return;

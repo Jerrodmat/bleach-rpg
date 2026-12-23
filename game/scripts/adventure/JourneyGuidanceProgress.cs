@@ -72,7 +72,8 @@ public sealed partial class Journey
             var region = Hunts[Cleared];
             return new(Cleared+1 < Hunts.Length ? RealmLabel(Cleared+1) : "Hunt contracts",
                 $"Defeat {region.Boss} in {RealmLabel(Cleared)}.\nClue   {(Examined[Cleared]?1:0)}/1      Hunts   {Progress[Cleared]}/{Goal}" +
-                (Cleared is 1 or 2 ? $"   or   {(Cleared==1?"Letter":"Song")}   {RealmVisitStep(Cleared)}/3" : ""));
+                (Cleared is 1 or 2 ? $"   or   {(Cleared==1?"Letter":"Song")}   {RealmVisitStep(Cleared)}/3" :
+                    KarakuraTrailQualified?$"   or   Route 7   {(int)NextBusSite}/4":""));
         }
         if(ContractLadderComplete)
             return new("Contract ladder complete",$"{Contracts.Count}/{Contracts.Count} first clears.\n"+ContractChampionGoal,Complete:true);

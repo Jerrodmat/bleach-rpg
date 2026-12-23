@@ -106,9 +106,10 @@ internal sealed partial class Actor
     }
     internal static async Task CheckHeroWardrobe6(Node3D scene)
     {
-        bool prior=HeroWardrobe6Enabled,v4=HeroCutV4Enabled,v5=HeroCutV5Enabled,atelier=HeroAtelier2Enabled,
+        bool prior=HeroWardrobe6Enabled,priorBattle=HeroBattleCutV8Enabled,v4=HeroCutV4Enabled,v5=HeroCutV5Enabled,atelier=HeroAtelier2Enabled,
             portrait=HeroPortraitV3Enabled,academy=AcademyTailorV2Enabled,manga=MangaEyeArtEnabled,uniform=HeroUniformSculptEnabled;
         try{
+            HeroBattleCutV8Enabled=false;
             HeroCutV4Enabled=true;HeroCutV5Enabled=HeroAtelier2Enabled=HeroPortraitV3Enabled=AcademyTailorV2Enabled=false;
             MangaEyeArtEnabled=HeroUniformSculptEnabled=true;
             for(int sex=0;sex<2;sex++)foreach(int outfit in new[]{7,Look.Academy})foreach(int build in new[]{0,1,2})
@@ -127,7 +128,7 @@ internal sealed partial class Actor
             GD.Print("HERO WARDROBE 6 PASS 12 paired native outfits/sexes/builds, 12x96 exact poses, connected tabi, original contact/skin/grip, 7 controls");
         }
         finally{
-            HeroWardrobe6Enabled=prior;HeroCutV4Enabled=v4;HeroCutV5Enabled=v5;HeroAtelier2Enabled=atelier;
+            HeroWardrobe6Enabled=prior;HeroBattleCutV8Enabled=priorBattle;HeroCutV4Enabled=v4;HeroCutV5Enabled=v5;HeroAtelier2Enabled=atelier;
             HeroPortraitV3Enabled=portrait;AcademyTailorV2Enabled=academy;MangaEyeArtEnabled=manga;HeroUniformSculptEnabled=uniform;
         }
     }

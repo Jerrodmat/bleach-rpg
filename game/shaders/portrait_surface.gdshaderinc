@@ -5,6 +5,8 @@ uniform float hit_flash_amount = 0.0;
 uniform int panel = 0; // 1 haori, 2 scarf, 3 hakama, 4 sleeve, 5 cowl, 6 obi, 7 mantle
 // Material-local original garment pattern study; never affects old dyes.
 uniform int hero_wardrobe_detail=0;
+// Battle-cut is specific to the original Soul Reaper hakama geometry.
+uniform bool hero_battle_cut_v8=false;
 // 8 split coat, 9 fitted jacket, 10 short sleeve, 11 streamer, 12 tail, 13 hip, 14 skirt
 uniform vec4 piping : source_color = vec4(1.);
 uniform bool skeletal=false;
@@ -29,6 +31,7 @@ uniform bool hero_cut_v4=false;
 uniform bool hero_cut_v5_lock=false;
 uniform bool hero_hair_v6=false; // reviewed closed lofts only
 uniform bool hero_hair_frost_v7=false; // original Frost Sweep only
+uniform bool hero_hair_ribbon_v9=false; // original gathered Ribbon Tail only
 // Optional combat-distance hair paint. Material flag is never saved.
 uniform bool hero_hair_distance_v8=false;
 uniform float hero_hair_reference_span=.224; // fitted head diameter, world units
@@ -64,6 +67,21 @@ float hero_cut_phase(float a,float t,float limb){
 vec2 hero_cut_ease(float a,float t,float limb){
     float ease=smoothstep(.12,.63,t);
     return ease*vec2(.026+.052*max(0.,limb*cos(a)),.028+.012*abs(sin(a)));
+}
+// Exact shared authored local seam and ankle rise from ActorHeroBattleCutV8.
+// Only applied when the original actual skinned panel flexes toward the
+// leg bridge; never erase the medial clearance at a high knee bend.
+float hero_battle_inner_x(float x,float a,float t,float limb){
+    float inner=max(0.,-limb*cos(a));
+    float free=smoothstep(.14,.48,t);
+    float inset=.126*free*pow(inner,1.15)*(.76+.24*t);
+    float centered=x-limb*.018*t;
+    float clearance=max(0.,abs(centered)-.102*inner);
+    return x+limb*min(inset,clearance);
+}
+float hero_battle_hem_lift(float a,float t,float limb){
+    float inner=max(0.,-limb*cos(a));
+    return .049*smoothstep(.64,1.,t)*(.91+.09*inner);
 }
 vec3 clear_thigh(vec3 p,vec3 knee,float limb,float radius){
     vec3 hip=hips.xyz+vec3(limb*hips.w,0.,0.);
@@ -159,7 +177,16 @@ void vertex(){
                                          .021+.012*abs(sin(angle)));
                 }
                 if(hero_cut_v4) radius_xz+=hero_cut_ease(angle,UV.y,side);
-                bridge.xz+=leg_scale.xz*vec2(cos(angle),sin(angle))*radius_xz;
+                if(hero_battle_cut_v8){
+                    float outward=cos(angle);
+                    float inner=max(0.,-side*outward);
+                    float flare=pow(UV.y,1.17)+.09*sin(PI*UV.y);
+                    float seam=1.-.30*inner*flare;
+                    float cut=radius_xz.x*outward*seam+side*.018*UV.y;
+                    cut=hero_battle_inner_x(cut,angle,UV.y,side);
+                    bridge.xz+=leg_scale.xz*vec2(cut,sin(angle)*radius_xz.y);
+                    bridge.y+=leg_scale.y*hero_battle_hem_lift(angle,UV.y,side);
+                }else bridge.xz+=leg_scale.xz*vec2(cos(angle),sin(angle))*radius_xz;
                 bridge.y-=.042*slack;
                 VERTEX=mix(VERTEX,bridge,.84*flex*slack*loose_back);
             }
@@ -385,7 +412,7 @@ void fragment(){
             // Old silk's brush strokes have no strand UV or mip filtering.
             // Suppress only those tiny strokes, not the underlying shape.
             brush_ink*=band_view;
-            bool authored=hero_cut_v5_lock || hero_hair_v6 || hero_hair_frost_v7;
+            bool authored=hero_cut_v5_lock || hero_hair_v6 || hero_hair_frost_v7 || hero_hair_ribbon_v9;
             if(authored){
                 // Only actual authored strand UVs are queried. Conservative
                 // width/length pixel footprint avoids aliasing at oblique
@@ -460,6 +487,24 @@ void fragment(){
             float keyplane=edge(.31,layer)*edge(.19,facing);
             glint=.035*glint+keyplane*life*(.96*broad*sweep*major_detail+.37*nib*niblength*minor_detail);
             reflection=(vec3(.11,.147,.24)+base*vec3(.37,.48,.64))*(1.-.32*pearl);
+        }
+        if(hero_hair_ribbon_v9){
+            // The gathered cap and actual five long tie-local lock meshes
+            // have the same width/arc UV contract. One curved satin ribbon
+            // and a narrower staggered accent follow the long flow. Do not
+            // paint the separate original knot, band or cloth bow.
+            float t=UV.y;
+            float u=UV.x+.11*sin(6.28318*t)-.035*t;
+            float life=smoothstep(.07,.20,t)*(1.-smoothstep(.75,.97,t));
+            float broad=smoothstep(.10,.29,u)*(1.-smoothstep(.53,.72,u));
+            float taper=smoothstep(.14,.27,t)*(1.-smoothstep(.68,.87,t));
+            float nib=smoothstep(.67,.71,u)*(1.-smoothstep(.77,.86,u));
+            float niblength=smoothstep(.27,.38,t)*(1.-smoothstep(.62,.79,t));
+            float seam=(1.-smoothstep(.035,.17,u)+smoothstep(.83,.98,u))*life;
+            float plane=edge(.34,layer)*edge(.21,facing)*life;
+            value=mix(value,deep,.25*seam*minor_detail);
+            glint=.035*glint+plane*(.89*broad*taper*major_detail+.32*nib*niblength*minor_detail);
+            reflection=(vec3(.10,.143,.228)+base*vec3(.30,.40,.53))*(1.-.34*pearl);
         }
         if(hero_hair_distance_v8 && macro_mix>0.){
             // At a 16-35 px scalp, one readable directional crown mass is

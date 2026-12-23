@@ -91,6 +91,7 @@ internal sealed partial class Actor
     }
 
     public void CancelStrike(){
+        ClearContractChampionActing();
         ClearCloseHitPose();
         precisionPlantActive=false;
         // The damage window closes immediately. Ease the joints out of the interrupted pose.
@@ -257,6 +258,7 @@ internal sealed partial class Actor
         if(hitStop>0&&!Dashing){
             float paused=Mathf.Min(dt,hitStop);dt-=paused;hitStop-=paused;
         }
+        var championActing=SampleContractChampionActing(dt);
         TickReaction(dt);
         if(OnWall)moving=true;
         var travelInput=OnWall?Vector3.Forward*6.4f:LocalMotion.LengthSquared()>.001f?LocalMotion:Vector3.Forward;
@@ -425,9 +427,13 @@ internal sealed partial class Actor
         if(guardianActing.Active){
             pitch+=guardianActing.Torso.X;chestTurn+=guardianActing.Torso.Y;bank+=guardianActing.Torso.Z;
         }
+        if(championActing.Active){
+            pitch+=championActing.Torso.X;chestTurn+=championActing.Torso.Y;bank+=championActing.Torso.Z;
+        }
         head.Rotation=new(-.71f*pitch+.016f*rest*Mathf.Sin(time*1.7f),-.78f*chestTurn+.058f*rest*Mathf.Sin(time*1.15f)+.13f*turn,-.055f*walk-.49f*bank);
         head.Rotation+=gaze*rest+Vector3.Right*(.62f*flightLean);
         if(guardianActing.Active)head.Rotation+=guardianActing.Head;
+        if(championActing.Active)head.Rotation+=championActing.Head;
         if(race==1){
             // Lead the sword back to the hip with the eyes, then look up
             // just before the guard settles. Any new attack takes priority.
@@ -478,6 +484,7 @@ internal sealed partial class Actor
             right=right.Lerp(new(.41f,-.14f,.57f),rest);
         ReleasePerformanceArms(race,performance,gather,spread,ref right,ref left);
         if(guardianActing.Active){right+=guardianActing.Right;left+=guardianActing.Left;}
+        if(championActing.Active){right+=championActing.Right;left+=championActing.Left;}
         void Shoulder(Node3D arm,Vector3 basePose,Vector3 keyed){
             var goal=Quaternion.FromEuler(basePose).Slerp(Quaternion.FromEuler(keyed*rad),mix);
             arm.Quaternion=posed&&mix<.995f?arm.Quaternion.Slerp(goal,Ease(dt,39+110*mix)):goal;
@@ -518,6 +525,10 @@ internal sealed partial class Actor
         // Authored contact keys own the elbow after the presentation gesture.
         elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*key.Bend.X*rad,mix);
         elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*key.Bend.Y*rad,mix);
+        if(championActing.Active){
+            elbows[1].Rotation+=Vector3.Right*championActing.Elbows.X;
+            elbows[0].Rotation+=Vector3.Right*championActing.Elbows.Y;
+        }
         if(clawSide>=0 && clawWeight>0)
             elbows[clawSide].Rotation=elbows[clawSide].Rotation.Lerp(Vector3.Right*clawBend,clawWeight);
         var tilt=new Vector3(-.12f*wind-.08f*breath,0,.1f*wind);

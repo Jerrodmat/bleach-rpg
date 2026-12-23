@@ -545,7 +545,8 @@ public partial class Expedition : Node3D
         ApplyDamage(slot,target,power,range,link);
     }
     void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0,
-        AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false,PendingHit? localBasicContact=null){
+        AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false,PendingHit? localBasicContact=null,
+        bool deferWolfPackAudio=false){
         bool extra=techniqueId!=0;
         bool localBasicSoundPlayed=false;
         if(!extra && slot>0)AbilityEffect(slot,body.Position,target.A.Pos,slot==1||Piercing(slot)?0:range);
@@ -757,6 +758,12 @@ public partial class Expedition : Node3D
             ZanInkCinematics.ZankaEast(worldActors,eastOrigin,eastTarget,Forward,range,eastContacts);
         if(orchidContacts!=null)
             ZanInkCinematics.OrchidFork(worldActors,eastOrigin,eastTarget,Forward,orchidContacts);
+        // Exactly one admitted Pack Salvo cast sound, not one per victim.
+        // The actual contact collection determines its spectral texture.
+        // A neutral/empty contact list retains the old ordinary Sonic cue.
+        if(deferWolfPackAudio&&!(wolfContacts is {Count:>0}&&audio.PlayWolfPackFinale(wolfPeak))&&
+            !PlayFactionCue(school?.Name,false,true))
+            audio.Play(AnimeSfxKind.KidoChime,.78f,-8);
         if(wolfContacts!=null)
             LosLobosPackArt.Draw(worldActors,wolfOrigin,wolfAim,Forward,range,techniqueId,wolfPeak,wolfContacts);
         // A confirmed primary ground finisher earns at most one solo Hihiō reward,

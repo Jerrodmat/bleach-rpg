@@ -13,15 +13,17 @@ internal sealed partial class Actor
 
         bool hero=race==1&&style==12;
         if(hero)glint=heroCutV5?SculptGaleV5():ReaperGale(heroPortraitV3||heroCutV4); // Original angular Gale silhouette.
-        bool strand6=HeroHairV6Active,frost7=HeroHairFrostV7Active;
-        if(frost7){crown=HeroHairFrostV7Fit("Crown");glint=HeroHairFrostV7Fit("Glint");back=HeroHairFrostV7Fit("Back");}
+        bool strand6=HeroHairV6Active,frost7=HeroHairFrostV7Active,ribbon9=HeroHairRibbonV9Active;
+        if(ribbon9){crown=HeroHairRibbonV9Fit("Crown");glint=HeroHairRibbonV9Fit("Glint");back=HeroHairRibbonV9Fit("Back");ribbonTailV9Applied=true;}
+        else if(frost7){crown=HeroHairFrostV7Fit("Crown");glint=HeroHairFrostV7Fit("Glint");back=HeroHairFrostV7Fit("Back");}
         else if(strand6){crown=HeroHairV6Fit(style,"Crown");glint=HeroHairV6Fit(style,"Glint");back=HeroHairV6Fit(style,"Back");}
         else{crown=HeroCutHair(style,"Crown",crown);glint=HeroCutHair(style,"Glint",glint);back=HeroCutHair(style,"Back",back);}
         if(hair is ShaderMaterial hairPaint){ApplyHeroPaint(hairPaint,2);HeroCutPaint(hairPaint);}
         if(sheen is ShaderMaterial sheenPaint){ApplyHeroPaint(sheenPaint,2);HeroCutPaint(sheenPaint);}
-        crownLocks=Part(head,frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,FittedLocks(frost7?style+7000:strand6?style+6000:heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
+        crownLocks=Part(head,ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,FittedLocks(ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
         Material glintPaint=hero?hair:sheen;
-        if(frost7)glintPaint=HeroHairFrostV7Paint(glintPaint);
+        if(ribbon9)glintPaint=HeroHairRibbonV9Paint(glintPaint);
+        else if(frost7)glintPaint=HeroHairFrostV7Paint(glintPaint);
         else if(strand6)glintPaint=HeroHairV6Paint(glintPaint);
         if(heroCutV5&&glintPaint is ShaderMaterial strandPaint){
             // This single material owner carries the actual strand UV.
@@ -31,9 +33,9 @@ internal sealed partial class Actor
             strand.NextPass=Stroke(.94f);
             glintPaint=strand;
         }
-        forelock=Part(head,glintPaint,FittedLocks(frost7?style+7000:strand6?style+6000:heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
+        forelock=Part(head,glintPaint,FittedLocks(ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
         if(hero && hair is ShaderMaterial ink)ink.NextPass=Stroke(heroCutV4?.94f:1.16f);
-        Part(fringe,frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,back,default).Name="Nape";
+        Part(fringe,ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,back,default).Name="Nape";
         if(style is 1 or 8 or 10)TieHair(style,hair,cloth,metal);
         if(style==6){
             for(int i=-1;i<=1;i++)
@@ -248,16 +250,18 @@ internal sealed partial class Actor
             ponytail=new Node3D{Position=center};
             head.AddChild(ponytail);
             tailLocks=new MeshInstance3D[5];
+            bool ribbon9=style==8&&ribbonTailV9Applied;
+            Material tailPaint=ribbon9?HeroHairRibbonV9Paint(hair):hair;
             for(int i=-2;i<=2;i++){
                 // Offset the ends in depth as well as width. Leave a few
                 // thin breaks in the silhouette even in a strict profile.
                 float offset=style==8?i switch{-2=>.142f,-1=>-.053f,1=>.067f,2=>.106f,_=>0}:0;
                 float length=.129f+drop*(1-.056f*i*i);
-                var tail=Profile(12,new(.073f,0,0,.023f),new(.021f,.063f,.074f,.08f),
+                Mesh tail=ribbon9?HeroHairRibbonV9Meshes.Value![$"Hair08Tail{i+2}"]:Profile(12,new(.073f,0,0,.023f),new(.021f,.063f,.074f,.08f),
                     new(-.099f,.064f,.066f,.158f),new(-length*.56f,.045f,.046f,.186f+offset*.46f),
                     new(-length*.8f,.026f,.028f,.22f+offset*.95f,.035f),
                     new(-length,0,0,.29f+offset,.058f));
-                tailLocks[i+2]=Part(ponytail,hair,tail,default,new(0,i*14,0));
+                tailLocks[i+2]=Part(ponytail,tailPaint,tail,default,new(0,i*14,0));
             }
             if(style==8){
                 var ribbon=Profile(8,new(.061f,0,0),new(.022f,.031f,.011f,.021f),

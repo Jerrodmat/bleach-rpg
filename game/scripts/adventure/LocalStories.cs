@@ -26,6 +26,8 @@ public partial class Expedition
         }
         if (realm==0)
         {
+            if(j.KarakuraTrailAvailable&&!j.BossReady)
+                Button(journal,$"Local story   ·   Route 7   /   {(int)j.NextBusSite} of 4",OpenTownGuide);
             if (j.SevenLit) Offer("One more pitch   /   7","The scoreboard still shows her number. Visit the glove to hear their cheer again.",PitchBench);
             else if (j.TownVisits==3) Offer("One more pitch","Three stamps. One seat in the stands. Find the glove behind the mound.",PitchBench);
             else

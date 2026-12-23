@@ -938,10 +938,49 @@ public partial class Expedition
                 Click("Turn the stamp toward me");await Wait(4);Click("Two pulls. I’m safe.");await Wait(4);
                 Click("Send two pulls");await Wait(4);Check(j.PlatformAnswered,"actual rail answer");Close();
             }
+            // Optional dedicated native alternative test. The default smoke
+            // and all existing --campaign routes retain their old hunt path.
+            bool route7=args.Contains("--route7");
+            if(route7)
+            {
+                stage="actual Route 7 guardian alternative";
+                Check(j.KarakuraTrailQualified&&j.NeedsClue&&j.Kills<j.Goal&&!j.BusRestored&&!j.BossReady,
+                    "Actual first release, chapter and unfinished hunt qualify alternate, clue still required");
+                var before=(j.Kills,j.Jobs[0],j.HollowKills,j.PatrolCount,j.StoryChapter,j.OriginStep,j.Errands[0]);
+                int coins=j.Coins;
+                await InReach(mentorPos,"Route 7 local guide");Tap(Key.J);await Wait(4);
+                Click("Local story   ·   Route 7");await Wait(4);Click("Mark Crossing");await Wait(4);
+                Check(townPin?.Point==BusPoints[0],"Actual J Route 7 existing local guide marks current stop");
+                foreach(var site in new[]{BusSite.Crossing,BusSite.School,BusSite.Tea,BusSite.Clinic})
+                {
+                    stage="actual Route 7 "+site;
+                    await InReach(BusPoints[(int)site],stage);
+                    Check(NearbyBusSite()==site&&j.NextBusSite==site,"Actual reached authored Route 7 stop "+site+" at "+body.Position);
+                    bool sensed=site is BusSite.School or BusSite.Clinic;
+                    if(sensed)
+                    {
+                        KeyState(Key.Q,true);await Wait(4);
+                        Check(busDriver is {Root.Visible:true}&&Prompt()=="E Speak with Isao","Actual Q manifestation at "+site);
+                    }
+                    Tap(Key.E);await Wait(4);
+                    if(sensed)KeyState(Key.Q,false);
+                    Click(site switch{BusSite.Crossing=>"Take the ticket",BusSite.School=>"Ask about his usual drink",BusSite.Tea=>"Cold barley tea",_=>"Share the tea and see him off"});
+                    await Wait(4);Click("Continue");await Wait(4);
+                    Check((int)j.NextBusSite==(int)site+1&&!j.BossReady&&Guardian==null,"Actual next Route 7 receipt; no west clue, no guardian yet");
+                    Log("ROUTE7 "+site+" complete");
+                }
+                Check(j.BusRestored&&j.KarakuraTrailComplete&&j.Coins==coins+8&&
+                    before==(j.Kills,j.Jobs[0],j.HollowKills,j.PatrolCount,j.StoryChapter,j.OriginStep,j.Errands[0]),
+                    "Actual Route 7 restored original 8 coins, no fake hunt, quest or mastery/progression credit");
+                var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
+                Check(receipt.BusRestored&&receipt.KarakuraTrailComplete&&!receipt.BossReady,"Actual restored bus archived before western clue");
+            }
             stage="clue and hunt";
             await InReach(CluePos,"cracked bell");Tap(Key.E);await Wait(4);Click("Continue");await Wait(4);
             Check(!j.NeedsClue,"actual clue interaction");
-            while(j.Kills<j.Goal)
+            if(route7)Check(j.Kills<j.Goal&&j.KarakuraTrailComplete&&j.BossReady&&Guardian is {Hp:380,Max:380},
+                "Actual west clue now calls original full-health Tollkeeper without four hunts");
+            while(!route7&&j.Kills<j.Goal)
             {
                 var f=LivePatrol();int old=j.Kills;
                 await AimAt(f,2.1f,"hunt encounter");await Fight(f,()=>j.Kills>old,2100);
@@ -956,9 +995,20 @@ public partial class Expedition
             }
             Check(j.BossReady&&Guardian!=null,"actual first guardian unlocked");
             stage="actual Tollkeeper fight";
+            int guardianCoins=j.Coins,priorHunts=j.Kills;
             var boss=Guardian!;await AimAt(boss,6,"first Tollkeeper");
             await Fight(boss,()=>j.Cleared==1,7200);
             Check(j.Cleared==1&&j.StoryReady,"guardian defeated, next chapter ready");
+            if(route7)
+            {
+                Check(j.Coins==guardianCoins+40+(j.Goal-priorHunts)*5&&j.Kills==0&&
+                    !j.KarakuraTrailAvailable&&!j.KarakuraTrailComplete&&!j.BossReady&&j.BusRestored,
+                    "Actual first guardian exact hunt-parity coin total, no repeat frontier call or fictitious rematch credit");
+                var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
+                Check(receipt.Cleared==1&&receipt.BusRestored&&!receipt.KarakuraTrailComplete&&!receipt.BossReady,
+                    "Actual saved guardian aftermath and ordinary rematch gate");
+                GD.Print($"ROUTE7 GUARDIAN PASS genuine full-health Tollkeeper defeated, actual prior hunts={priorHunts}, coins={guardianCoins}->{j.Coins}, bus preserved, chapter ready, rematch unchanged");
+            }
             Log("TOLLKEEPER DEFEATED");
 
             stage="chapter and first realm gate";

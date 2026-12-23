@@ -303,7 +303,8 @@ public partial class Expedition
             ALPHA=min(.96,.19+.26*progress+.63*max(edge,front));
         }
         """};
-    static void ClearWarning(Foe f){
+    static void ClearWarning(Foe f,bool preserveChampionPose=false){
+        if(!preserveChampionPose)f.A.ClearContractChampionActing();
         ClearEnemyCast(f);
         CancelHunterLunge(f);
         CancelMawPattern(f);

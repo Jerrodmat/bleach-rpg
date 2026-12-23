@@ -170,10 +170,11 @@ internal sealed partial class Actor
 
     internal static async Task CheckHeroCutV4(Node3D scene)
     {
-        bool prior=HeroCutV4Enabled,atelier=HeroAtelier2Enabled,portrait=HeroPortraitV3Enabled,
+        bool prior=HeroCutV4Enabled,priorBattle=HeroBattleCutV8Enabled,atelier=HeroAtelier2Enabled,portrait=HeroPortraitV3Enabled,
             academy=AcademyTailorV2Enabled,manga=MangaEyeArtEnabled,uniform=HeroUniformSculptEnabled;
         try
         {
+            HeroBattleCutV8Enabled=false;
             HeroAtelier2Enabled=HeroPortraitV3Enabled=AcademyTailorV2Enabled=false;
             MangaEyeArtEnabled=HeroUniformSculptEnabled=true;
             int pairs=0;
@@ -208,7 +209,7 @@ internal sealed partial class Actor
         }
         finally
         {
-            HeroCutV4Enabled=prior;HeroAtelier2Enabled=atelier;HeroPortraitV3Enabled=portrait;
+            HeroCutV4Enabled=prior;HeroBattleCutV8Enabled=priorBattle;HeroAtelier2Enabled=atelier;HeroPortraitV3Enabled=portrait;
             AcademyTailorV2Enabled=academy;MangaEyeArtEnabled=manga;HeroUniformSculptEnabled=uniform;
         }
     }

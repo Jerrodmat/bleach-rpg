@@ -203,6 +203,7 @@ public partial class Expedition
     {
         if (duel || j.Realm != 0) return;
         string note = BusLead();
+        if(j.BusGuardianLead.Length>0)note+="\n\n"+j.BusGuardianLead;
         if (!j.BusRestored)
             note += "\n\nHold Q to follow the amber ring.   " + BearingTo(BusPoints[(int)j.NextBusSite]);
         note += "\n\n" + string.Join("\n",BusPoints.Select((p,i) => $"{BusNames[i]}     {BearingTo(p)}"));
@@ -260,7 +261,9 @@ public partial class Expedition
             site == BusSite.School ? "“Hana labels the cold one with a blue stripe. If I miss you here, I’ll be outside the clinic.”" :
             site == BusSite.Tea ? "A can rattles into the tray. Condensation runs across a small note. “For Isao, as always.   — Hana”" :
             "A tiny amber light slips out from under the ticket and drifts northwest.";
-        var list = Menu("The last bus   /   Route 7", reply + "\n\n" + BusLead());
+        var list = Menu("The last bus   /   Route 7", reply + "\n\n" + BusLead()+
+            (j.BusRestored&&j.BusGuardianLead.Length>0?"\n\n"+j.BusGuardianLead:""));
+        if(j.BusRestored&&j.KarakuraTrailAvailable)OfferGuardianPin(list);
         Button(list, "Local guide", OpenTownGuide);
         Button(list, "Continue", Close);
     }

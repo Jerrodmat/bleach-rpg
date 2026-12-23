@@ -11,6 +11,21 @@ public sealed partial class Journey
     internal BusSite NextBusSite => LastBusStep is >= 0 and <= 4 ? (BusSite)LastBusStep : BusSite.Crossing;
     internal bool BusRestored => NextBusSite == BusSite.Finished;
 
+    // Existing Route 7 mystery becomes an optional first frontier route only
+    // after the original first release and field chapter handoff. The old
+    // four-hunt route, branch requirements, rematches and other realms are
+    // independent. No new flags, rewards or fictional hunt credit.
+    internal bool KarakuraTrailAvailable=>Awakened&&!OpeningActive&&Realm==0&&Cleared==0;
+    internal bool KarakuraTrailQualified=>KarakuraTrailAvailable&&OriginComplete&&ReleaseUnlocked&&StoryChapter>=2;
+    internal bool KarakuraTrailComplete=>KarakuraTrailQualified&&BusRestored;
+    internal bool FrontierTrailComplete=>TrailComplete||KarakuraTrailComplete;
+    internal string BusGuardianLead=>!KarakuraTrailAvailable?"":
+        !OriginComplete||!ReleaseUnlocked?"Guardian route · Finish your first release trial to qualify Route 7 as an alternative to the hunt.":
+        StoryChapter<2?"Guardian route · Read chapter 2 in J to qualify Route 7 as an alternative to the hunt.":
+        !BusRestored?$"Guardian route · Restore Route 7 ({(int)NextBusSite}/4) and examine the western clue to call the Tollkeeper. You can hunt instead.":
+        NeedsClue?"Route 7 restored · Examine the western clue to call the Tollkeeper.":
+            "Route 7 restored · The Tollkeeper awaits on the north road.";
+
     internal string FindBusClue(BusSite site, bool sensed)
     {
         if (Route == 0 || Realm != 0 || BusRestored || site != NextBusSite) return "";

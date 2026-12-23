@@ -46,6 +46,7 @@ internal sealed partial class Actor
         bool inkHero=race==1&&outfit==7;
         heroUniformSculpt=race==1&&(outfit==7||academy)&&HeroUniformSculptEnabled;
         heroWardrobe6=HeroWardrobe6Enabled&&heroCutV4&&heroUniformSculpt&&useSkeleton&&!heroAtelier2&&dusk;
+        heroBattleCutV8=HeroBattleCutV8Enabled&&heroCutV4&&heroUniformSculpt&&useSkeleton&&!heroAtelier2&&dusk;
         Color piping=new("fdf8e8");
         Color mint=sea?new("79bfaf"):new("d0e6df");
         if(trim is ShaderMaterial material){
@@ -70,6 +71,7 @@ internal sealed partial class Actor
             hakama.SetShaderParameter("hero_wardrobe_detail",2);
             robeSleeve.SetShaderParameter("hero_wardrobe_detail",2);
         }
+        if(heroBattleCutV8)hakama.SetShaderParameter("hero_battle_cut_v8",true);
         if(academyTailorV2)
         {
             hakama.SetShaderParameter("academy_tailor_v2",true);
@@ -163,7 +165,12 @@ internal sealed partial class Actor
                     radius+=.007f*press*knife;
                     depth+=.006f*press*knife;
                 }
-                return new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,depth*Mathf.Sin(a));
+                var point=new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,depth*Mathf.Sin(a));
+                if(heroBattleCutV8){
+                    point.X=HeroBattleInnerX(point.X,a,t,s);
+                    point.Y+=HeroBattleHemLift(a,t,s);
+                }
+                return point;
             }
             Vector3 PantsFit(float u,float v)
             {
@@ -237,7 +244,8 @@ internal sealed partial class Actor
                     depth+=drape*(.055f*rear-.016f*plane*rear);
                     y-=drape*(.038f*rear+.022f*outer);
                 }
-                return new Vector3(w*Mathf.Cos(angle)+s*.014f*hem,y,depth*back+.102f*hem);
+                var point=new Vector3(w*Mathf.Cos(angle)+s*.014f*hem,y,depth*back+.102f*hem);
+                return heroBattleCutV8?HeroBattleSleeve(point,angle,t,s):point;
             }
             Vector3 CuffedPoint(float u,float t)
             {

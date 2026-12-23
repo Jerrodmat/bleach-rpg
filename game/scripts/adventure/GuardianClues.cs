@@ -31,8 +31,12 @@ public partial class Expedition
             string finale=ReturningToll ? "Step back between the rings." : "Stay inside the last ring.";
             var lesson=Menu("The cracked bell",
                 "Four pieces are missing. Each Bell Thief carries one. Inside the rim, a passenger has scratched a route through the Tollkeeper’s three strikes.\n\n" +
-                "Follow the footprints. Leave the center. Step back in. "+finale);
+                "Follow the footprints. Leave the center. Step back in. "+finale+
+                (j.BusGuardianLead.Length>0?"\n\n"+j.BusGuardianLead:""));
             lesson.AddChild(new TollChart(ReturningToll));
+            if(j.KarakuraTrailAvailable&&!j.BusRestored&&!j.BossReady)
+                Button(lesson,"Follow the last bus   ·   Route 7",OpenTownGuide);
+            if(j.KarakuraTrailAvailable&&j.BossReady)OfferGuardianPin(lesson);
             if(GuardianPatternKnown)OfferPatternGuide(lesson,ShowGuardianClue);
             Button(lesson,"Continue",Close);
             return;

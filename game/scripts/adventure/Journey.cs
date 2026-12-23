@@ -161,7 +161,7 @@ public sealed partial class Journey
     public int Power => 12 + (CombatLevel - 1) * 2 + (Awakened ? 4 : 0);
     public int Kills => Progress[Realm];
     public int Goal => Awakened ? HuntGoal : TrialGoal;
-    public bool BossReady => Awakened && !NeedsClue && (Kills == Goal || TrailComplete);
+    public bool BossReady => Awakened && !NeedsClue && (Kills == Goal || FrontierTrailComplete);
     public string Race => RouteName(Awakened ? Route : 0);
     public string RealmName => RealmLabel(Realm);
     public string EnemyName => Hunts[Realm].Enemy;
@@ -175,6 +175,7 @@ public sealed partial class Journey
         _ when NeedsClue => $"Find the {Clue} on the west road",
         _ when BossReady => $"Defeat {BossName}",
         _ when TrailAvailable => $"{TrailLead} ({RealmVisitStep(Realm)}/3) or hunt {EnemyName} ({Kills}/{Goal})",
+        _ when KarakuraTrailQualified => $"Restore Route 7 ({(int)NextBusSite}/4) or hunt {EnemyName} ({Kills}/{Goal})",
         _ when !Awakened => $"Defeat {EnemyName} · {Kills}/{Goal} to awaken",
         _ => $"Hunt {EnemyName} · {Kills}/{Goal}"
     };
@@ -210,7 +211,7 @@ public sealed partial class Journey
             if (!BossReady) return Objective;
             // Equal first-clear value for both routes. Never report fictional
             // kills to bounties, mastery, faction patrols or the party.
-            int skipped = TrailComplete ? Goal - Kills : 0;
+            int skipped = FrontierTrailComplete ? Goal - Kills : 0;
             Progress[Realm] = 0;
             string message = $"{BossName} defeated";
             if (Realm == Cleared)

@@ -248,10 +248,15 @@ public partial class Expedition
             9 or 10 => new Color("ff675c"), _ => SpiritTone
         };
         bool signature=Form==1 && SchoolSignatures.Has(school?.Name);
+        // This admitted solo Pack Salvo already gathers its real contact
+        // list synchronously in ApplyDamage. Defer only its existing
+        // ordinary audio owner, without any timeline or damage change.
+        bool deferWolfPackAudio=id==12&&Form==5&&Released&&school?.Name=="Wolf Arsenal"&&
+            !Online&&!OnlineBusy&&!Guest&&!inDojo&&practice==null;
         if(!signature)
         {
             // One sound owner at the cast cue, independent of the selected visual.
-            bool factionCue=(id is 11 or 12) && PlayFactionCue(school?.Name,false,id==12);
+            bool factionCue=(id is 11 or 12) && (deferWolfPackAudio||PlayFactionCue(school?.Name,false,id==12));
             if(!factionCue)audio.Play(AnimeSfxKind.KidoChime,id==12?.78f:1.12f,-8);
         }
         if(target==null)AbilityEffect(id,body.Position,body.Position,0);
@@ -297,7 +302,7 @@ public partial class Expedition
             if (!tailoredVisual && (area==Area.Point || area==null && shot))
                 Beam(body.Position,target.A.Pos,tone,id==12?.34f:.17f);
             ApplyDamage((int)art.Shape,target,power,art.Range,techniqueId:id,schoolBonus:bonus,antithesis:antithesis,
-                deferRimeHoldAudio:deferRimeHoldAudio);
+                deferRimeHoldAudio:deferRimeHoldAudio,deferWolfPackAudio:deferWolfPackAudio);
             // Training props cannot be farmed for healing or spirit.
             if (target==practice) return;
             if(bonus>0 && school!=null)

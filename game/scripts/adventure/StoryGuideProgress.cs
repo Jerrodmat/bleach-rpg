@@ -97,7 +97,8 @@ public sealed partial class Journey
                 return new("The bells restored", $"F2   ·   {hunt.Name}   /   Lv {hunt.Tier}\n{hunt.Objective}");
             default:
                 return new(Title, $"Hunt {EnemyName} to draw out {BossName}" +
-                    (TrailAvailable ? $"\nor {TrailLead.ToLowerInvariant()}   ·   Z" : ""), StoryTarget.Enemy,Kills,Goal);
+                    (TrailAvailable ? $"\nor {TrailLead.ToLowerInvariant()}   ·   Z" :
+                        KarakuraTrailQualified?$"\nor restore Route 7 ({(int)NextBusSite}/4)   ·   J":""), StoryTarget.Enemy,Kills,Goal);
         }
     }
 
