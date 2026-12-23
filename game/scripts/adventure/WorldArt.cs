@@ -52,6 +52,7 @@ public partial class WorldArt : Node3D
         dyeWatchWeave=realm==1&&!duel&&DyeWharfArt.Enabled;
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
         eastFoothillTerrain=realm==1&&!duel&&EastFoothillTerrainRequested;
+        huecoSandseaTerrain=realm==2&&!duel&&HuecoSandseaTerrainRequested;
         Ground(realm,town);
         if(!duel){
             PaintBlock(Vector2I.Zero);
@@ -275,6 +276,7 @@ public partial class WorldArt : Node3D
     {
         if(town) RiverBanks();
         else if(eastFoothillTerrain) MountEastFoothillFloor();
+        else if(huecoSandseaTerrain) MountHuecoSandseaFloor();
         else Collider(new(0,-1,0),new(2*Limit+8,2,2*Limit+8));
         var ground = realm == 1 ? new ShaderMaterial { Shader=GD.Load<Shader>("res://shaders/society_stone.gdshader") }
             : realm == 2 ? HuecoMoonGround()
@@ -437,6 +439,7 @@ public partial class WorldArt : Node3D
         realmGround=ground;
         if(town)townGround=ground;
         if(eastFoothillTerrain) MountEastFoothillSurface(ground);
+        else if(huecoSandseaTerrain) MountHuecoSandseaSurface(ground);
         else AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(2*Limit+260,2*Limit+260), Material = ground } });
     }
 

@@ -23,6 +23,15 @@ public partial class WorldArt
     {
         SandseaBeginForQa(key);
         _district=Basis.Identity;
+        // Actual native baseline established these four blocks contain only
+        // generic dunes and generic props; no authored story or encounter.
+        // Their single new floor/visual domain belongs to Architecture.
+        if(huecoSandseaTerrain&&SandseaTerrainCell(key))
+        {
+            MountHuecoSandseaProps(key);
+            SandseaBatchForQa(key,_instances);
+            return;
+        }
         var rng=new Random(8831+key.X*7187+key.Y*773);
         bool fortress=key.Y==-1 && Math.Abs(key.X)<=1;
         if(fortress) NochesBlock(key.X);
@@ -202,11 +211,12 @@ public partial class WorldArt
             Transform=new(tilt,at)});
     }
 
-    private void BrokenSpine(Vector3 p,int count)
+    private void BrokenSpine(Vector3 p,int count,bool terrainFirst=false)
     {
         for(int i=0; i<count; i++)
         {
             var basePoint=p+new Vector3(i*1.57f-4,-.85f,Mathf.Sin(i));
+            if(terrainFirst)basePoint.Y=HuecoSandseaHeight(basePoint.X,basePoint.Z)-.85f;
             float h=(1-i*.08f)*4.5f;
             Crystal(basePoint,basePoint+new Vector3(-.73f,h,1.5f),1.52f,HmBone);
             Collider(basePoint+Vector3.Up*h*.45f,new(.94f,h*.9f,1.21f));
