@@ -10,7 +10,8 @@ public partial class Expedition
     Foe clashFoe=null!;
     float clashReady;
     int clashSlot,clashDamage;
-    bool challenged;
+    bool challenged,clashChoirCero,clashGuardianMelee;
+    float clashFoeRecovery=1.2f;
     MeshInstance3D clashSpark=null!, playerBeam=null!, hostileBeam=null!;
     Vector3 clashFrom, clashTo;
     Transform3D? clashView;
@@ -18,8 +19,10 @@ public partial class Expedition
     (Foe? Target,bool Beam) FindClash()
     {
         if (Participating || time<clashReady || InFlight || dodge>0 || recovery>0 || practice!=null) return default;
+        if(focus is {} choir&&ChoirCeroContest(choir)&&cooldown[0]<=0&&SealedSlot!=1&&
+            energy>=ClashProgress.BeamCost)return(choir,true);
         foreach(var f in foes)
-            if (f.Hp>0 && f.Windup>0 && !f.Ring && (!f.Boss || f.AttackPlan.Melee) && InsideAttack(f) && Engaged(f))
+            if (f.Hp>0 && f.Windup>0 && !f.Ring && f.MawMove==MawPattern.None && (!f.Boss || f.AttackPlan.Melee) && InsideAttack(f) && Engaged(f))
                 return (f,false);
         if (focus is { Hp:>0, Stun:<=0, Windup:<=0, SignatureUntil:0 } && !focus.A.InAir && cooldown[0]<=0 && SealedSlot!=1
             && energy>=ClashProgress.BeamCost && focus.A.Pos.DistanceTo(body.Position) is >=4 and <=18
@@ -31,21 +34,56 @@ public partial class Expedition
     void OfferClash()
     {
         if (duel || Online || panel!=null || !j.Awakened || clash!=null) return;
+        // Prefer the earned short re-entry cue over an idle elective clash
+        // offer. Actual X input still uses its original unchanged rules.
+        if(GroundCounterPursuitReady)
+        {
+            hud.CombatHint="W + Shift  Pursue   /   LMB  Counter";
+            return;
+        }
         var (target,beam)=FindClash();
+        if(focus is {} choir&&ChoirCeroContest(choir))
+        {
+            var choices=new List<string>(3);
+            if(target==choir&&beam)
+            {
+                var contest=ContestAgainst(choir,1);
+                choices.Add(contest.Close?"X Beam struggle · 15 SP":contest.FirstWins?
+                    $"X Overpower {contest.BlockedPercent}% blocked · 15 SP":"X Outmatched");
+            }
+            foreach(int slot in new[]{1,4})
+                if(ChoirCoreReady(slot))choices.Add(j.KeyForArt(slot)+" intercept");
+            hud.CombatHint=choices.Count==0?"Choir Cero · Sidestep":
+                string.Join(" / ",choices)+" · Sidestep";
+            return;
+        }
         if (focus is {} caster && caster.CastUntil>time){
             int first=Array.IndexOf(hud.SkillIds,1), burst=Array.IndexOf(hud.SkillIds,4);
             string option=first<0?"":Journey.KeyLabel(first);
             if(Form==5&&burst>=0&&j.Unlocked(4)&&cooldown[3]<=0)
                 option+=(option.Length>0?" or ":"")+Journey.KeyLabel(burst);
+            if(caster.HadoWarning!=null)
+            {
+                string name=IncomingName(caster);
+                hud.CombatHint=option.Length==0?$"{name}   ·   Sidestep or Shift dodge":
+                    $"{name}   ·   {option} intercept / Sidestep";
+                return;
+            }
             if(option.Length==0){hud.CombatHint=$"{IncomingName(caster)}   ·   Shift to dodge";return;}
             hud.CombatHint=$"{IncomingName(caster)}   ·   {option} to intercept or Shift to dodge";
             return;
         }
         if (target==null) return;
+        // A selected allied patrol can still be deliberately challenged by
+        // the original X input, but an idle elective beam offer must not
+        // conceal its rally affordance. Committed hostile tells still win.
+        if(beam&&target==allyFocus&&Friendly(target))return;
         var impact=ContestAgainst(target,beam?1:0);
         string result=impact.Close?(beam?"Beam struggle":"Weapon clash"):
             impact.FirstWins?$"Overpower   ·   {impact.BlockedPercent}% blocked":"Outmatched   ·   Dodge instead";
-        hud.CombatHint="X   "+result+(beam?"   /   "+IncomingName(target)+"   ·   15 SP":"");
+        hud.CombatHint="X   "+result+(beam?"   /   "+IncomingName(target)+"   ·   15 SP":"")+
+            (!beam&&BannerClashFirst(target)?impact.Close||impact.FirstWins?
+                " · Win to stop echo":" · Loss leaves echo":"");
     }
 
     bool ClashInput(InputEvent input)
@@ -86,11 +124,28 @@ public partial class Expedition
     void BeginContest(Foe foe,int slot,bool challenge)
     {
         bool beam=slot!=0;
+        bannerClashReply=!beam&&BannerClashFirst(foe);
+        bannerClashWave=contractSerial;
+        // Snapshot the actual committed boss attack before ClearWarning.
+        // Its existing damage and recovery, not a generic Gran Rey cast,
+        // own this one contest whether it resolves instantly or via timing.
+        clashChoirCero=beam&&ChoirCeroContest(foe);
+        // A close weapon contest settles the actual committed melee blow,
+        // not the larger legacy generic blast. Keep all existing contest outcomes.
+        clashGuardianMelee=!beam&&GuardianMeleeClash(foe);
+        clashFoeRecovery=clashChoirCero||clashGuardianMelee?foe.AttackPlan.Recovery:1.2f;
         var impact=ContestAgainst(foe,slot);
         clashSlot=slot;
         challenged=challenge;
         clashDamage=foe.ContractKind>=0?Contracts.Enemy(foe.ContractTier,foe.ContractKind).Damage:
             beam?IncomingDamage(foe):(foe.Boss?26:9)+4*j.Realm;
+        // X against an already committed thrust interrupts one beat,
+        // not the entire two-beat contract budget. Preserve its authored
+        // first/echo share before ClearWarning cancels the current tell.
+        // Elective ranged challenges and single-beat attacks are unchanged.
+        if(!beam && foe.Windup>0 && foe.ContractKind>=0)
+            clashDamage=ContractAttack.Damage(foe.ContractKind,clashDamage,foe.SecondBeat);
+        if(clashChoirCero||clashGuardianMelee)clashDamage=foe.AttackPlan.Damage;
         if(beam&&challenge){energy-=ClashProgress.BeamCost;cooldown[0]=2;}
         foe.NextCast=time+8;
         CancelBasic();
@@ -113,7 +168,7 @@ public partial class Expedition
         }
         clashFoe=foe;
         clash=new ClashGauge { Match=new ClashProgress(beam,energy,paid:true),
-            Pair=$"{(beam?slot==4&&GranRey?"Gran Rey Cero":j.Skill(slot):"Strike")}  {impact.FirstPower}   /   {(beam?IncomingName(foe):"Strike")}  {impact.SecondPower}" };
+            Pair=$"{(beam?slot==4&&GranRey?"Gran Rey Cero":j.Skill(slot):"Strike")}  {impact.FirstPower}   /   {(beam?(clashChoirCero?"Choir Cero":IncomingName(foe)):"Strike")}  {impact.SecondPower}" };
         menus.AddChild(clash);
         clashSpark=new MeshInstance3D { Mesh=new SphereMesh(),MaterialOverride=Glow(new Color("fff0b5")),
             Position=clashFrom.Lerp(clashTo,.5f),Scale=Vector3.One*.55f };
@@ -228,7 +283,7 @@ public partial class Expedition
         }
         var foe=clashFoe;
         clashFoe=null!;
-        foe.Delay=1.2f;
+        foe.Delay=clashFoeRecovery;
         foe.A.Swing=0;
         player.CancelStrike();
         if(result==ClashWinner.FighterA)
@@ -242,6 +297,11 @@ public partial class Expedition
             }
             else
             {
+                // A genuinely won timed melee clash leaves the guardian
+                // planted only for its existing recovery. No exposure,
+                // launch token, extra spirit, or new automatic attack.
+                if(clashGuardianMelee&&GuardianMeleeRecoilOwner(foe))
+                    foe.MeleeClashRestUntil=time+clashFoeRecovery;
                 Notify("Clash won   ·   Riposte");
                 flow.RewardTiming(time);
                 counterTarget=foe;
@@ -255,5 +315,6 @@ public partial class Expedition
             Hurt(clashDamage,foe);
         }
         else Notify("Stalemate   ·   No damage");
+        ResolveBannerClash(foe,result==ClashWinner.FighterA,!match.Ranged);
     }
 }

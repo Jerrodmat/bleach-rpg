@@ -215,7 +215,21 @@ public partial class MovementMenu : Control
         }
         Text("Style",40,478,22,Paper,132,true);
         Fill(38,517,1082,1,Edge);
-        Text("F   Fly or drop     /     Space   Rise     /     Ctrl   Descend     /     Hold Shift + W to fly where you look",40,542,16,Paper,848);
+        if(journey.Awakened)
+        {
+            var hints=new (string icon,string label)[]{
+                ("flight","F Fly / drop"),("ascend","Space Rise"),("descend","Ctrl Descend"),
+                ("air-dash","Shift Air step"),("hover","Hold Shift + W to boost")
+            };
+            int x=40;
+            foreach(var controlHint in hints)
+            {
+                MovementHudAssets.Draw(sheet,controlHint.icon,new Rect2(x,524,23,23),Colors.White);
+                Text(controlHint.label,x+28,542,14,Paper,145);
+                x+=168;
+            }
+        }
+        else Text("Flight unlocks after awakening",40,542,16,Muted,848);
         string flight = journey.Awakened ?
             $"Climb   {TraversalState.Ascent(stats,journey.Route):0.#} m/s     /     Combat flight   {FlightProgress.SpiritDrain(stats.Control)} SP/s     /     Tap Shift to step in the air" :
             "Awaken to unlock flight. Invest in Control to reduce the cost of boost and combat flight.";

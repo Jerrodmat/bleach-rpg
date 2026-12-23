@@ -73,6 +73,25 @@ public class TrainingPlanTests
     }
 
     [Fact]
+    public void CoreWardLessonUsesEffectiveLevelAndOriginalDuration()
+    {
+        var j=Saved(100, ""","Cleared":3""");
+        Assert.Equal(157,j.Stats.WardHeal);
+        Assert.Contains("Restore up to 157 HP",j.CoreWardLesson);
+        Assert.Contains("for 5 s",j.CoreWardLesson);
+        for(int form=1;form<=5;form++)Assert.Equal(form==5?8:5,Journey.CoreWardDuration(form));
+        j.SyncContract(8);
+        Assert.Equal(40,j.Stats.WardHeal);
+        Assert.Contains("Restore up to 40 HP",j.CoreWardLesson);
+        Assert.Contains("for 5 s",j.CoreWardLesson);
+        j.SyncContract(0);
+        Assert.Contains("Restore up to 157 HP",j.CoreWardLesson);
+        var mask=Journey.Begin(5);
+        Assert.Contains("Restore up to 40 HP",mask.CoreWardLesson);
+        Assert.Contains("for 8 s",mask.CoreWardLesson);
+    }
+
+    [Fact]
     public void PlannerBreakpointMatchesInGameRoundingAndDoesNotAffectDuels()
     {
         var j = Saved(40, ""","Uses":[50,50,50,50]""");
@@ -112,15 +131,32 @@ public class TrainingPlanTests
         var points = default(Build).Adjust(d,8,27,TrainingPlan.Limit);
         var plan = new TrainingPlan(points).Cycle(d,false);
         Assert.True(early.EquipPlans(default,default,false,plan,default));
+        Assert.Equal("Trial at Lv 60",early.SignatureTrialCaption(d,plan));
+        Assert.False(early.CanTrainSignature(d));
         Assert.False(early.RecordSignatureTrial(d,true,true,true).Changed);
+        Assert.Equal("Invest 8 · 0/5",j.SignatureTrialCaption(d,default));
+        Assert.Equal("Equip draft · 0/5",j.SignatureTrialCaption(d,plan));
+        Assert.False(j.CanTrainSignature(d));
         Assert.False(j.RecordSignatureTrial(d,true,true,true).Changed);
         Assert.True(j.EquipPlans(default,default,false,plan,default));
+        Assert.True(j.CanTrainSignature(d));
+        Assert.EndsWith(" · 0/5",j.SignatureTrialCaption(d,plan));
+        Assert.DoesNotContain("Equip draft",j.SignatureTrialCaption(d,plan));
         Assert.False(j.RecordSignatureTrial(d,true,true,false).Changed);
         if (d!=Discipline.Hakuda) Assert.False(j.RecordSignatureTrial(d,false,false,true).Changed);
-        for (int i=0; i<5; i++) Assert.True(j.RecordSignatureTrial(d,true,true,true).Changed);
+        Assert.True(j.RecordSignatureTrial(d,true,true,true).Changed);
+        Assert.True(j.EquipPlans(default,default,false,default,plan));
+        Assert.Equal("Equip draft · 1/5",j.SignatureTrialCaption(d,plan));
+        Assert.False(j.RecordSignatureTrial(d,true,true,true).Changed);
+        Assert.True(j.EquipPlans(default,default,true,default,plan));
+        for (int i=1; i<5; i++) Assert.True(j.RecordSignatureTrial(d,true,true,true).Changed);
         Assert.False(j.RecordSignatureTrial(d,true,true,true).Changed);
         Assert.True(j.AlternateUnlocked(d));
+        Assert.False(j.CanTrainSignature(d));
+        Assert.Equal("Learned · needs 8",j.SignatureTrialCaption(d,default));
+        Assert.Equal(TrainingPlan.Alternate(d)+" ready",j.SignatureTrialCaption(d,plan));
         var alternate = plan.Cycle(d,true);
+        Assert.Equal("Selected",j.SignatureTrialCaption(d,alternate));
         Assert.Equal(TrainingPlan.Alternate(d),alternate.Signature);
         Assert.True(j.EquipPlans(default,default,true,default,alternate));
         string path = Path.GetTempFileName();

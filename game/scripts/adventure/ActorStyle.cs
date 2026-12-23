@@ -25,7 +25,7 @@ internal sealed partial class Actor
         return m;
     }
 
-    static void Glove(Node3D arm,int side,Material dark,Material cloth,Material gold)
+    void Glove(Node3D arm,int side,Material dark,Material cloth,Material gold)
     {
         var palm=Part(arm,dark,Shape(new(.065f,.054f,.057f),new(.012f,.065f,.075f),
             new(-.051f,.053f,.069f),new(-.064f,0,0)),new(0,-.502f,-.205f),new(17,0,0));
@@ -36,9 +36,11 @@ internal sealed partial class Actor
             float len=k==0?.042f:k==2?.069f:.058f;
             var joint=new Vector3(-side*.008f,-.035f-len,z);
             Link(palm,fingertip,new(.023f*side,-.03f,z),joint,.020f,.016f);
-            Link(palm,dark,joint,new(-.051f*side,-.026f-len,z-.004f),.016f,.012f);
+            var tip=Link(palm,dark,joint,new(-.051f*side,-.026f-len,z-.004f),.016f,.012f);
+            if(race==5)panteraClassicTips[side>0?1:0,k]=tip;
         }
-        Link(palm,fingertip,new(0,.023f,-.048f),new(-.053f*side,-.046f,-.06f),.024f,.017f);
+        var thumb=Link(palm,fingertip,new(0,.023f,-.048f),new(-.053f*side,-.046f,-.06f),.024f,.017f);
+        if(race==5)panteraClassicTips[side>0?1:0,4]=thumb;
         Part(palm,cloth,Shape(new(.047f,.06f,.069f),new(.027f,.066f,.076f)),default);
         Part(palm,gold,new SphereMesh{Radius=.014f,Height=.028f},new(side*.061f,.026f,0));
     }

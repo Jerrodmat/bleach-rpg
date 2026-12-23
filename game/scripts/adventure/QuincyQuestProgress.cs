@@ -87,11 +87,17 @@ public sealed partial class Journey
             if(SurveyLetters>=SurveyGate)return original;
             var next=new[]{Schrift.Horizon,Schrift.Tithe,Schrift.Echo}
                 .Where(s=>SchriftCount(s)<SchriftBook.Goal).OrderByDescending(SchriftCount).First();
-            return new(SurveyTitle,SchriftBook.Task(next),StoryTarget.Enemy,SchriftCount(next),SchriftBook.Goal);
+            int art=next==Schrift.Horizon?1:next==Schrift.Tithe?2:0;
+            string key=art>0?KeyForArt(art):"Space + LMB";
+            return RequireProofArt(new(SurveyTitle,key+"   ·   "+SchriftBook.Task(next),
+                StoryTarget.Enemy,SchriftCount(next),SchriftBook.Goal),art);
         }
         int mark=FinalFormUnlocked && Realm==2 && (SurveyMarks&2)==0 ? 2 : (SurveyMarks&1)==0 ? 1 : 2;
         if(FinalFormUnlocked && Realm!=mark)
             return Cleared>=mark ? new(SurveyTitle,"Take the gate to "+RealmLabel(mark),StoryTarget.Gate,SurveyCount,2) : original;
+        int required=FinalFormUnlocked?(mark==2?1:0):mark;
+        var proof=RequireProofArt(new(SurveyTitle,SurveyShot(mark),StoryTarget.Enemy,SurveyCount,2),required);
+        if(proof.BindArt>0)return proof; // bind before charging or entering release
         if(!release.Active && release.Charge<100)
             return original.Target is StoryTarget.Enemy or StoryTarget.Board ? new(SurveyTitle,"Charge the bow with live hits",StoryTarget.Enemy,release.Charge,100) : original;
         string shot=!release.Active ? "V   ·   Release your bow" :

@@ -24,6 +24,11 @@ public partial class Expedition
     private void StartOnline(bool host, string endpoint, string code = "")
     {
         if (duel || Online || OnlineBusy) return;
+        if (release.Active && (release.LegacyZabimaru || release.TrueTwin || release.ReforgedBankai || release.RimeCompletionPath))
+        {
+            OnlineLobby("Let the solo form end before joining. Parties use standard forms; your solo choice is saved.");
+            return;
+        }
         if (host)
         {
             if (!OnlineRules.ReadPort(endpoint, out int port))

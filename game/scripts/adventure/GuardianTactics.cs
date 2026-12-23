@@ -10,11 +10,12 @@ public partial class Expedition
         public GuardianMind Mind;
         public GuardianAttack AttackPlan;
         public Vector3 Takeoff, Aim, Mark, StrikeAxis;
-        public float OpenUntil;
+        public float OpenUntil, MeleeClashRestUntil;
         public bool Repositioning;
 
         public void ResetTactics()
         {
+            MeleeClashRestUntil=0;
             Tracking = false;
             ParriedUntil=0;
             BurstUntil = NextBurst = 0;
@@ -51,11 +52,14 @@ public partial class Expedition
         if (f.Windup > 0)
         {
             var attack = f.AttackPlan;
-            string hint = GuardianThreat(f,body.Position) ? attack.Cue : "Safe";
-            if(attack.Launcher && f.LaunchReady<=time && hint!="Safe")hint="Launcher   ·   Guard or dodge";
-            return $"{attack.Name}   ·   {hint}   /   {f.Windup:0.0} s";
+            string hint = attack.CounterplayCue(GuardianThreat(f,body.Position),f.LaunchReady<=time);
+            string name=f.Mind.ChoirGroundAnswer?"Bone tremor · Ground answer":
+                f.Mind.TollCloseAnswer?"Heilig Pfeil · Close answer":attack.Name;
+            return $"{name}   /   {f.Windup:0.0} s   ·   {hint}";
         }
         if (f.ParriedUntil>time) return $"Staggered   ·   {f.ParriedUntil-time:0.0} s";
+        if (f.ChoirBreathUntil>time) return $"Chorus broken · Attack now · {f.ChoirBreathUntil-time:0.0} s";
+        if (f.MeleeClashRestUntil>time) return $"Clash recoil · Attack now · {f.MeleeClashRestUntil-time:0.0} s";
         if (f.OpenUntil > time) return $"Exposed   ·   +20% damage   /   {f.OpenUntil-time:0.0} s";
         if (f.Tracking && f.A.FastTravel) return focus==f ? "Aerial pursuit" : "Aerial pursuit   ·   Tab  Lock on";
         if (f.Repositioning) return "Follow-up   ·   Watch the next mark";
@@ -84,8 +88,28 @@ public partial class Expedition
             return true;
         }
         actor.Dashing = false;
+        if(f.ChoirBreathUntil>time&&ChoirReturnOwner(f))
+        {
+            f.Delay=Mathf.Max(0,f.Delay-dt);
+            BossMotion(f,Vector3.Zero);
+            actor.Tag.Text="CHORUS BROKEN";
+            actor.Pose(time,dt,false);
+            return true;
+        }
         if (!ClearTownPath(actor.Pos,body.Position)) return false;
-        bool exposed = time < f.OpenUntil;
+        if(f.MeleeClashRestUntil>time&&GuardianMeleeRecoilOwner(f))
+        {
+            f.Delay=Mathf.Max(0,f.Delay-dt);
+            actor.LocalMotion=Vector3.Zero;
+            actor.Dashing=false;
+            actor.Tag.Text="CLASH RECOIL";
+            actor.Pose(time,dt,false);
+            return true;
+        }
+        // A genuine airborne precision parry may grant only the ordinary
+        // stagger lease (no OpenUntil damage bonus). Keep that same lease
+        // still and attackable as the established ground parry.
+        bool exposed = time < f.OpenUntil || time < f.ParriedUntil;
         bool marking = f.Echo != null || f.Notes > 0;
         float drop = actor.Pos.Y-body.Position.Y;
         bool canDive = !exposed && !marking && !f.Repositioning && f.Delay<=dt &&
@@ -113,7 +137,8 @@ public partial class Expedition
             actor.Pose(time,dt,actor.Dashing);
             return true;
         }
-        if (!exposed && !marking && f.Delay <= 0 && gap <= 16 &&
+        if (!exposed && !marking && f.Delay <= 0 &&
+            f.Mind.CanCommitAt(j.Realm,gap,Released,f.Repositioning,canDive) &&
             (canDive || Mathf.Abs(body.Position.Y-actor.Pos.Y) <= 1.6f))
         {
             CommitGuardianStrike(f,forward,gap,canDive);
@@ -139,7 +164,13 @@ public partial class Expedition
 
     void CommitGuardianStrike(Foe f, Vector3 forward, float gap, bool dive)
     {
-        var attack = f.Mind.Commit(j.Realm,gap,Released,f.Repositioning,dive);
+        // The health gate is authoritative: TickSignature finishes the
+        // entire shield/stagger phrase before ordinary tactics can resume.
+        // Never apply this solo Warden response to the legacy party AI.
+        bool postSignature=!Online && (j.Realm is 1 or 2) && f.SignatureUntil==0 &&
+            f.Hp<=SignatureProgress.Gate(f.Max) && (j.Realm==1 || f.A.Pos.Y<.8f && body.Position.Y<.8f);
+        var attack = f.Mind.Commit(j.Realm,gap,Released,f.Repositioning,dive,postSignature:postSignature,
+            allowTollCloseAnswer:TollCloseSolo(f));
         // Preserve the full escape window. Quicken the reset between exchanges.
         if (f.A.Flying && attack.Move!=GuardianMove.Skyfall)
             attack = attack with { Recovery=attack.Recovery*.76f };
@@ -150,7 +181,7 @@ public partial class Expedition
         f.Takeoff = f.A.Pos;
         f.Aim = attack.Move==GuardianMove.Skyfall ? body.Position : Flat(body.Position)+Vector3.Up*f.Takeoff.Y;
         f.Mark = attack.Shape is GuardianShape.Lane or GuardianShape.Parallel
-            ? f.Takeoff + forward*attack.Depth : attack.Melee ? f.Takeoff : f.Aim;
+            ? f.Takeoff + forward*attack.Depth : attack.Melee || f.Mind.ChoirGroundAnswer ? f.Takeoff : f.Aim;
         f.Duration = f.Windup = attack.Tell;
         if (f.Mind.Toll == TollOutcome.Hit)
         {
@@ -158,21 +189,40 @@ public partial class Expedition
             if (TracingToll) GD.Print($"[toll {time:F2}] volley warning={attack.Tell:F2} axis={forward}");
         }
         f.Ring = false;
-        f.A.Tag.Text = attack.GuardPressure ? "GUARD DRAIN" : attack.Name;
+        f.A.Tag.Text = f.Mind.ChoirGroundAnswer?"GROUND ANSWER":
+            f.Mind.TollCloseAnswer?"CLOSE ANSWER · SIDESTEP":attack.GuardPressure ? "GUARD DRAIN" : attack.Name;
         f.A.ShotTarget = f.Aim + Vector3.Up;
         PaintGuardianStrike(f);
-        audio.Play(AnimeSfxKind.KidoChime,j.Realm==2 ? .68f : 1.22f,-8);
+        // Cero's actual 1.48 s warning owns the one protected pressure
+        // ignition. Same .73s charge/.60 pitch (~1.22s playback), with
+        // an audible opening and the original late growl. No premature
+        // impact, extra voice, per-tick replay or change to the hit.
+        if(attack.Move==GuardianMove.Cero)
+        {
+            if(!audio.PlayGuardianCeroTell())audio.Play(AnimeSfxKind.CeroCharge,.60f,-7.5f);
+        }
+        else if(!attack.GuardPressure || !audio.PlayGuardPressureTell(attack.Move switch
+            { GuardianMove.Rain=>0,GuardianMove.Binding=>1,GuardianMove.Tremor=>2,_=>-1 }))
+            audio.Play(AnimeSfxKind.KidoChime,j.Realm==2 ? .68f : 1.22f,-8);
     }
+
+    bool TollCloseSolo(Foe f)=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
+        !duel&&!inDojo&&!j.OpeningActive&&!ContractActive&&!RaidActive&&!WarActive&&
+        f.SignatureUntil==0&&!InFlight&&!f.A.InAir&&!f.A.Flying&&body.Position.Y<.8f&&f.A.Pos.Y<.8f;
 
     void TickGuardianStrike(Foe f, float dt)
     {
         var attack = f.AttackPlan;
-        float lead = j.Realm==1 ? .22f : .16f;
+        float lead = GuardianPresentationProgress.ReleaseLead(j.Realm);
         if (f.Windup > lead && f.Windup-dt <= lead) f.A.BeginStrike(attack.Melee ? 3 : 1);
         f.Windup = Mathf.Max(0,f.Windup-dt);
-        ((ShaderMaterial)f.Warning!.MaterialOverride).SetShaderParameter("progress",1-f.Windup/f.Duration);
+        var paint=(ShaderMaterial)f.Warning!.MaterialOverride;
+        paint.SetShaderParameter("progress",1-f.Windup/f.Duration);
+        paint.SetShaderParameter("release_beat",GuardianPresentationProgress.FinalBeat(f.Windup,lead));
         bool leap = attack.Move == GuardianMove.Pounce;
         float travel = leap ? .48f : .22f;
+        bool actRush=GuardianRushActingEligible(f,attack);
+        Vector3 rushBefore=actRush?f.A.Pos:Vector3.Zero;
         if (attack.Move==GuardianMove.Skyfall)
         {
             var start=f.A.Pos;
@@ -204,13 +254,16 @@ public partial class Expedition
             }
             f.A.Pos = next;
         }
+        if(actRush)f.A.CueGuardianRushActing(attack.Move,f.Duration,f.Windup,travel,f.A.Pos-rushBefore,dt);
         f.A.Pose(time,dt,false,f.Windup>travel);
         if (f.Windup > 0) return;
         BossMotion(f,Vector3.Zero);
-        bool hit = GuardianThreat(f,body.Position) && ClearTownPath(f.A.Pos,body.Position);
+        bool inMark = GuardianThreat(f,body.Position);
+        bool visible = ClearTownPath(f.A.Pos,body.Position);
+        bool hit = inMark && visible;
         ClearWarning(f);
         GuardianStrikeImpact(f);
-        float before = life;
+        float before = life,priorPrecision=perfectUntil;
         bool reply = f.Mind.Toll == TollOutcome.Hit;
         f.Mind.Toll = default;
         if (hit) LauncherHit(f,attack.Damage,attack.Launcher);
@@ -218,6 +271,12 @@ public partial class Expedition
             GD.Print($"[toll {time:F2}] volley impact={hit} guard={guard} damage={(f.Mind.Last==null?before:before-life):F1} ko={f.Mind.Last==null}");
         if (f.Mind.Last == null) return; // Knockout reset the encounter.
         bool avoided = life >= before;
+        if(j.Realm==0&&attack.Move==GuardianMove.Repulse)
+            f.Mind.ObserveTollRepulse(TollCloseSolo(f)&&hit&&avoided&&guard&&
+                counterTarget==f&&precision=="Perfect parry"&&perfectUntil>priorPrecision&&perfectUntil>time);
+        if(j.Realm==2)
+            f.Mind.ObserveChoirLeap(!Online && f.SignatureUntil==0 && f.Hp<=SignatureProgress.Gate(f.Max),
+                avoided && !inMark && visible);
         if (!avoided && guard && attack.GuardPressure)
         {
             energy = Mathf.Max(0,energy-35);
@@ -235,6 +294,7 @@ public partial class Expedition
         f.OpenUntil = avoided ? time + attack.Recovery : 0;
         if (avoided && guard && counterTarget==f && perfectUntil>time && attack.Launcher)
             f.ParriedUntil=f.OpenUntil;
+        if(f.OpenUntil>time)GuardianOpeningFlash(f,f.ParriedUntil>time);
         f.A.Tag.Text = f.ParriedUntil>time ? "STAGGERED" : avoided ? "EXPOSED" : j.BossName;
     }
 }

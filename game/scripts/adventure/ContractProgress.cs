@@ -61,17 +61,17 @@ public static class Contracts
     private static readonly Profile[] Profiles =
     [
         new("Rail Skitter", "Scout", 1, 10, .85f, "Rails spark along a fixed line. Sidestep the rush or meet it with a parry."),
-        new("Chime Moth", "Support", 1.3, 9, 1.15f, "A tether brightens an ally's shell. Hit the moth or pull the ally out of the circle."),
-        new("Crossing Brute", "Elite", 4.5, 22, 1.25f, "A raised barrier precedes a slam. Step behind it or punish the two-second recovery."),
+        new("Chime Moth", "Support", 1.3, 9, 1.15f, "A tether brightens an ally's shell. Hit the moth, or in solo pull its linked ally out of the circle to snap the thread for the same three seconds."),
+        new("Crossing Brute", "Elite", 4.5, 22, 1.25f, "A raised barrier precedes a slam. In solo, a close grounded finisher behind the locked shield stops the slam. Or dodge and punish the two-second recovery."),
         new("The Last Conductor", "Guardian", 14, 24, 1.35f, "One track lights up, then a second. Bait the first charge into a signal to cancel the next."),
         new("Ink Sentry", "Ranged", 1.2, 12, 1f, "A brush draws the shot's path. Cross it after aim locks or interrupt the stroke."),
         new("Gate Lancer", "Frontline", 2, 15, .95f, "The spear lowers into a lane. Parry the thrust or circle past the tip."),
         new("Seal Magistrate", "Elite", 5, 20, 1.1f, "A seal follows your last cast. Leave its border or finish a string to dispel it."),
-        new("The Empty Standard", "Guardian", 16, 25, 1.3f, "The banner copies a thrust one beat later. Cut the banner or dodge across both lines."),
+        new("The Empty Standard", "Guardian", 16, 25, 1.3f, "The banner copies a thrust one beat later. Cut the banner or dodge both lines. In solo, win a weapon clash to stop the echo; a lost clash leaves the second thrust."),
         new("Salt Jackal", "Scout", 1.1, 11, .8f, "The howling jackal commits first. Launch it or dodge toward its partner."),
-        new("Dune Cantor", "Support", 1.5, 12, 1.2f, "A rising note marks the next blast. Stagger the singer or leave the marked sand."),
-        new("Glass Burrower", "Elite", 5.5, 23, 1.25f, "Two ridges converge on a breach. Keep moving or jump, then strike the exposed flank."),
-        new("The Salt Crown", "Guardian", 18, 26, 1.4f, "Three spires conduct a wave. Break one to open a lane or jump the expanding ring.")
+        new("Dune Cantor", "Support", 1.5, 12, 1.2f, "A rising note marks the next blast. Stagger the singer or leave the marked sand. A close light interruption can make it retreat toward a living melee ally during its normal recovery; chase it or isolate the pair."),
+        new("Glass Burrower", "Elite", 5.5, 23, 1.25f, "Two ridges converge inside the red breach. Move out, jump or time a parry. In solo, a clean escape or precision defense exposes the flank; a hit still leaves normal recovery."),
+        new("The Salt Crown", "Guardian", 18, 26, 1.4f, "Three spires conduct a wave. A heavy hit opens a safe lane; stay low inside the gap for a stationary opening in solo play, or jump the expanding ring.")
     ];
 
     private static readonly ContractEnemy[,] Enemies = MakeEnemies();
@@ -171,6 +171,12 @@ public sealed partial class Journey : IJsonOnDeserialized
     [JsonInclude] public int ContractBadge { get; private set; }
 
     public string ContractTitle => CleanGuardian ? "Untouched" : "";
+    // First-clear ledger already persists. The final receipt cannot be earned
+    // until all prior contracts are clear, including after a save is loaded.
+    internal bool ContractLadderComplete => ContractCleared(Contracts.Last);
+    internal string ContractChampionGoal => ChampionBestMs>0
+        ? $"F2 · Optional champion rematch   /   Best {ChampionBestMs/1000f:0.00} s"
+        : "F2 · Optional solo champion time trial";
     public int ContractTier
     {
         get
@@ -188,6 +194,19 @@ public sealed partial class Journey : IJsonOnDeserialized
     public bool CanPlayContract(int tier) => ContractUnlocked(tier) && Realm == Contracts.Get(tier).Realm;
     public int ContractStep(int tier) =>
         Contracts.Valid(tier) ? ContractReceipts[Contracts.Index(tier)] % 3 : 0;
+
+    // Each incomplete paid receipt chain is a real resumable checkpoint,
+    // including rematches of earlier tiers. This is a read-only view of the
+    // existing ledger, never a second set of quest or resume flags.
+    internal int[] SavedContractCheckpoints()=>Enumerable.Range(0,Contracts.Count)
+        .Select(i=>Contracts.First+2*i)
+        .Where(tier=>ContractUnlocked(tier)&&ContractStep(tier)>0).ToArray();
+
+    internal int ContractRemainingXp(int tier,int step)
+    {
+        int total=ContractXp(tier);
+        return total-Math.Clamp(step,0,2)*((total+2)/5);
+    }
 
     // The board can preview an upcoming tier before travel. At cap it offers cosmetics only.
     public int ContractXp(int tier)
@@ -210,6 +229,12 @@ public sealed partial class Journey : IJsonOnDeserialized
         bool first = !ContractCleared(tier);
         int index = Contracts.Index(tier);
         ContractReceipts[index]++;
+        var contract = Contracts.Get(tier);
+        // Untouched is earned on a clean guardian wave, not only the
+        // finale. The optional high-tier detour is also a guardian wave.
+        bool earnedTitle = clean && !CleanGuardian &&
+            Array.Exists(contract.Pack(step,1,detour),kind=>Contracts.Enemy(tier,kind).Guardian);
+        if (earnedTitle) CleanGuardian = true;
         if (step < 2)
         {
             string checkpoint = $"Checkpoint {step + 1}/3";
@@ -218,26 +243,25 @@ public sealed partial class Journey : IJsonOnDeserialized
                 Bounties |= 1 << ((tier-60)/2);
                 checkpoint += " · Bounty +1 token";
             }
+            if (earnedTitle) checkpoint += " · " + ContractTitle;
             return Reward(advance, 0, checkpoint);
         }
 
-        var contract = Contracts.Get(tier);
+
         string notice = $"{contract.Name} · +1 token";
         if (tier==100 && soloMs>0 && (ChampionBestMs==0 || soloMs<ChampionBestMs))
         {
             ChampionBestMs=soloMs;
             notice+=$" · Best {soloMs/1000f:0.00} s";
         }
+        if (first && tier == Contracts.Last)
+            notice += $" · All {Contracts.Count} contracts complete";
         if (first && tier == Contracts.First)
         {
             ContractBadge = 1;
             notice += " · Crossing bell";
         }
-        if (clean && !CleanGuardian && Array.Exists(contract.Wave(2), kind => Contracts.Enemy(tier, kind).Guardian))
-        {
-            CleanGuardian = true;
-            notice += " · " + ContractTitle;
-        }
+        if (earnedTitle) notice += " · " + ContractTitle;
         return Reward(total - 2 * advance, 0, notice);
     }
 

@@ -12,6 +12,7 @@ public partial class WorldArt
         {
             float px=x+sx*35,pz=z+sz*35;
             if(Math.Abs(px)>Limit+10 || Math.Abs(pz)>Limit+10)continue;
+            if(ChronicleVista(1,key,sx,sz))continue;
             if(key==new Vector2I(0,-2) && sx>0 && sz>0) { DyeWharf(); continue; }
             // Turn a quarter of the stalls toward each north/south through road.
             int face=sx==sz?-sx:sz>0?2:0;

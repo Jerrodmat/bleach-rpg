@@ -4,12 +4,14 @@ namespace Adventure;
 internal sealed partial class Actor
 {
     Vector3 flinch,impulse;
+    Vector3 closeHitWorld,closeHitLocal;
     float reactionAge=1,reactionLength,slamAge=1,crumple;
     public void Slam(){
         slamAge=0;
         React(1,false);
     }
     public void React(int side,bool heavy,bool lifted=false,bool armored=false){
+        closeHitWorld=closeHitLocal=Vector3.Zero;
         Flash=heavy?.145f:.096f;
         reactionAge=0;
         reactionLength=lifted?.34f:heavy?.32f:.19f;
@@ -17,14 +19,44 @@ internal sealed partial class Actor
         if(armored)impulse*=.46f;
         if(!beast)impulse*=.58f;
     }
+    // Ordinary unguarded PvE damage uses the existing light-hit envelope,
+    // with the victim's recoil directed away from the actual source. No
+    // control lock, hit stop, interruption, movement or damage authority.
+    internal void ReactCloseHit(Vector3 source,bool armored){
+        var away=Root.GlobalPosition-source;
+        away.Y=0;
+        if(away.LengthSquared()<.0001f)return;
+        var world=away.Normalized();
+        var local=Root.GlobalBasis.Inverse()*world;
+        React(local.X<0?-1:1,false,false,armored);
+        closeHitWorld=world;
+    }
+    void ClearCloseHitPose(){
+        if(closeHitWorld==Vector3.Zero)return;
+        closeHitWorld=closeHitLocal=Vector3.Zero;
+        flinch=Vector3.Zero;
+        reactionAge=reactionLength;
+    }
     void TickReaction(float dt){
+        if(closeHitWorld!=Vector3.Zero){
+            var local=Root.GlobalBasis.Inverse()*closeHitWorld;
+            local.Y=0;
+            closeHitLocal=local.Normalized();
+        }
         slamAge+=dt;
         crumple=Ramp(slamAge,0,.045f)*(1-Ramp(slamAge,.078f,.29f));
-        if(reactionAge>=reactionLength){flinch=Vector3.Zero;return;}
+        if(reactionAge>=reactionLength){
+            flinch=Vector3.Zero;
+            // Keep the bearing through the existing hit-flash recoil tail;
+            // never snap sideways recoil back to the generic backward lean.
+            if(Flash<=0&&this.recoil<.01f)ClearCloseHitPose();
+            return;
+        }
         reactionAge+=dt;
         float t=reactionAge/reactionLength;
         float recoil=Ramp(t,0,.17f)*(1-Ramp(t,.24f,.91f))-.13f*Ramp(t,.68f,.86f)*(1-Ramp(t,.86f,1));
-        flinch=impulse*recoil;
+        flinch=closeHitLocal==Vector3.Zero?impulse*recoil:
+            new Vector3(closeHitLocal.Z*impulse.X,impulse.Y*.60f,-closeHitLocal.X*impulse.X)*recoil;
     }
 }
 
@@ -35,12 +67,19 @@ public partial class Expedition
         public Vector3 Shove;
         public float Stun,Vertical,Brace;
         public void Recover(){
+            ClearRimeFreeze();
             Duty.Reset();
             Shove=Vector3.Zero;
             Stun=Vertical=Brace=0;
             Tracking = A.FastTravel = A.Flying = A.InAir = false;
             A.VerticalSpeed = BurstUntil = NextBurst = 0;
             LaunchReady = NextPunish = ParriedUntil = 0;
+            BruteRestUntil = CrownRestUntil = 0;
+            HunterRestUntil = 0;
+            MawMove=MawPattern.None;
+            MawSpent=MawRecovering=false;
+            RivalPhaseSeen=RivalOpening=RivalAirApproach=false;
+            RivalCrescentParryUntil=0;
         }
     }
 
@@ -89,8 +128,13 @@ public partial class Expedition
     // control back to the AI only when both the landing and hit stun are finished.
     bool TickReaction(Foe f,float dt){
         f.Brace=Mathf.Max(0,f.Brace-dt);
-        if(f.Boss||f.Stun<=0&&f.Vertical==0)return false;
+        if(f.Boss||f.Stun<=0&&f.Vertical==0)
+        {
+            if(f.RimeFreezeMesh!=null)f.UpdateRimeFreeze(time);
+            return false;
+        }
         f.Stun=Mathf.Max(0,f.Stun-dt);
+        if(f.RimeFreezeMesh!=null)f.UpdateRimeFreeze(time);
         var p=f.A.Pos;
         var shift=f.Shove*dt;
         if(shift.LengthSquared()>.000001f){

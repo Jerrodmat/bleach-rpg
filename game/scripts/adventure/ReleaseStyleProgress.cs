@@ -158,6 +158,29 @@ public sealed partial class Journey
     }
     public Discipline AttackStat(Discipline ordinary,bool released,bool segunda=true) => released && ReleaseUnlocked ? ReleaseStyle.For(this,segunda).Stat : ordinary;
     public Discipline ReleaseStat => ReleaseStyle.For(this).Stat;
+
+    // ReleaseStat remains the established default/final-stage API. These
+    // presentation helpers explicitly distinguish the actual first and
+    // second V paths, especially the Toro origin's different disciplines.
+    internal (Discipline First,Discipline Second,bool Split) ReleaseBuildStages()
+    {
+        var first=ReleaseStyle.For(this,false).Stat;
+        var second=ReleaseStyle.For(this,true).Stat;
+        return (first,second,Route==5 && SegundaEtapa && first!=second);
+    }
+
+    internal string ReleaseBuildCaption(TrainingStats stats,TrainingStats? equipped=null)
+    {
+        var stages=ReleaseBuildStages();
+        string Bonus(Discipline d)=>equipped is {} before
+            ? $"{d} +{before.Bonus(d)}% → +{stats.Bonus(d)}%"
+            : $"{d} +{stats.Bonus(d)}%";
+        if(!ReleaseUnlocked)return "Release locked · "+Bonus(stages.First);
+        return stages.Split
+            ? "Resurrección "+Bonus(stages.First)+" · Segunda "+Bonus(stages.Second)
+            : ReleaseStyleName+" / "+Bonus(stages.First);
+    }
+
     public string ReleaseStyleName => Route==0?"":ActiveSchool?.Title??ReleaseStyle.For(this).Name;
     public string ReleaseStyleGuide
     {
@@ -167,6 +190,17 @@ public sealed partial class Journey
             var style=ReleaseStyle.For(this);
             var reward=style.Reward(this);
             var stats=Stats;
+            if(ReleaseBuildStages().Split)
+            {
+                string Phase(string name,ReleaseStyle form)=>
+                    $"{name}: all attacks use {form.Stat} (+{stats.Bonus(form.Stat)}%). "+
+                    $"{form.Cue} → {form.Reward(this).Text(this)} every {ReleaseStyleProgress.Delay} s. "+
+                    $"Perk strength {form.Points(this)}.";
+                return ArrancarTitle+"\n"+Phase("First V · Resurrección",ReleaseStyle.For(this,false))+
+                    "\n"+Phase("Second V · Segunda Etapa",ReleaseStyle.For(this,true))+
+                    "\nB · Focus adds 6% per point; live mastery adds 2% per rank. "+
+                    "Training adds damage to its discipline. Perk strength: 8 base, +2 per focus, +1 per rank.";
+            }
             string training=TrainingBudget==0?"":$" Your training plan adds +{stats.TrainingBonus(style.Stat)}% to damage.";
             string train=style.Stat switch
             {

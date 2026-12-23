@@ -8,6 +8,7 @@ public partial class Expedition
     // The real character, enemy AI, cooldowns and position stay paused behind
     // this menu. The rehearsal has its own physics space and no network hooks.
     Expedition? dojo;
+    QaReleaseWarmup? dojoWarmup;
     bool inDojo, dojoDuel;
     int dojoDamage, dojoCombos;
     float dojoCelebration;
@@ -15,6 +16,8 @@ public partial class Expedition
     void TrySchool(int index)
     {
         if(Online || duel || inDojo || Participating || School.Find(j.Route,index)==null)return;
+        using var qaEntry=QaPhaseTape.IsArmed&&QaDojoMsaa.SelectArm(OS.GetCmdlineUserArgs())!=QaDojoMsaa.Arm.None
+            ?QaPhaseTape.Measure(QaPhase.DojoEnter):default;
         var guest=j.Rehearsal(index);
         Close();
         var frame=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -22,6 +25,7 @@ public partial class Expedition
         frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var room=new SubViewport{OwnWorld3D=true,AudioListenerEnable3D=true,GuiDisableInput=true,
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
+        QaDojoMsaa.Configure(this,room,guest.ActiveSchool?.Name);
         frame.AddChild(room);
         void Fit()=>room.Size=(Vector2I)frame.Size.Max(Vector2.One*2);
         frame.Resized+=Fit;
@@ -30,11 +34,24 @@ public partial class Expedition
         panel=frame;
         dojo=new Expedition{inDojo=true,j=guest,wardrobe=wardrobe};
         room.AddChild(dojo);
+        var rehearsal=dojo;
+        dojoWarmup=QaReleaseWarmup.TryStart(this,frame,room,rehearsal,rehearsal.worldActors,rehearsal.camera,
+            guest.ActiveSchool?.Name,()=>{
+                if(dojo!=rehearsal||panel!=frame)return;
+                dojoWarmup=null;dojo=null;OpenPath(index);
+            });
     }
 
     void DojoInput(InputEvent e)
     {
         if(dojo==null)return;
+        if(GodotObject.IsInstanceValid(dojoWarmup)&&dojoWarmup!.BlocksInput)
+        {
+            // Existing exit keys still exit immediately during preparation.
+            if(e is InputEventKey {Pressed:true,Echo:false} leave&&leave.Keycode is Key.Escape or Key.G)
+                dojoWarmup.CancelForLeave();
+            else return;
+        }
         if(e is InputEventKey k)
         {
             if(k.Echo)return;
@@ -44,11 +61,13 @@ public partial class Expedition
                     if(k.Pressed)
                     {
                         int index=dojo.j.SchoolIndex;
+                        dojoWarmup=null;
                         dojo=null;
                         OpenPath(index);
                     }
                     return;
                 case Key.R: if(k.Pressed)dojo.ResetDojo();return;
+                case Key.H: if(k.Pressed)dojo.CycleDojoTrial();return;
                 case Key.F:
                     if(k.Pressed)
                     {
@@ -84,6 +103,7 @@ public partial class Expedition
 
     void ResetDojo()
     {
+        using var qa=QaPhaseTape.Measure(QaPhase.DojoReset);
         EndRegalia();
         ResetFlow();
         Array.Clear(cooldown);
@@ -96,6 +116,7 @@ public partial class Expedition
         hud.Message=hud.TrainingHint="";
         yaw=0; pitch=.14f; zoom=6;
         dojoDamage=dojoCombos=0;
+        dojoTrial.Reset();
         dojoCelebration=0;
         body.Position=new(0,0,4);
         body.Velocity=Vector3.Zero;
@@ -151,23 +172,27 @@ public partial class Expedition
         hud.Zone="Mirror lake   /   Practice";
         hud.PlayerName=wardrobe.Name;
         hud.PressureHint=hud.MovementLine=hud.MasteryLabel=hud.FieldNotice=hud.GuardianHint="";
-        hud.BuildHint=$"R   Reset     /     F   {(dojoDuel?"Stop rival":"Fight rival")}";
+        hud.BuildHint=$"R Reset · F {(dojoDuel?"Pause":"Spar")} · H Lesson";
         hud.TrainingHint=$"Damage   {dojoDamage}      ·      Pairs   {dojoCombos}";
         hud.TargetName="";
         float gap=body.Position.DistanceTo(foes[0].A.Pos);
         bool setup=sequence.Marked(foes[0],time);
-        string cue=sequence.Cue(time,new(time,gap,InFlight,ward>0,life/MaxLife,.5f,energy,j.Stats));
         string start=j.KeyForArt(11),end=j.KeyForArt(12);
         string next=time<dojoCelebration ? $"Pair complete!   +{s.Bonus}% finale damage" :
             !Released ? "V   Release your power. The gauge refills here." :
             s.Name=="Black Antlers" && !release.Segunda ? "V again   ·   Invoke Segunda Etapa" :
             !setup ? $"{start}   {CombatTechniqueName(11)} within {s.Starter.Range} m" :
-            $"{end}   {CombatTechniqueName(12)} within {s.Finale.Range} m\n{cue}   ·   {sequence.Left(time):0.0}s";
+            LocalSchoolLinkHint(s)+$"\n{CombatTechniqueName(12)} within {s.Finale.Range} m";
         string tip=s.Pattern==Pattern.Riposte ? "F to spar. Tap RMB at impact, then LMB." :
             s.Pattern==Pattern.Siphon ? "Spend SP on arts before the finale." :
             s.Pattern==Pattern.Weave ? $"Hit with {j.KeyForArt(1)} or {j.KeyForArt(2)} between the two moves." :
             s.Pattern is Pattern.Rampart or Pattern.Rescue ? $"{j.KeyForArt(3)} grants a ward." : s.Play.Guide;
-        hud.Track(new(s.Title,next+"\n"+tip,Done:time<dojoCelebration?3:setup?2:Released?1:0,Total:3),$"{gap:0.0} m   ·   No saves");
+        string pair=next+"\n"+tip;
+        if(dojoTrial.Mode==DojoTrialMode.Free)
+            hud.Track(new(s.Title,pair,Done:time<dojoCelebration?3:setup?2:Released?1:0,Total:3),$"{gap:0.0} m   ·   No saves");
+        else
+            hud.Track(new("Mirror lesson · "+dojoTrial.Name,DojoTrialInstruction(pair),Done:dojoTrial.Step,Total:DojoTrialProgress.Goal),
+                $"{gap:0.0} m   ·   No saves");
         hud.IdentityLine=$"V    →    {start}    →    {end}    ·    +{s.Bonus}% finale";
     }
 }
@@ -181,7 +206,8 @@ public partial class WorldArt
         _solid=new StaticBody3D();
         AddChild(_solid);
         Collider(new(0,-.5f,0),new(100,1,100));
-        Atmosphere(2,false);
+        Atmosphere(2,false,false);
+        if(MirrorLakeVistaArt.Enabled){MirrorLakeVistaArt.Build(this);return;}
         void Part(Mesh mesh,Vector3 pos,Material material) =>
             AddChild(new MeshInstance3D{Mesh=mesh,Position=pos,MaterialOverride=material});
         var water=new ShaderMaterial{Shader=new Shader{Code="""

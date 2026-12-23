@@ -17,6 +17,8 @@ public partial class Expedition
     RaidView raidView;
 
     bool InRaid(Vector3 pos)=>Flat(pos-RaidSite).LengthSquared()<=RaidRadius*RaidRadius;
+    bool DreadThreat(RaidPhase phase,int beat,Vector3 pos)=>
+        RaidProgress.Threat(j.Realm,phase,beat,pos.X-RaidSite.X,pos.Z-RaidSite.Z);
     bool RaidVulnerable(Vector3 pos)=>RaidActive&&raidView.Phase==RaidPhase.Exposed&&
         (!raid.Dread||WorldTime<raidView.Until)&&InRaid(pos);
     int RaidDamage(int raw,Vector3 pos,long participant=1)
@@ -39,12 +41,14 @@ public partial class Expedition
         string reward=j.RaidCleared?"Encore   ·   8 coins":"First clear   ·   30 coins, rank 2 trophy and fast return to Nao";
         var list=Menu("South raid   /   "+RaidName,
             "Enter the gold circle on the south road. Touch both seals in sequence alone or hold them together with allies. If you miss, one person can link both on the retry.\n\n"+
-            "Avoid the waves and attack when the shield falls. At half health the seals turn. Stay inside at victory for credit.\n\n"+
+            "Avoid the waves and attack when the shield falls. At half health the seals turn. A normal solo Bell Eater answers your position once with a second, painted wave before the shield falls. Together those two hits carry the old one-wave damage. Party, oath and Dread rules are unchanged. Stay inside at victory for credit.\n\n"+
             (raid.Dread?DreadRules:reward+(j.Level<100?(j.RaidCleared?" · 12 XP":" · 65 XP"):""))+
-            "\n"+(RaidActive?RaidHint():RaidLock??"Wins   "+j.RaidWins));
+            "\n"+(RaidActive?RaidHint():RaidLock??"Wins   "+j.RaidWins)+
+            (factionOath is {} oath?"\n"+oath.Hint(raid.Second,j):""));
         if(RaidActive&&!Guest)Button(list,"End raid",()=>{Close();EndRaid(false);});
         else if(!RaidActive&&RaidLock==null)Button(list,"Call the Bell Eater",()=>StartRaid(false));
         if(!RaidActive)Button(list,"Dread raid   /   "+RaidProgress.DreadName(j.Realm)+"   ·   2–3 players",OpenDread);
+        Button(list,"Faction oaths   /   Solo mastery",OpenFactionOaths);
         Button(list,"Boss trophies   /   "+j.Trophy.Name,OpenTrophies);
         Button(list,"Return to field",Close);
     }
@@ -65,20 +69,22 @@ public partial class Expedition
         Button(list,"Back to South raid",OpenRaid);
     }
 
-    void StartRaid(bool dread)
+    void StartRaid(bool dread,bool oath=false)
     {
         if(duel||RaidActive||(dread?DreadLock:RaidLock)!=null)return;
+        if(oath&&(dread||FactionOathLock()!=null))return;
         Close();
         StopCourse();
         EndPractice();
-        SpawnRaid(dread);
+        SpawnRaid(dread,!dread&&!oath&&!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1);
+        factionOath=oath?new FactionOathRun(j.Allegiance,j.Route,j.Realm):null;
         raidAbandon=time+75;
         PublishRaid();
     }
 
-    void SpawnRaid(bool dread)
+    void SpawnRaid(bool dread,bool responsive=false)
     {
-        raid=new(j.Realm,dread);
+        raid=new(j.Realm,dread,responsive);
         var actor=new Actor(worldActors,3,RaidName,true,true){Pos=RaidSite};
         if(dread)actor.DressGuardian(j.Realm);
         raidBoss=new(actor,RaidSite,RaidProgress.Health(j.Realm,dread),false){WorldId=10};
@@ -89,6 +95,7 @@ public partial class Expedition
 
     void ResetRaid()
     {
+        factionOath=null;
         if(raidBoss is not {} f)return;
         ForgetFoe(f);
         if(pursuitTarget==f){pursuitTarget=null;chasing=false;pursuitOffset=Vector3.Zero;}
@@ -120,11 +127,21 @@ public partial class Expedition
     void FinishRaid(bool won,bool credit,bool expired)
     {
         bool dread=raid.Dread;
+        var oath=factionOath;
         ResetRaid();
         if(!won){Notify(expired?"Final opening missed   ·   Dread raid failed":"Raid ended   ·   Try again anytime");return;}
         Pulse(RaidSite,6,cyan);
         audio.Play(AnimeSfxKind.KidoChime);
-        if(credit&&j.Awakened)Progress(j.WinRaid(dread));
+        if(credit&&j.Awakened)
+        {
+            string reward=j.WinRaid(dread);
+            if(oath!=null&&!dread&&!Online&&!OnlineBusy)
+            {
+                string proof=j.ClaimFactionOath(oath);
+                reward+=" · "+(proof.Length>0?proof:"Oath not fulfilled · normal raid reward kept");
+            }
+            Progress(reward);
+        }
         else Notify(dread?"Raid assist   ·   Deal damage and finish inside for credit":"Raid assist   ·   Awaken and finish inside for credit");
     }
 
@@ -172,21 +189,32 @@ public partial class Expedition
                 f.A.Pos=RaidSite+Vector3.Up*Mathf.MoveToward(start.Y,Mathf.Clamp(y,0,TraversalCeiling),step);
             }
             int beat=raid.Beat;
-            var blast=raid.Tick(time,players,mask);
+            bool wasReply=raid.ReplyActive;
+            // Solo mode uses the same actual planar position sampled for
+            // damage below. This is the end of the first committed warning.
+            float radial=players==1?Flat(nearest-RaidSite).Length():float.PositiveInfinity;
+            var blast=raid.Tick(time,players,mask,radial);
             if(raid.Phase==RaidPhase.Failed){EndRaid(false,true);return;}
             if(blast.HasValue){
+                float beforeWave=life;
                 float radius=blast==RaidPhase.Retreat?5:RaidRadius;
                 bool ring=blast==RaidPhase.Gather;
-                int damage=raid.Impact(blast.Value);
+                int damage=raid.Impact(blast.Value,wasReply||raid.ReplyActive,wasReply);
                 var origin=blast==RaidPhase.Seals?RaidSite:f.A.Pos;
                 if(raid.Dread){
-                    bool Threat(Vector3 p)=>RaidProgress.Threat(j.Realm,blast.Value,beat,p.X-RaidSite.X,p.Z-RaidSite.Z);
+                    bool Threat(Vector3 p)=>DreadThreat(blast.Value,beat,p);
                     if(Threat(body.Position))Hurt(damage,f);
+                    // Same real host parry and one same-tick Shelter token
+                    // as PartyBlast. Never skip a different beat or expand
+                    // the original full-height threat geometry.
+                    long protectedAlly=OnlineHost?ShelterAlly(f,m=>Threat(m.Position)):0;
                     foreach(var (id,m) in PartyMembers)
-                        if(id!=1&&Threat(m.Position))HitPartyMember(id,m,f,damage);
+                        if(id!=1&&id!=protectedAlly&&Threat(m.Position))HitPartyMember(id,m,f,damage);
                 }
                 else if(OnlineHost)PartyBlast(f,origin,radius,ring,damage,blast==RaidPhase.Retreat);
                 else if(InsideBlast(body.Position,origin,radius,ring))LauncherHit(f,damage,blast==RaidPhase.Retreat);
+                if(factionOath is {} oath&&!raid.Dread&&(blast is RaidPhase.Retreat or RaidPhase.Gather))
+                    oath.ResolveWave(raid.Second,!Online&&life>0&&InRaid(body.Position)&&life>=beforeWave);
             }
             if(CurrentRaidView!=raidView || time>=raidSync ||
                 f.A.Pos.Y!=sentRaidHeight && time>=nextHeightSync)PublishRaid();

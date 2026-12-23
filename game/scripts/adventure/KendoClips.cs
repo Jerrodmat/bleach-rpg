@@ -52,16 +52,18 @@ internal sealed partial class Actor
             new(.84f,new(11,-42,15),new(-5,5,-18),new(96,-5,29),new(84,-39,11),new(42,50),new(73,-72,0)),
             TwoHandHigh with { At = 1 }
         ],
-        // Shoulder-height power cut. Rotate through the waist and brake with both elbows.
+        // Shoulder-height Iron fall. Load on the back hip and keep the
+        // blade coiled for a beat; drive through the contact, then show
+        // a broad weighted follow-through before returning to guard.
         [
             TwoHandHigh,
             new(.18f,new(3,-46,17),new(-14,-8,-29),new(58,-3,43),new(54,-51,15),new(64,63),new(37,-109,0)),
-            new(.33f,new(-13,-48,16),new(-19,0,-35),new(56,-7,42),new(49,-45,17),new(34,43),new(16,-120,0)),
-            new(.417f,new(-18,-27,10),new(-20,14,-39),new(71,11,18),new(59,-28,7),new(17,23),new(7,-79,0)),
+            new(.37f,new(-16,-54,20),new(-22,0,-35),new(56,-7,42),new(49,-45,17),new(34,43),new(16,-120,0)),
+            new(.43f,new(-20,-29,12),new(-22,14,-39),new(71,11,18),new(59,-28,7),new(17,23),new(7,-79,0)),
             new(.5f, new(-13,7,-3), new(-15,20,-39), new(77,17,-2), new(69,-17,-4), new(7,16), new(1,0,0)),
-            new(.63f,new(-21,53,-12),new(-23,24,-43),new(71,35,-24),new(62,1,-29),new(13,23),new(-4,94,0)),
-            new(.7f,new(-20,59,-14),new(-22,23,-43),new(60,39,-26),new(57,4,-31),new(20,30),new(-9,119,0)),
-            new(.76f,new(-18,57,-13),new(-21,18,-39),new(47,42,-28),new(38,7,-31),new(38,40),new(-12,122,0)),
+            new(.61f,new(-24,58,-15),new(-25,24,-43),new(71,35,-24),new(62,1,-29),new(13,23),new(-4,94,0)),
+            new(.72f,new(-24,64,-18),new(-25,23,-43),new(60,39,-26),new(57,4,-31),new(20,30),new(-9,119,0)),
+            new(.79f,new(-21,60,-15),new(-23,18,-39),new(47,42,-28),new(38,7,-31),new(38,40),new(-12,122,0)),
             new(.89f, new(-7,17,-2), new(-9,4,-24), new(31,27,-8), new(26,-11,-12), new(47,51), new(1,40,0)),
             TwoHandReady with { At = 1 }
         ],

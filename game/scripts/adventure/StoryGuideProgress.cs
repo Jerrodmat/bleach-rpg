@@ -1,8 +1,8 @@
 namespace Adventure;
 
-internal enum StoryTarget { None, Mentor, Enemy, Courier, Relic, Gate, Clue, Guardian, Board, Invader, Opening }
+internal enum StoryTarget { None, Mentor, Enemy, Courier, Relic, Gate, Clue, Guardian, Board, Invader, Opening, Platform }
 internal readonly record struct StoryGuide(string Heading, string Instruction, StoryTarget Target = StoryTarget.None,
-    int Done = 0, int Total = 1)
+    int Done = 0, int Total = 1, int BindArt = 0)
 {
     public string Title => Total > 1 ? $"{Heading}   {Done}/{Total}" : Heading;
 }
@@ -41,7 +41,7 @@ public sealed partial class Journey
             case PartyTask.Choose:
                 return new(Title, "Speak with Nao at the crossing", StoryTarget.Mentor);
             case PartyTask.Read:
-                return new($"Chapter {StoryChapter + 1}", $"Read “{SceneAt(StoryChapter).Title}”", Done:StoryChapter,Total:StoryLength);
+                return new($"Chapter {StoryChapter + 1}", $"J   ·   Read “{SceneAt(StoryChapter).Title}”", Done:StoryChapter,Total:StoryLength);
             case PartyTask.Drills:
                 return new(Title, DrillAction, Kills == Goal ? StoryTarget.Mentor : StoryTarget.Enemy, Training, TrialGoal);
             case PartyTask.Awaken:
@@ -89,6 +89,9 @@ public sealed partial class Journey
                     return new("Bounty complete", "Collect at the job board", StoryTarget.Board);
                 if (Jobs[Realm] >= 0)
                     return new("Bounty", $"Hunt {EnemyName}", StoryTarget.Enemy,Jobs[Realm],3);
+                if(ContractLadderComplete)
+                    return new("Contract ladder complete",ContractChampionGoal,
+                        Done:Contracts.Count,Total:Contracts.Count);
                 var hunt=Contracts.Get(ContractTier);
                 return new("The bells restored", $"F2   ·   {hunt.Name}   /   Lv {hunt.Tier}\n{hunt.Objective}");
             default:
@@ -96,6 +99,12 @@ public sealed partial class Journey
                     (TrailAvailable ? $"\nor {TrailLead.ToLowerInvariant()}   ·   Z" : ""), StoryTarget.Enemy,Kills,Goal);
         }
     }
+
+    // A known proof art may have been deliberately removed from the hotbar.
+    // Tracking it cannot conjure a key, grant a move or equip anything.
+    internal StoryGuide RequireProofArt(StoryGuide step,int art) =>
+        art>0 && LearnedSkill(art) && KeyForArt(art)=="Equip via F1" ?
+            step with { Instruction=$"F1   ·   Bind {Skill(art)} before this proof",Target=StoryTarget.None,BindArt=art } : step;
 
     StoryGuide MasteryStep()
     {
@@ -114,7 +123,8 @@ public sealed partial class Journey
                     Schrift.Echo => "Space + LMB   ·   Hit in midair",
                     _ => $"{KeyForArt(1)}   ·   Land Star Arrow from at least 10 m"
                 };
-                return new("Schrift", shot, StoryTarget.Enemy,SchriftCount(letter),SchriftBook.Goal);
+                return RequireProofArt(new("Schrift", shot, StoryTarget.Enemy,SchriftCount(letter),SchriftBook.Goal),
+                    letter==Schrift.Horizon?1:letter==Schrift.Tithe?2:0);
             case 3:
                 return HollowObjective();
             case 4:
@@ -124,7 +134,8 @@ public sealed partial class Journey
                     Keepsake.Wings => "Space + LMB   ·   Start an air combo",
                     _ => $"{KeyForArt(2)}   ·   Land Pulse Reel"
                 };
-                return new("Fullbring", move, StoryTarget.Enemy,Attunement(Treasure),AttunementGoal);
+                return RequireProofArt(new("Fullbring", move, StoryTarget.Enemy,Attunement(Treasure),AttunementGoal),
+                    Treasure==Keepsake.Bracelet?2:0);
             default:
                 string memory = (Memories & Memory.Sting) == 0 ? $"{KeyForArt(1)}   ·   Land Bala" :
                     (Memories & Memory.Horn) == 0 ? $"{KeyForArt(2)}   ·   Land Crescent" : "Space + LMB   ·   Hit in midair";

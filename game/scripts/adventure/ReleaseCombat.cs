@@ -11,6 +11,7 @@ public partial class Expedition
     void ActivateRelease()
     {
         if (duel) return;
+        flow.DropTechnique();
         if (!j.ReleaseUnlocked)
         {
             Notify(!j.Awakened ? "Awaken first, then finish your origin trial." :
@@ -19,20 +20,81 @@ public partial class Expedition
         }
         if (Released)
         {
-            if (!release.Advance(j))
+            if(release.DemiPath)
             {
+                if(Online || OnlineBusy || inDojo)return;
+                if(release.DemiActive)
+                {
+                    if(!release.TryInvokeReforgedBankai(j,true))
+                    {
+                        Notify("Demi-Hollow · Land a qualified Cero pair, then V for reforged Bankai.");
+                        return;
+                    }
+                    // Continue through the EXACT ordinary Bankai reveal,
+                    // clock/energy/audio and skill refresh below.
+                }
+                else
+                {
+                    if(!release.TryInvokeDemi())
+                    {
+                        Notify("Demi-Hollow path · Land a perfect counter on its original foe, then V.");
+                        return;
+                    }
+                    using var qaDemiAccepted=QaPhaseTape.Measure(QaPhase.ReleaseAccepted);
+                    dash=0;
+                    ShowRegalia(revealFromStart:true);
+                    CueReleaseCamera(ReleaseAge);
+                    RefreshSkills();
+                    AbilityEffect(0,body.Position,body.Position,0);
+                    Notify("Demi-Hollow · Step ready. First qualified Cero pair +15 SP.");
+                    return;
+                }
+            }
+            else if(release.RimeCompletionPath)
+            {
+                if(Online || OnlineBusy || inDojo)return;
+                if(release.RimeComplete)
+                {
+                    Notify("Complete Bankai active · No further release.");
+                    return;
+                }
+                if(!release.TryCompleteRime())
+                {
+                    Notify($"Daiguren · {release.RimeFlowers} ice flowers remain.");
+                    return;
+                }
+                // Reveal is local presentation; the actual Bankai clock and SP stay unchanged.
+                using var qaRimeAccepted=QaPhaseTape.Measure(QaPhase.ReleaseAccepted);
+                ShowRegalia(revealFromStart:true);
+                CueReleaseCamera(ReleaseAge);
+                RefreshSkills();
+                // The school signature owns its cast audio; do not double-play a generic burst.
+                AbilityEffect(0,body.Position,body.Position,0);
+                Notify("Complete Daiguren · First qualified aerial finale briefly holds an ordinary foe.");
+                return;
+            }
+            else if (!release.Advance(j,allowLegacy:!Online && !OnlineBusy,
+                allowRime:!Online && !OnlineBusy && !inDojo))
+            {
+                if(release.TrueTwin){Notify("Twin Shikai only · Select Demi for reforged or Original for early Bankai after release.");return;}
                 if(Form==1 && !j.BankaiUnlocked && !j.OpeningActive)Notify("Bankai locked   ·   J   The unstruck bell");
                 if(Form==2 && j.CanSurvey && !j.VollstandigUnlocked)Notify(j.SurveyForm+" locked   ·   J   "+j.SurveyTitle);
                 if(Form==5 && !j.SegundaEtapa)Notify("Segunda Etapa locked   ·   J   "+j.ArrancarQuestTitle);
                 return;
             }
         }
-        else if (!release.Start()) { Notify("Build release with live hits, finishers and counters."); return; }
+        else if (!release.Start(j,allowTwin:!Online && !OnlineBusy && !inDojo)) { Notify("Build release with live hits, finishers and counters."); return; }
+        using var qaAccepted=QaPhaseTape.Measure(QaPhase.ReleaseAccepted);
         ShowRegalia();
+        CueReleaseCamera();
         RefreshSkills();
         bool signature=Form==1 && SchoolSignatures.Has(j.ActiveSchool?.Name);
-        if(!signature)audio.Play(AnimeSfxKind.BankaiBurst, .85f + Form * .06f, -7);
-        if(signature || Form==4)AbilityEffect(0,body.Position,body.Position,0);
+        if(!signature && !PlayFactionCue(j.ActiveSchool?.Name,true,false))
+            audio.Play(AnimeSfxKind.BankaiBurst, .85f + Form * .06f, -7);
+        bool secondarySignature=Form==1 && ZanSecondarySignatures.Has(j.ActiveSchool?.Name);
+        bool quincyReveal=Form==2 && QuincyActivationInk.Has(j.ActiveSchool?.Name);
+        if(signature || secondarySignature || quincyReveal || Form==4 || (Form==3 && HollowInkEffects.Has(j.ActiveSchool?.Name)) || AQSecondarySignatures.Has(Form,j.ActiveSchool?.Name))
+            AbilityEffect(0,body.Position,body.Position,0);
         energy = 100;
         if(j.DemonstrateShikai(release))
         {
@@ -40,10 +102,32 @@ public partial class Expedition
             Progress("Shikai   ·   Bloom, Bellflower!   /   Graduation approved");
             return;
         }
-        if(release.Bankai){Notify("Bankai   ·   "+(j.ActiveSchool?.AdvancedTitle??j.ActiveSchool?.Title??"Bellflower") + "   /   +25% damage");return;}
+        if(release.DemiPath)
+        {
+            Notify("Demi path · Counter → V → qualified Cero pair → V for reforged Bankai.");
+            return;
+        }
+        if(release.TrueTwin){Notify("Twin Shikai · First paired finale +15 SP and step. Select Demi path for reforged Bankai.");return;}
+        if(release.Bankai)
+        {
+            if(release.ReforgedBankai)
+            {
+                Notify("Reforged Bankai · Tensa Zangetsu (solo) · Ordinary +25% damage; no further release.");
+                return;
+            }
+            if(release.RimeCompletionPath)
+            {
+                Notify("Daiguren · Solo completion: press V after all 3 ice flowers fade in 6s (game timing).");
+                return;
+            }
+            Notify(release.LegacyZabimaru
+                ? "Hihiō Zabimaru · Solo recall · +15% damage / +12 SP on live ground finishers"
+                : "Bankai   ·   "+(j.ActiveSchool?.AdvancedTitle??j.ActiveSchool?.Title??"Bellflower")+"   /   +25% damage");
+            return;
+        }
         if(release.Vollstandig){Notify("Vollständig   ·   +30% damage   /   +5 SP per hit");return;}
         if(release.Segunda){Notify("Segunda Etapa   ·   "+Journey.AspectName(j.Aspect));return;}
-        string next=release.NextForm(j);
+        string next=release.NextForm(j,allowLegacy:!Online && !OnlineBusy,allowRime:!Online && !OnlineBusy && !inDojo);
         if(release.FinalForm || next.Length>0)
         {
             string form=release.FinalForm ? "Final Form   ·   +20% damage" : j.ReleaseTitle;
@@ -59,6 +143,7 @@ public partial class Expedition
         if (!Released) { if(!duel)AnimateRegalia(dt); return; }
         release.Tick(dt);
         if (!Released) {
+            releaseRevealPower=-1;
             player.RegaliaFx?.Fold();
             audio.Play(AnimeSfxKind.KidoChime,.67f,-13);
             spirit.Scale=Vector3.One;

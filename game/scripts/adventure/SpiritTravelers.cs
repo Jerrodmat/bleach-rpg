@@ -32,6 +32,7 @@ public partial class Expedition
     {
         spiritTravelers.Clear();
         Array.Clear(travelerPoseAge);
+        ResetOuterRoadCompany();
         if(duel || j.Realm is not (1 or 2))return;
         bool court=j.Realm==1;
         var styles=court?CourtTravelers:SandTravelers;
@@ -43,7 +44,11 @@ public partial class Expedition
             actor.Rig.WeaponSocket.Hide();
             if(i==1) TravelerBundle(actor,court);
             spiritTravelers.Add(actor);
+            actor.Tag.VisibilityRangeEnd=12;
+            actor.Tag.FontSize=30;
+            actor.Tag.Modulate=new Color("a2ebce");
         }
+        BuildOuterRoadCompany(court);
     }
 
     static void TravelerBundle(Actor actor,bool court)
@@ -71,11 +76,14 @@ public partial class Expedition
     {
         var p=body.Position;
         float now=WorldTime;
+        AdvanceRoadTalk(dt);
         for(int i=0;i<spiritTravelers.Count;i++)
         {
             var actor=spiritTravelers[i];
+            roadWalkEligible[i]=false;
             var walk=SpiritRoutes[i];
-            var (x,z,step)=walk.At(now,p.X,p.Z);
+            var (x,z,step)=walk.At(now-roadPauses[i],p.X,p.Z);
+            if(roadTalk==i)step=0;
             // Bend the eastern route away from the north gate's offering lamp.
             if(j.Realm==1 && i==1 && x<10 && x>0)
                 x-=4.6f*(1-Mathf.SmoothStep(2,9,Mathf.Abs(z+184)));
@@ -98,7 +106,7 @@ public partial class Expedition
                 // the dunes. A nearby player briefly catches their attention.
                 facing=inside?-shoulder:shoulder;
                 if(j.Realm==2 && !inside)facing=facing.Rotated(Vector3.Up,.76f*MathF.Sin(now*.91f+i));
-                if(gap is >.25f and <14)facing=Flat(p-spot);
+                if(gap is >.25f and <14 || roadTalk==i)facing=Flat(p-spot);
             }
             float alarm=0;
             foreach(var foe in foes)
@@ -111,6 +119,8 @@ public partial class Expedition
                 facing=Flat(delta);
             }
             spot+=shoulder*(alarm*.8f);
+            roadWalkAt[i]=spot;roadWalkEligible[i]=true;
+            RoadLeadPose(i,actor,spot,step,gap,alarm);
             // Leave the player silhouette readable when the camera backs into a passerby.
             var chest=spot+Vector3.Up*1.06f;
             var sight=Geometry3D.GetClosestPointToSegment(chest,camera.Position,p+Vector3.Up*1.13f);
@@ -134,5 +144,6 @@ public partial class Expedition
             actor.Pose(now+i*1.75f,travelerPoseAge[i],step!=0,alarm>.34f);
             travelerPoseAge[i]=0;
         }
+        TickOuterRoadCompany(dt);
     }
 }

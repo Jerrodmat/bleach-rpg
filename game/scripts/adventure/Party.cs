@@ -18,6 +18,7 @@ public partial class Expedition
         public Actor? Model;
         public Pressure? Spirit;
         public int Attack;
+        public PartyReleaseClock ReleaseClock;
         public int Companion;
         public PatrolStanding Standing;
         public TrailSpirit? Follower;

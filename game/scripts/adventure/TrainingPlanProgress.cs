@@ -110,11 +110,34 @@ public sealed partial class Journey
     public int SignatureCount(Discipline d) => SignatureTrials[(int)d];
     public bool AlternateUnlocked(Discipline d) => SignatureCount(d) == SignatureGoal;
 
+    // Trial eligibility intentionally uses the equipped saved plan, not
+    // a menu draft or its temporary contract-level projection.
+    internal bool CanTrainSignature(Discipline d) => Enum.IsDefined(d) && Level >= TrialLevel &&
+        ActiveTraining[d] >= TrainingPlan.Required && !AlternateUnlocked(d);
+
+    internal string SignatureTrialCaption(Discipline d, TrainingPlan draft)
+    {
+        if (AlternateUnlocked(d))
+            return draft.Points[d] < TrainingPlan.Required ? "Learned · needs 8" :
+                draft.Signature == TrainingPlan.Alternate(d) ? "Selected" : TrainingPlan.Alternate(d)+" ready";
+        if (Level < TrialLevel) return "Trial at Lv "+TrialLevel;
+        string progress = $" · {SignatureCount(d)}/{SignatureGoal}";
+        if (!CanTrainSignature(d))
+            return (draft.Points[d] >= TrainingPlan.Required ? "Equip draft" : "Invest 8") + progress;
+        string action = d switch
+        {
+            Discipline.Zanjutsu => "Ground finish",
+            Discipline.Hoho => "Air finish",
+            Discipline.Hakuda => "Counters",
+            _ => "Linked arts"
+        };
+        return action + progress;
+    }
+
     // Count once per confirmed action. Practice, misses and extra sweep targets don't qualify.
     public Gain RecordSignatureTrial(Discipline d, bool finisher, bool linked, bool live)
     {
-        if (!live || Level < TrialLevel || !Enum.IsDefined(d) || ActiveTraining[d] < TrainingPlan.Required ||
-            AlternateUnlocked(d)) return default;
+        if (!live || !CanTrainSignature(d)) return default;
         bool qualifies = d switch
         {
             Discipline.Zanjutsu or Discipline.Hoho => finisher,

@@ -35,6 +35,7 @@ public partial class WorldArt
     private void FreightYard()
     {
         const string oxide="b73d2c", frame="663438", zinc="95a0a4";
+        using var art=EastFreightYardArt.Enabled?new EastFreightYardArt.Builder():null;
         B(0,.008f,0,50,.014f,50,"78787a");
         for(int i=-4;i<=4;i++)
         {
@@ -52,31 +53,50 @@ public partial class WorldArt
                     float x=21*s,y=1.55f+level*3.1f,z=row*14;
                     string paint=Tone("913631","276474","a66b34","30517a");
                     B(x,y,z,4.5f,3.08f,13,paint,true);
-                    for(int r=-9;r<=9;r++)
-                        Detail(x-2.28f*s,y,z+r*.64f,.12f,2.97f,.17f,paint);
+                    if(art==null)
+                        for(int r=-9;r<=9;r++)
+                            Detail(x-2.28f*s,y,z+r*.64f,.12f,2.97f,.17f,paint);
                     B(x,y-1.47f,z,4.68f,.14f,13.12f,Rail);
                     B(x,y+1.47f,z,4.68f,.14f,13.12f,frame);
-                    for(int k=-1;k<=1;k+=2)
-                        Detail(x+k*.99f,y,z+6.54f,.077f,2.81f,.084f,zinc);
-                    Detail(x-2.38f*s,y+.45f,z+4.8f,.075f,.53f,.82f,Plaster);
+                    if(art==null)
+                    {
+                        for(int k=-1;k<=1;k+=2)
+                            Detail(x+k*.99f,y,z+6.54f,.077f,2.81f,.084f,zinc);
+                        Detail(x-2.38f*s,y+.45f,z+4.8f,.075f,.53f,.82f,Plaster);
+                    }
+                    else art.Container(new(x,y,z),s,row,level,paint);
                 }
 
             // Running wheels, angled trestles and inspection ladders.
             B(s*16,.54f,-3,2,1.02f,13,Rail,true);
             for(int j=-1;j<=1;j+=2)
             {
-                L(new(s*16,.8f,-3+5*j),new(s*16,13,-3+1.2f*j),1.16f,oxide);
-                L(new(s*16,2,-3+4.58f*j),new(s*16,10.5f,-3-2*j),.32f,frame);
-                L(new(s*16,1,-3+j*.33f),new(s*16,13,-3+j*.33f),.065f,Rail);
+                if(art==null)
+                {
+                    L(new(s*16,.8f,-3+5*j),new(s*16,13,-3+1.2f*j),1.16f,oxide);
+                    L(new(s*16,2,-3+4.58f*j),new(s*16,10.5f,-3-2*j),.32f,frame);
+                    L(new(s*16,1,-3+j*.33f),new(s*16,13,-3+j*.33f),.065f,Rail);
+                }
+                else art.Leg(s,j,oxide,frame,Rail);
                 B(16*s,2,-3+j*4.65f,1.52f,2.6f,1.31f,Gold,true);
-                for(int n=0;n<4;n++)B(16*s,1.35f+n*.48f,-3+j*4.65f,1.56f,.18f,1.36f,Ink);
+                if(art==null)
+                    for(int n=0;n<4;n++)B(16*s,1.35f+n*.48f,-3+j*4.65f,1.56f,.18f,1.36f,Ink);
+                else art.Carrier(s,j,Ink,zinc);
             }
             for(int n=0;n<34;n++)Detail(16*s,1.4f+n*.335f,-3,.09f,.072f,.81f,zinc);
-            B(0,13,-3+s*1.32f,37,.73f,.59f,oxide,true);
-            B(0,15.5f,-3+s*1.32f,37,.42f,.61f,oxide);
-            for(int k=-9;k<9;k++)
-                L(new(k*2,k%2==0?13:15.5f,-3+s*1.32f),
-                  new(k*2+2,k%2==0?15.5f:13,-3+s*1.32f),.21f,oxide);
+            if(art==null)
+            {
+                B(0,13,-3+s*1.32f,37,.73f,.59f,oxide,true);
+                B(0,15.5f,-3+s*1.32f,37,.42f,.61f,oxide);
+                for(int k=-9;k<9;k++)
+                    L(new(k*2,k%2==0?13:15.5f,-3+s*1.32f),
+                      new(k*2+2,k%2==0?15.5f:13,-3+s*1.32f),.21f,oxide);
+            }
+            else
+            {
+                Collider(new(lotX,13,lotZ-3+s*1.32f),new(37,.73f,.59f));
+                art.Truss(s,oxide,frame);
+            }
             LitPanel(17*s,15.97f,-3,.28f,.4f,.28f,"ff2712");
             L(new(s*12,0,-21),new(s*12,24,-21),2.4f,"7d6c61");
             for(int n=0;n<3;n++)
@@ -105,5 +125,6 @@ public partial class WorldArt
         }
         for(int i=-4;i<=4;i++) B(3.2f*i,8.05f,-15.83f,.14f,1.8f,.21f,Rail);
         PlaceLight(0,5,-14);
+        art?.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
     }
 }

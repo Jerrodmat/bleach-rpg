@@ -1,4 +1,7 @@
 using Godot;
+using System;
+using System.Collections.Generic;
+using System.IO;
 
 namespace BleachRpg.GodotGame.Audio;
 
@@ -17,335 +20,705 @@ public enum AnimeSfxKind
 }
 
 /// <summary>
-/// $0 Zero-Asset Procedural Anime Combat SFX Synthesizer.
-/// Synthesizes 16-bit 44.1kHz PCM AudioStreamWav buffers on startup using FM metallic bells,
-/// filtered noise sweeps, and sub-bass drops so every sword clash, Shunpo blink, Cero beam,
-/// and Bankai release sounds punchy out-of-the-box with zero external audio files.
+/// Original layered combat sound synthesis, prewarmed 16-bit PCM. Existing game
+/// cues and pooled voices are retained. No external recordings, playback clocks,
+/// game-state changes or third-party audio dependencies.
 /// </summary>
 public partial class ProceduralAnimeAudio : Node
 {
-    private const int SampleRate = 44100;
-    private readonly Dictionary<AnimeSfxKind, AudioStreamWav> _streams = new();
-    private readonly List<AudioStreamPlayer> _pool = new();
-    private int _poolIndex;
-    private readonly AudioStreamWav[] _nightArc = new AudioStreamWav[4];
+    readonly record struct SoundKey(InkSoundSynth.Voice Voice,bool Peak,bool Release,bool Finisher,int HollowBand);
+    static readonly Dictionary<SoundKey,byte[]> BakedPcm=new();
+    const string BankPath="res://audio/ink-v3.dat";
+    static bool bankChecked;
+    readonly Dictionary<AnimeSfxKind,AudioStreamWav> _streams=new();
+    readonly Dictionary<SoundKey,AudioStreamWav> _signatureStreams=new();
+    readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _stepStreams=new();
+    readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _basicStreams=new();
+    AudioStreamWav? _nightDemi,_nightReforged,_quincyRoyalPeak,_granReyDischarge,_nightJujisho,_nightDemiFinale;
+    readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
+    readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
+    AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
+    readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
+    AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
+    AudioStreamWav? _senkaimonGate,_gargantaGate;
+    const int PoolSize=8;
+    readonly List<AudioStreamPlayer> _pool=new();
+    // Metadata is fixed to the existing eight voices; no allocations per cue.
+    readonly bool[] _protectedVoice=new bool[PoolSize];
+    readonly ulong[] _voiceOrder=new ulong[PoolSize];
+    ulong _voiceSequence;
+    int _poolIndex;
+    static readonly string[] SignatureSchools=["Night Arc","Orchid Rain","Winter Veil","Spine Whip",
+        "Red Loom","Still Mirror","Viper Reed","Ember Compass","Rime Crown"];
+    static readonly InkSoundSynth.Voice[] GenericVoices=[
+        InkSoundSynth.Voice.Slash, InkSoundSynth.Voice.Clash, InkSoundSynth.Voice.Parry,
+        InkSoundSynth.Voice.FlashStep, InkSoundSynth.Voice.Charge, InkSoundSynth.Voice.Beam,
+        InkSoundSynth.Voice.Release, InkSoundSynth.Voice.Chime, InkSoundSynth.Voice.Impact,
+        InkSoundSynth.Voice.Portal];
 
     public override void _Ready()
     {
-        for (int i = 0; i < 8; i++)
+        LoadPrebakedBank();
+        for(int i=0;i<PoolSize;i++)
         {
-            var player = new AudioStreamPlayer { Name = $"sfx_voice_{i}", VolumeDb = -6.0f };
-            AddChild(player);
-            _pool.Add(player);
+            var player=new AudioStreamPlayer{Name=$"sfx_voice_{i}",VolumeDb=-6f};
+            AddChild(player);_pool.Add(player);
         }
-
-        _streams[AnimeSfxKind.SwordSlash] = BuildSwordSlash();
-        _streams[AnimeSfxKind.SwordClash] = BuildSwordClash();
-        _streams[AnimeSfxKind.PerfectParry] = BuildPerfectParry();
-        _streams[AnimeSfxKind.ShunpoZip] = BuildShunpoZip();
-        _streams[AnimeSfxKind.CeroCharge] = BuildCeroCharge();
-        _streams[AnimeSfxKind.BeamRoar] = BuildBeamRoar();
-        _streams[AnimeSfxKind.BankaiBurst] = BuildBankaiBurst();
-        _streams[AnimeSfxKind.KidoChime] = BuildKidoChime();
-        _streams[AnimeSfxKind.HitImpact] = BuildHitImpact();
-        _streams[AnimeSfxKind.GargantaTear] = BuildGargantaTear();
-        for(int n=0;n<4;n++)_nightArc[n]=BuildNightArc((n&1)!=0,(n&2)!=0);
-        for(int i=0;i<SignatureSchools.Length;i++)
+        foreach(AnimeSfxKind kind in Enum.GetValues<AnimeSfxKind>())
+            _streams[kind]=Build(new(GenericVoices[(int)kind],false,false,false,0));
+        // All named signature material families are baked up front. Each has
+        // a normal, finale and release for ordinary/advanced forms; shared
+        // material families avoid generating redundant clips for 209 schools.
+        foreach(InkSoundSynth.Voice voice in Enum.GetValues<InkSoundSynth.Voice>())
         {
-            var variants=new AudioStreamWav[4];
-            for(int n=0;n<4;n++)variants[n]=BuildSchoolSignature(i,(n&1)!=0,(n&2)!=0);
-            _schoolSignatures[SignatureSchools[i]]=variants;
-        }
-    }
-
-    public void Play(AnimeSfxKind kind, float pitchScale = 1.0f, float volumeDb = -5.0f)
-    {
-        if (!_streams.TryGetValue(kind, out AudioStreamWav? stream) || _pool.Count == 0)
-            return;
-
-        PlayStream(stream,pitchScale,volumeDb);
-    }
-
-    public void PlayNightArc(bool bankai,bool release)
-    {
-        int index=(bankai?1:0)+(release?2:0);
-        if(_pool.Count>0 && _nightArc[index]!=null)
-            PlayStream(_nightArc[index],1f,release?-6f:-5f);
-    }
-
-    // Per-school original sonic silhouettes. Each material uses its own partials,
-    // noisy transient, contour and decay; Bankai extends weight, not volume.
-    static readonly string[] SignatureSchools = ["Orchid Rain","Winter Veil","Spine Whip",
-        "Red Loom","Still Mirror","Viper Reed","Ember Compass","Rime Crown"];
-    readonly Dictionary<string,AudioStreamWav[]> _schoolSignatures=new();
-    public void PlaySchoolSignature(string name,bool bankai,bool release,bool finisher)
-    {
-        if(name=="Night Arc"){ PlayNightArc(bankai,release); return; }
-        int index=(bankai?1:0)+(release?2:0);
-        if(_pool.Count>0 && _schoolSignatures.TryGetValue(name,out var variants))
-            PlayStream(variants[index],finisher&&!release?.94f:1f,release?-7f:finisher?-5f:-7f);
-    }
-
-    private static AudioStreamWav BuildSchoolSignature(int school,bool peak,bool release)
-    {
-        var rng=new Random(911+school*71+(peak?17:0)+(release?23:0));
-        float lo=0,mi=0,phi=0,sub=0;
-        float duration=release?(peak?1.07f:.71f):(peak?.74f:.47f);
-        // Fundamental, shimmer, grain, body and attack are distinct materials:
-        // petals, quiet frost, articulated bones, stitches, glass, blade extension,
-        // flame pressure and ice fracture. No voice or imported anime sample.
-        (float hz,float glass,float grit,float bass,float decay)=school switch
-        {
-            0=>(1730f,.46f,.18f,.10f,12f),
-            1=>(1440f,.54f,.07f,.07f,8f),
-            2=>(440f,.10f,.44f,.38f,10f),
-            3=>(890f,.28f,.34f,.25f,13f),
-            4=>(1160f,.63f,.09f,.10f,10f),
-            5=>(2180f,.11f,.31f,.19f,20f),
-            6=>(135f,.02f,.62f,.54f,7f),
-            _=>(620f,.47f,.28f,.33f,7.5f)
-        };
-        return Bake(duration,(t,dur)=>
-        {
-            float p=t/dur;
-            float n=(float)(rng.NextDouble()*2-1);
-            lo+=.024f*(n-lo);mi+=.28f*(n-mi);
-            float air=(mi-lo)*1.8f;
-            float lead=release?.18f:.026f;
-            float hit=MathF.Max(0,t-lead);
-            float pulse=t>=lead?MathF.Min(1,hit*1200f)*MathF.Exp(-hit*decay*(peak?.74f:1f)):0;
-            float freq=hz*(peak?.69f:1f)*(school==5?1.1f+1.65f*MathF.Exp(-hit*39f):.76f+.48f*MathF.Exp(-hit*20f));
-            phi+=MathF.Tau*freq/SampleRate;
-            sub+=MathF.Tau*((peak?43:72)+(school==6?85:45)*MathF.Exp(-hit*19f))/SampleRate;
-            float flutter=school switch
+            // All movement and faction-specific physical basic one-shots are
+            // in the production v3 prewarmed bank. No input-frame allocation.
+            if(InkSoundSynth.IsStepVariant(voice))
             {
-                0=>.42f+.58f*MathF.Pow(MathF.Abs(MathF.Sin(hit*108f)),3),
-                1=>.83f+.17f*MathF.Sin(hit*43f),
-                2=>.24f+.76f*MathF.Pow(MathF.Abs(MathF.Sin(hit*(peak?64f:91f))),8),
-                3=>.35f+.65f*MathF.Abs(MathF.Sin(hit*83f)),
-                4=>.67f+.33f*MathF.Sin(hit*24f),
-                5=>MathF.Exp(-hit*15f),
-                6=>.84f+.16f*MathF.Sin(hit*33f),
-                _=>.42f+.58f*MathF.Abs(MathF.Sin(hit*51f))
-            };
-            float partial=(MathF.Sin(phi)+.57f*MathF.Sin(phi*1.71f)+.33f*MathF.Sin(phi*2.47f))*.48f;
-            float ring=partial*glass*flutter;
-            float grain=(school==6?lo*.6f+air:air)*grit*flutter;
-            float body=MathF.Sin(sub)*bass*(peak?1.22f:1f);
-            float snap=t>=lead?(n-mi)*MathF.Exp(-hit*(school==5?96f:65f))*.22f:0;
-            float windup=release&&t<lead?MathF.Sin(t/lead*MathF.PI)*(.10f*air+.09f*MathF.Sin(phi)):0;
-            float tail=(school==4||school==1||school==7)?MathF.Sin(phi*3.19f)*glass*.12f*MathF.Exp(-hit*4f)*MathF.Min(1,hit*130f):0;
-            float fade=MathF.Min(1,t*1400f)*MathF.Min(1,(1-p)*13f);
-            return (windup+pulse*(ring+grain+body)+snap+tail)*fade*.91f;
-        });
-    }
-
-    void PlayStream(AudioStreamWav stream,float pitchScale,float volumeDb)
-    {
-        AudioStreamPlayer voice = _pool[_poolIndex];
-        _poolIndex = (_poolIndex + 1) % _pool.Count;
-        voice.Stream = stream;
-        voice.PitchScale = pitchScale;
-        voice.VolumeDb = volumeDb;
-        voice.Play();
-    }
-
-    private static AudioStreamWav BuildSwordSlash()
-    {
-        var rng = new Random(101);
-        return Bake(0.22f, (t, dur) =>
-        {
-            float env = MathF.Sin(MathF.PI * (t / dur)) * MathF.Exp(-t * 8f);
-            float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-            float sweep = MathF.Sin(MathF.Tau * (950f - 650f * (t / dur)) * t);
-            return (noise * 0.55f + sweep * 0.45f) * env * 0.75f;
-        });
-    }
-
-    private static AudioStreamWav BuildSwordClash()
-    {
-        var rng = new Random(202);
-        return Bake(0.55f, (t, _) =>
-        {
-            // Rich inharmonic steel-blade FM clang
-            float fastHit = MathF.Exp(-t * 45f) * (float)(rng.NextDouble() * 2.0 - 1.0) * 0.7f;
-            float ringEnv = MathF.Exp(-t * 6.5f);
-            float mod = MathF.Sin(MathF.Tau * 2410f * t) * 2.2f * MathF.Exp(-t * 14f);
-            float steel =
-                MathF.Sin(MathF.Tau * 1680f * t + mod) * 0.42f +
-                MathF.Sin(MathF.Tau * 2890f * t) * 0.30f +
-                MathF.Sin(MathF.Tau * 4320f * t) * 0.20f +
-                MathF.Sin(MathF.Tau * 6150f * t) * 0.12f * MathF.Exp(-t * 16f);
-            return (fastHit + steel * ringEnv) * 0.85f;
-        });
-    }
-
-    private static AudioStreamWav BuildPerfectParry()
-    {
-        return Bake(0.45f, (t, _) =>
-        {
-            float env = MathF.Exp(-t * 7.5f);
-            float chime = MathF.Sin(MathF.Tau * 2340f * t) * 0.5f
-                        + MathF.Sin(MathF.Tau * 3510f * t) * 0.35f
-                        + MathF.Sin(MathF.Tau * 5265f * t) * 0.25f;
-            return chime * env * 0.8f;
-        });
-    }
-
-    private static AudioStreamWav BuildShunpoZip()
-    {
-        var rng = new Random(303);
-        float low=0,air=0,phase=0;
-        return Bake(.24f,(t,dur)=>
-        {
-            // Original foley design: abrupt air displacement, narrow flutter
-            // and a clean cutoff. A short low pressure hit follows the snap.
-            float n=(float)(rng.NextDouble()*2.0-1.0);
-            low+=.09f*(n-low);air+=.47f*(n-air);
-            float hiss=(air-low)*2.1f;
-            float p=t/dur, shape=MathF.Exp(-t*29f);
-            phase+=MathF.Tau*(630f+2780f*MathF.Exp(-t*40f))/SampleRate;
-            float snap=MathF.Sin(phase)*MathF.Exp(-t*50f);
-            float puff=MathF.Sin(MathF.Tau*(70f*t+2.15f*(1-MathF.Exp(-t*24f))))*MathF.Exp(-t*27f);
-            float cloth=hiss*MathF.Exp(-MathF.Abs(t-.041f)*32f);
-            float fade=MathF.Min(1,t*1200f)*MathF.Min(1,(1-p)*16f);
-            return (snap*.17f+puff*.42f+cloth*.4f+hiss*shape*.26f)*fade;
-        });
-    }
-
-    // Night Arc has an independently authored sonic silhouette at each stage:
-    // high, airy blade sweep for Shikai; low, gritty pressure cut for Bankai.
-    // Attack and activation mix separate layers rather than stretching the
-    // same generic chime. All sounds are generated from scratch in this file.
-    private static AudioStreamWav BuildNightArc(bool peak,bool release)
-    {
-        var rng=new Random(412+(peak?13:0)+(release?91:0));
-        float low=0,mid=0,phi=0,ring=0,sub=0;
-        float duration=release?(peak?.98f:.73f):(peak?.68f:.45f);
-        return Bake(duration,(t,dur)=>
-        {
-            float p=t/dur;
-            float n=(float)(rng.NextDouble()*2-1);
-            low+=.018f*(n-low);mid+=.24f*(n-mid);
-            float air=(mid-low)*1.75f;
-            float tick=n-mid;
-            float lead=release?.19f:.035f;
-            float hit=MathF.Max(0,t-lead);
-            float before=release && t<lead ? MathF.Sin(t/lead*MathF.PI)*.17f:0;
-            float envelope=t>=lead?MathF.Min(1,hit*900f)*MathF.Exp(-hit*(peak?6.9f:10f)):0;
-            float pressure=t>=lead?MathF.Min(1,hit*270f)*MathF.Exp(-hit*(peak?7f:14f)):0;
-            float decay=MathF.Exp(-hit*(peak?6.8f:9.8f));
-            float hz=(peak?225f:790f)+(peak?620f:1550f)*decay;
-            phi+=MathF.Tau*hz/SampleRate;
-            ring+=MathF.Tau*(peak?910f:2110f)/SampleRate;
-            sub+=MathF.Tau*((peak?42f:78f)+(peak?93f:54f)*MathF.Exp(-hit*18f))/SampleRate;
-            float edge=(MathF.Sin(phi)*.36f+MathF.Sin(2.11f*phi+.6f*MathF.Sin(ring))*.18f);
-            float sweep=air*(peak?.28f:.34f)+edge;
-            float body=MathF.Sin(sub)*pressure*(peak?.56f:.26f);
-            float metal=(MathF.Sin(ring)+.35f*MathF.Sin(ring*1.67f))*.12f*envelope;
-            float transient=t>=lead?tick*MathF.Exp(-hit*73f)*.18f:0;
-            float trail=air*pressure*.19f*(1-p)+low*pressure*.12f;
-            float pre=before*(.7f*MathF.Sin(phi)+.3f*air);
-            float fade=MathF.Min(1,t*1400f)*MathF.Min(1,(1-p)*12f);
-            return (pre+sweep*envelope+body+metal+transient+trail)*fade*.86f;
-        });
-    }
-
-    private static AudioStreamWav BuildCeroCharge()
-    {
-        return Bake(0.75f, (t, dur) =>
-        {
-            float p = t / dur;
-            float freq = 220f + 980f * p * p;
-            float tremolo = 0.75f + 0.25f * MathF.Sin(MathF.Tau * 28f * t);
-            float tone = MathF.Sin(MathF.Tau * freq * t) * 0.55f + MathF.Sin(MathF.Tau * freq * 1.5f * t) * 0.30f;
-            return tone * tremolo * p * 0.75f;
-        });
-    }
-
-    private static AudioStreamWav BuildBeamRoar()
-    {
-        var rng = new Random(404);
-        return Bake(0.85f, (t, dur) =>
-        {
-            float p = t / dur;
-            float env = MathF.Min(1f, t * 25f) * (1f - p * 0.75f);
-            float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-            float bass = MathF.Sin(MathF.Tau * (95f - 30f * p) * t);
-            float plasma = MathF.Sin(MathF.Tau * (380f + 90f * MathF.Sin(t * 40f)) * t);
-            return (noise * 0.35f + bass * 0.45f + plasma * 0.25f) * env * 0.85f;
-        });
-    }
-
-    private static AudioStreamWav BuildBankaiBurst()
-    {
-        var rng = new Random(505);
-        return Bake(1.05f, (t, dur) =>
-        {
-            float p = t / dur;
-            float subDrop = MathF.Sin(MathF.Tau * (115f * MathF.Exp(-t * 2.4f) + 36f) * t) * MathF.Exp(-t * 2.2f);
-            float pressure = (float)(rng.NextDouble() * 2.0 - 1.0) * MathF.Exp(-t * 3.8f) * 0.35f;
-            float aura = MathF.Sin(MathF.Tau * 520f * t) * MathF.Sin(MathF.Tau * 12f * t) * (1f - p) * 0.25f;
-            return (subDrop * 0.75f + pressure + aura) * 0.90f;
-        });
-    }
-
-    private static AudioStreamWav BuildKidoChime()
-    {
-        return Bake(0.40f, (t, _) =>
-        {
-            float env = MathF.Exp(-t * 6.0f);
-            float chord = MathF.Sin(MathF.Tau * 880f * t) * 0.4f
-                        + MathF.Sin(MathF.Tau * 1320f * t) * 0.35f
-                        + MathF.Sin(MathF.Tau * 1760f * t) * 0.25f;
-            return chord * env * 0.65f;
-        });
-    }
-
-    private static AudioStreamWav BuildHitImpact()
-    {
-        var rng = new Random(606);
-        return Bake(0.18f, (t, _) =>
-        {
-            float thud = MathF.Sin(MathF.Tau * (135f * MathF.Exp(-t * 24f) + 45f) * t) * MathF.Exp(-t * 18f);
-            float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * MathF.Exp(-t * 32f) * 0.55f;
-            return (thud * 0.75f + crunch) * 0.90f;
-        });
-    }
-
-    private static AudioStreamWav BuildGargantaTear()
-    {
-        var rng = new Random(707);
-        return Bake(0.65f, (t, dur) =>
-        {
-            float p = t / dur;
-            float env = MathF.Sin(MathF.PI * p);
-            float warp = MathF.Sin(MathF.Tau * (180f + 420f * MathF.Sin(p * MathF.PI)) * t);
-            float staticTear = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.38f;
-            return (warp * 0.52f + staticTear) * env * 0.80f;
-        });
-    }
-
-    private static AudioStreamWav Bake(float durationSec, Func<float, float, float> sampleFn)
-    {
-        int sampleCount = Math.Max(1, (int)(SampleRate * durationSec));
-        byte[] pcm = new byte[sampleCount * 2];
-
-        for (int i = 0; i < sampleCount; i++)
-        {
-            float t = (float)i / SampleRate;
-            float val = Math.Clamp(sampleFn(t, durationSec), -1f, 1f);
-            short s16 = (short)(val * 32760f);
-            pcm[i * 2] = (byte)(s16 & 0xFF);
-            pcm[i * 2 + 1] = (byte)((s16 >> 8) & 0xFF);
+                _stepStreams[voice]=Build(new(voice,false,false,false,0));
+                continue;
+            }
+            if(InkSoundSynth.IsCinematicBasic(voice))
+            {
+                _basicStreams[voice]=Build(new(voice,false,false,false,0));
+                continue;
+            }
+            if((int)voice<=(int)InkSoundSynth.Voice.Portal)continue;
+            bool hollow=(int)voice>=(int)InkSoundSynth.Voice.HollowClaw&&(int)voice<=(int)InkSoundSynth.Voice.HollowPull;
+            foreach(int band in hollow?new[]{0,3,5}:new[]{0})
+                for(int n=0;n<6;n++)
+                {
+                    bool peak=(n&1)!=0;
+                    int mode=n/2;
+                    SoundKey key=new(voice,peak,mode==2,mode==1,band);
+                    _signatureStreams[key]=Build(key);
+                }
         }
+        // Fixed-size scene resources; the pinned bank stays
+        // immutable and the accepted activation does no mixing/allocation.
+        _nightDemi=BuildNightArcFusion(false);
+        _nightReforged=BuildNightArcFusion(true);
+        var mirrorFoley=InkKyokaMirrorPcm.Decode();
+        _kyokaReveal=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkKyokaRevealCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.Mirror,false,true,false,0)].Data,
+                mirrorFoley.Crack,mirrorFoley.Scatter,mirrorFoley.Late)
+        };
+        byte[] getsugaOpen=_signatureStreams[new(InkSoundSynth.Voice.Getsuga,false,false,false,0)].Data;
+        byte[] getsugaEnd=_signatureStreams[new(InkSoundSynth.Voice.Getsuga,false,false,true,0)].Data;
+        byte[] swordWind=_streams[AnimeSfxKind.SwordSlash].Data;
+        byte[] ceroDischarge=_signatureStreams[new(InkSoundSynth.Voice.ArrancarBeam,false,false,false,0)].Data;
+        byte[] hollowPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowVoid,true,false,true,5)].Data;
+        _nightJujisho=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkNightArcFinaleCue.Compose(false,getsugaOpen,getsugaEnd,swordWind,ceroDischarge,hollowPressure)
+        };
+        _nightDemiFinale=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkNightArcFinaleCue.Compose(true,getsugaOpen,getsugaEnd,swordWind,ceroDischarge,hollowPressure)
+        };
+        var fate=_signatureStreams[new(InkSoundSynth.Voice.QuincyFate,true,true,false,0)];
+        var choir=_signatureStreams[new(InkSoundSynth.Voice.QuincyChoir,true,true,false,0)];
+        _quincyRoyalPeak=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeRoyal(fate.Data,choir.Data)
+        };
+        var beam=_signatureStreams[new(InkSoundSynth.Voice.ArrancarBeam,true,false,true,0)];
+        var pressure=_signatureStreams[new(InkSoundSynth.Voice.HollowVoid,true,false,true,5)];
+        _granReyDischarge=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeGranRey(beam.Data,pressure.Data)
+        };
+        byte[] charge=_streams[AnimeSfxKind.CeroCharge].Data;
+        _guardianCeroIgnition=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkGuardianCeroIgnition.Compose(charge)
+        };
+        for(int family=0;family<_guardPressureTells.Length;family++)
+            _guardPressureTells[family]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkGuardPressureSynth.Render(charge,family)
+            };
+        byte[] bowSnap=_basicStreams[InkSoundSynth.Voice.BasicBow].Data;
+        byte[] reishiArrow=_signatureStreams[new(InkSoundSynth.Voice.QuincyArrow,false,false,false,0)].Data;
+        byte[] reishiRain=_signatureStreams[new(InkSoundSynth.Voice.QuincyStorm,false,false,false,0)].Data;
+        byte[] reishiChoir=_signatureStreams[new(InkSoundSynth.Voice.QuincyChoir,false,false,false,0)].Data;
+        for(int family=0;family<_guardianProjectiles.Length;family++)
+            _guardianProjectiles[family]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkGuardianProjectileCue.Compose(family,bowSnap,reishiArrow,reishiRain,reishiChoir)
+            };
+        _mawRoar=BuildMawWarning(true);
+        _mawRasp=BuildMawWarning(false);
+        _benihimeWardContact=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeBenihimeWard(_streams[AnimeSfxKind.HitImpact].Data,
+                _signatureStreams[new(InkSoundSynth.Voice.Stitch,false,false,false,0)].Data,
+                _signatureStreams[new(InkSoundSynth.Voice.FullbringShield,false,false,false,0)].Data)
+        };
+        _sooFinale=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeSooFinale(
+                _signatureStreams[new(InkSoundSynth.Voice.Bone,true,false,true,0)].Data,
+                _streams[AnimeSfxKind.HitImpact].Data,
+                _signatureStreams[new(InkSoundSynth.Voice.Flame,true,false,false,0)].Data)
+        };
+        _zankaActivation=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeZankaActivation(
+                _signatureStreams[new(InkSoundSynth.Voice.Flame,true,true,false,0)].Data,
+                _streams[AnimeSfxKind.BankaiBurst].Data)
+        };
+        _orchidTorrent=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeOrchidTorrent(
+                _signatureStreams[new(InkSoundSynth.Voice.Petals,true,false,true,0)].Data,
+                _streams[AnimeSfxKind.SwordSlash].Data)
+        };
+        _rimeHoldFinale=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.ComposeRimeHold(
+                _signatureStreams[new(InkSoundSynth.Voice.IceDragon,true,false,true,0)].Data,
+                InkIceCrackPcm.Decode(),
+                _signatureStreams[new(InkSoundSynth.Voice.Frost,true,false,false,0)].Data)
+        };
+        _hakkaFrostFinale=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkHakkaFrostCue.Compose(
+                _signatureStreams[new(InkSoundSynth.Voice.Frost,true,false,true,0)].Data,
+                InkHakkaIcePcm.Decode(),
+                _signatureStreams[new(InkSoundSynth.Voice.Frost,false,false,false,0)].Data)
+        };
+        byte[] pressureReveal=_streams[AnimeSfxKind.BankaiBurst].Data;
+        byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
+        byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
+        byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        byte[] gateWood=InkRealmWoodPcm.Decode(),gateBell=_streams[AnimeSfxKind.KidoChime].Data,
+            gatePortal=_streams[AnimeSfxKind.GargantaTear].Data;
+        _senkaimonGate=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkRealmGateCue.Compose(false,gateWood,gateBell,gatePortal,pressureAir,inwardPressure)
+        };
+        _gargantaGate=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkRealmGateCue.Compose(true,gateWood,gateBell,gatePortal,pressureAir,inwardPressure)
+        };
+        _reiatsuSuppress=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReiatsuCue.Compose(false,pressureReveal,pressureAir,inwardPressure,shockPressure)
+        };
+        _reiatsuBurst=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReiatsuCue.Compose(true,pressureReveal,pressureAir,inwardPressure,shockPressure)
+        };
+        byte[] Material(InkSoundSynth.Voice voice,bool peak,bool release,bool finale,int band)=>
+            _signatureStreams[new(voice,peak,release,finale,band)].Data;
+        for(int stage=1;stage<=_evolution.Length;stage++)
+        {
+            var (main,accent)=stage switch
+            {
+                1=>(Material(InkSoundSynth.Voice.HollowClaw,false,true,false,0),
+                    _basicStreams[InkSoundSynth.Voice.BasicClawImpact].Data),
+                2=>(Material(InkSoundSynth.Voice.HollowMaw,false,true,false,0),
+                    Material(InkSoundSynth.Voice.Bone,true,true,false,0)),
+                3=>(Material(InkSoundSynth.Voice.HollowMaw,true,true,false,3),
+                    Material(InkSoundSynth.Voice.HollowMaw,true,true,false,5)),
+                4=>(Material(InkSoundSynth.Voice.HollowClaw,true,true,false,3),
+                    Material(InkSoundSynth.Voice.HollowClaw,true,false,true,3)),
+                _=>(Material(InkSoundSynth.Voice.HollowVoid,true,true,false,5),
+                    Material(InkSoundSynth.Voice.HollowPull,true,true,false,5))
+            };
+            _evolution[stage-1]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkEvolutionCue.Compose(stage,main,accent)
+            };
+        }
+    }
 
+    static AudioStreamWav BuildMawWarning(bool teeth)=>new()
+    {
+        Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=22050,Stereo=false,
+        Data=InkMawRoarPcm.Decode(teeth)
+    };
+
+    AudioStreamWav BuildNightArcFusion(bool reforged)
+    {
+        var wind=_signatureStreams[new(InkSoundSynth.Voice.Getsuga,reforged,true,false,0)];
+        var pressure=_signatureStreams[new(InkSoundSynth.Voice.HollowVoid,true,true,false,5)];
         return new AudioStreamWav
         {
-            Format = AudioStreamWav.FormatEnum.Format16Bits,
-            MixRate = SampleRate,
-            Stereo = false,
-            Data = pcm
+            Format=AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkReleaseFusion.Compose(wind.Data,pressure.Data,reforged)
         };
+    }
+
+    // Static PCM caching avoids re-synthesizing the same sound banks when
+    // returning to a character or scene. Godot stream resources remain local to
+    // the actual scene, and the cache contains only immutable generated bytes.
+    static void LoadPrebakedBank()
+    {
+        if(bankChecked)return;
+        bankChecked=true;
+        // AudioStreamWav resources are still constructed scene-locally by Build.
+        // V3 contains offline-mixed original design and CC0 recorded foley.
+        // V2 remains an independent historical reference, not a runtime bank.
+        if(!Godot.FileAccess.FileExists(BankPath))
+        {
+            GD.Print("Ink audio: no pre-baked bank; synthesizing development fallback.");
+            return;
+        }
+        byte[] bytes=Godot.FileAccess.GetFileAsBytes(BankPath);
+        if(bytes.Length<=0||bytes.Length>InkSoundBank.MaxBankBytes)
+        {
+            GD.PushWarning("Ink audio bank unreadable or oversized; using synthesis fallback.");
+            return;
+        }
+        using var input=new MemoryStream(bytes,writable:false);
+        if(!InkSoundBank.TryReadCinematic(input,out var bank))
+        {
+            GD.PushWarning("Ink audio bank invalid or stale; using synthesis fallback.");
+            return;
+        }
+        foreach(var entry in bank)
+        {
+            var k=entry.Key;
+            BakedPcm[new SoundKey(k.Voice,k.Peak,k.Release,k.Finisher,k.HollowBand)]=entry.Value;
+        }
+        GD.Print($"Ink audio: loaded {bank.Count} pre-baked PCM cues.");
+    }
+
+    static AudioStreamWav Build(SoundKey key)
+    {
+        if(!BakedPcm.TryGetValue(key,out byte[]? pcm))
+        {
+            pcm=InkCinematicSynth.Render(key.Voice,key.Peak,key.Release,key.Finisher,key.HollowBand).Pcm;
+            BakedPcm[key]=pcm;
+        }
+        return new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,
+            MixRate=InkSoundSynth.SampleRate,
+            Stereo=false,
+            Data=pcm
+        };
+    }
+
+    public void Play(AnimeSfxKind kind,float pitchScale=1f,float volumeDb=-5f)
+    {
+        if(_pool.Count>0&&_streams.TryGetValue(kind,out AudioStreamWav? stream))
+            PlayStream(stream,pitchScale,volumeDb,kind is AnimeSfxKind.CeroCharge or AnimeSfxKind.BankaiBurst);
+    }
+
+    // Successful solo gate travel owns exactly one ordinary transition.
+    // This is deliberately not a generic scene load or combat tear cue.
+    internal void PlayRealmGate(bool garganta)
+    {
+        var stream=garganta?_gargantaGate:_senkaimonGate;
+        if(_pool.Count!=0&&stream!=null)PlayStream(stream,1f,garganta?-10f:-12f);
+    }
+
+    // Same original categories: concealment ordinary and an actual
+    // pressure burst committed/protected. No cue on an expiry or failure.
+    internal bool PlayReiatsu(bool burst)
+    {
+        var stream=burst?_reiatsuBurst:_reiatsuSuppress;
+        if(_pool.Count==0||stream==null)return false;
+        PlayStream(stream,burst?1.36f:.68f,burst?-10f:-12f,burst);
+        return true;
+    }
+
+    // Same one committed Choir warning voice, original pitch and gain.
+    // No effect on the generic Charge or the separate actual discharge.
+    internal bool PlayGuardianCeroTell()
+    {
+        if(_pool.Count==0||_guardianCeroIgnition==null)return false;
+        PlayStream(_guardianCeroIgnition,.60f,-7.5f,true);
+        return true;
+    }
+
+    // One real guard-pressure commitment owns a sustained tell. Protect
+    // the accepted warning from ordinary hit/step voice stealing.
+    internal bool PlayGuardPressureTell(int family)
+    {
+        if(_pool.Count==0||family<0||family>=_guardPressureTells.Length||
+            _guardPressureTells[family] is not {} stream)return false;
+        PlayStream(stream,1f,family switch{0=>-10.25f,1=>-11.5f,_=>-11.25f},true);
+        return true;
+    }
+
+    // The already committed projectile reaches its real discharge frame.
+    // Its separate actual Hurt/guard cue is still owned by the hit path.
+    internal bool PlayGuardianProjectile(int family)
+    {
+        if(_pool.Count==0||family<0||family>=_guardianProjectiles.Length||
+            _guardianProjectiles[family] is not {} stream)return false;
+        PlayStream(stream,.95f,-6);
+        return true;
+    }
+
+    // The real once-per-survivor Maw Basin commitment is a creature
+    // call, never a second beam crash before the actual impact.
+    internal bool PlayMawWarning(bool teeth)
+    {
+        var stream=teeth?_mawRoar:_mawRasp;
+        if(_pool.Count==0||stream==null)return false;
+        PlayStream(stream,1f,teeth?-9f:-10.25f,true);
+        return true;
+    }
+
+    internal bool PlayBenihimeWardContact()
+    {
+        if(_pool.Count==0||_benihimeWardContact==null)return false;
+        // Same ordinary voice, gain and pitch as the original body contact.
+        PlayStream(_benihimeWardContact,1f,-5f);
+        return true;
+    }
+
+    public void PlayMovementStep(int form,bool secondKick)
+    {
+        if(_pool.Count==0)return;
+        if(form==1){Play(AnimeSfxKind.ShunpoZip);return;}
+        var (voice,pitch,volume)=form switch
+        {
+            2=>(InkSoundSynth.Voice.StepReishi,1f,-9f),
+            3=>(InkSoundSynth.Voice.StepSonido,.94f,-5f),
+            5=>(InkSoundSynth.Voice.StepSonido,1.02f,-6f),
+            4=>(InkSoundSynth.Voice.StepBringer,secondKick?1.06f:.96f,secondKick?-8f:-9f),
+            _=>(InkSoundSynth.Voice.StepDodge,1f,-10f)
+        };
+        if(_stepStreams.TryGetValue(voice,out var stream))PlayStream(stream,pitch,volume);
+    }
+
+    // A real travel-speed crossing or enemy pursuit owns this one-shot.
+    // Do not re-use the Soul Reaper zip for another origin's acceleration.
+    // Preserve the caller's timing and Soul Reaper mix; relative trims
+    // level-match the existing v3 dry movement families approximately.
+    internal void PlayTraversalAccent(int origin,float pitch,float volume)
+    {
+        if(origin==1){Play(AnimeSfxKind.ShunpoZip,pitch,volume);return;}
+        var (voice,ratio,trim)=origin switch
+        {
+            2=>(InkSoundSynth.Voice.StepReishi,1f,-2f),
+            3=>(InkSoundSynth.Voice.StepSonido,.94f,-1.5f),
+            5=>(InkSoundSynth.Voice.StepSonido,1.02f,-1.5f),
+            4=>(InkSoundSynth.Voice.StepBringer,.96f,1.25f),
+            _=>(InkSoundSynth.Voice.StepDodge,1f,0f)
+        };
+        if(_pool.Count>0&&_stepStreams.TryGetValue(voice,out var stream))
+            PlayStream(stream,pitch*ratio,volume+trim);
+    }
+
+    internal bool PlayHollowEvolution(int stage)
+    {
+        if(_pool.Count==0||stage is <1 or >5||_evolution[stage-1] is not {} stream)return false;
+        // Same protected, accepted reveal owner and original -8dB gain.
+        // Stage-specific rendered lengths follow existing visual durations.
+        PlayStream(stream,1f,-8f,true);
+        return true;
+    }
+
+    internal bool PlayZankaActivation()
+    {
+        if(_pool.Count==0||_zankaActivation==null)return false;
+        // One committed V activation; keep existing pitch, volume and protection.
+        PlayStream(_zankaActivation,1f,-7f,true);
+        return true;
+    }
+
+    internal bool PlayHakkaFrostFinale()
+    {
+        if(_pool.Count==0||_hakkaFrostFinale==null)return false;
+        PlayStream(_hakkaFrostFinale,1f,-5f); // existing ordinary finale
+        return true;
+    }
+
+    internal bool PlayRimeHoldFinale()
+    {
+        if(_pool.Count==0||_rimeHoldFinale==null)return false;
+        PlayStream(_rimeHoldFinale,1f,-5f);
+        return true;
+    }
+
+    internal bool PlayOrchidTorrent()
+    {
+        if(_pool.Count==0||_orchidTorrent==null)return false;
+        PlayStream(_orchidTorrent,1f,-5f); // ordinary existing finale voice, not a release
+        return true;
+    }
+
+    internal bool PlaySooFinale()
+    {
+        if(_pool.Count==0||_sooFinale==null)return false;
+        PlayStream(_sooFinale,1f,-5f); // existing ordinary finale, not a protected release
+        return true;
+    }
+
+    public void PlayNightArc(bool bankai,bool release)=>PlaySchoolSignature("Night Arc",bankai,release,false);
+
+    internal bool PlayNightArcFusion(bool demi,bool reforged)
+    {
+        var stream=reforged?_nightReforged:demi?_nightDemi:null;
+        if(_pool.Count==0||stream==null)return false;
+        PlayStream(stream,1f,-6f,true); // Exactly one committed/priority activation.
+        return true;
+    }
+
+    // Both use the existing ordinary finale voice and exact previous
+    // gain/pitch. No extra dispatch when the visible second edge arrives.
+    internal bool PlayNightArcTwinFinale(bool demi)
+    {
+        var stream=demi?_nightDemiFinale:_nightJujisho;
+        if(_pool.Count==0||stream==null)return false;
+        PlayStream(stream,demi?.94f:1f,demi?-8f:-5f);
+        return true;
+    }
+
+    public void PlaySchoolSignature(string name,bool bankai,bool release,bool finisher)
+    {
+        if(Array.IndexOf(SignatureSchools,name)<0||_pool.Count==0)return;
+        // Only the actual Shikai reveal owns the first reflection's
+        // synchronized acoustic fracture. Existing attacks, Recall and
+        // the explicitly fan-only peak remain on their original cues.
+        if(name=="Still Mirror"&&!bankai&&release&&!finisher&&_kyokaReveal!=null)
+        {
+            PlayStream(_kyokaReveal,1f,-7f,true);
+            return;
+        }
+        var key=new SoundKey(InkSoundSynth.ForSchool(name),bankai,release,finisher&&!release,0);
+        if(!_signatureStreams.TryGetValue(key,out var stream))return;
+        float volume=name=="Night Arc"?(release?-6f:-5f):(release?-7f:finisher?-5f:-7f);
+        PlayStream(stream,1f,volume,release);
+    }
+
+    // Hornet Moon's stinger and peak discharge share the audited original
+    // material bank. A heavy blast is not a louder chime or a pitch-shifted
+    // thin needle; the bank already owns a pressure-heavy explosive family.
+    // No new key, PCM, stream allocation or delayed second sound.
+    internal bool PlayHornetSignature(bool bankai,bool release,bool finisher)
+    {
+        if(_pool.Count==0)return false;
+        bool finale=finisher&&!release;
+        var voice=bankai&&(release||finale)?InkSoundSynth.Voice.QuincyBlast:InkSoundSynth.Voice.Needle;
+        var key=new SoundKey(voice,bankai,release,finale,0);
+        if(!_signatureStreams.TryGetValue(key,out var stream))return false;
+        float volume=release?(bankai?-6.5f:-8.5f):finale?(bankai?-5.5f:-7.5f):-8.5f;
+        PlayStream(stream,1f,volume,release);
+        return true;
+    }
+
+    /// <summary>
+    /// Every valid faction has a safe generic sound, even if a school isn't in
+    /// the named signature bank. Use this with the corresponding authoritative
+    /// presentation cue; avoid also emitting the old generic chime for that hit.
+    /// </summary>
+    public bool HasFactionSignature(int form,string? schoolName)=>form is >=2 and <=5;
+
+    // Uryu's crystalline mirror-vanes expand at each actual V. The
+    // royal game's original high manifestation widens its darker Fate
+    // material instead of repeating the exact Final Form sample.
+    internal bool PlayFeaturedQuincyActivation(string? schoolName,bool finalForm,bool vollstandig)
+    {
+        if(_pool.Count==0)return false;
+        if(schoolName=="Forked Future"&&vollstandig&&_quincyRoyalPeak!=null)
+        {
+            PlayStream(_quincyRoyalPeak,1f,-7f,true);
+            return true;
+        }
+        if(schoolName!="Polar Shift")return false;
+        var family=vollstandig?InkSoundSynth.Voice.QuincyChoir:InkSoundSynth.Voice.QuincyArrow;
+        var key=new SoundKey(family,finalForm||vollstandig,true,false,0);
+        if(!_signatureStreams.TryGetValue(key,out var stream))return false;
+        // Match original Fate release RMS (within .15dB in pinned V3):
+        // a smaller bow transient, stronger crystalline wings at the top.
+        PlayStream(stream,1f,vollstandig?-6.5f:finalForm?-8f:-8.5f,true);
+        return true;
+    }
+
+    public bool PlayFactionSignature(int form,string? schoolName,bool peak,bool release,bool finisher,int hollowStage=0)
+    {
+        if(!HasFactionSignature(form,schoolName)||_pool.Count==0)return false;
+        int stage=form==3?Math.Clamp(hollowStage,0,5):0;
+        // Three pre-baked body/pressure bands, with subtle per-stage playback
+        // pitch to distinguish all six Hollow ranks without first-hit synthesis.
+        int band=form==3?(stage<2?0:stage<5?3:5):0;
+        float pitch=form==3?stage switch {0=>1.09f,1=>1.02f,2=>1.08f,3=>1f,4=>.90f,_=>.96f}:1f;
+        // Segunda Black Antlers' accepted finale is the instant-contact
+        // Lanza del Relámpago, not the long Cero Oscuras beam shared by
+        // the base family. Select the already prewarmed lance transient.
+        // Keep both release cues, the opener, and Dark Pinion unchanged.
+        var family=InkSoundSynth.ForFactionCue(form,schoolName,peak,release,finisher);
+        var key=new SoundKey(family,peak,release,finisher&&!release,band);
+        if(!_signatureStreams.TryGetValue(key,out var stream))return false;
+        PlayStream(stream,pitch,release?-7f:finisher?-5.5f:-7f,release);
+        return true;
+    }
+
+    // Actual basic attack entry and contact each own exactly one prewarmed
+    // cue. A whiff does not play any contact sound. Preserve existing pool,
+    // pitch progression and existing confirmed-counter accent semantics.
+    // Accepted Arrancar piercing core art only. Bala's small pressure
+    // burst, ordinary Cero's sustained roar, and the larger Gran Rey
+    // pressure front share the same original single discharge boundary.
+    // It remains an ordinary combat voice, not a protected release/reveal.
+    internal void PlayArrancarPiercing(bool cero,bool granRey)
+    {
+        if(_pool.Count==0)return;
+        if(cero&&granRey&&_granReyDischarge!=null)
+        {
+            PlayStream(_granReyDischarge,1f,-9f);
+            return;
+        }
+        var family=cero?InkSoundSynth.Voice.ArrancarBeam:InkSoundSynth.Voice.ArrancarSonic;
+        if(_signatureStreams.TryGetValue(new(family,false,false,false,0),out var stream))
+            PlayStream(stream,1f,cero?-8f:-8.5f);
+        else Play(AnimeSfxKind.BeamRoar,1,-9);
+    }
+
+    static InkSoundSynth.Voice BasicWindupMaterial(int form,bool panteraClaw)=>form switch
+    {
+        2=>InkSoundSynth.Voice.BasicBow,3=>InkSoundSynth.Voice.BasicClaw,
+        5 when panteraClaw=>InkSoundSynth.Voice.BasicClaw,
+        0 or 4=>InkSoundSynth.Voice.BasicFist,_=>InkSoundSynth.Voice.Slash
+    };
+
+    void PlayPhysicalWindup(int form,bool panteraClaw,float pitch,float gain)
+    {
+        var voice=BasicWindupMaterial(form,panteraClaw);
+        if(voice==InkSoundSynth.Voice.Slash){Play(AnimeSfxKind.SwordSlash,pitch,gain);return;}
+        if(_pool.Count>0&&_basicStreams.TryGetValue(voice,out var stream))PlayStream(stream,pitch,gain);
+    }
+
+    public void PlayBasicWindup(int form,int step,bool panteraClaw=false)
+    {
+        float pitch=(form==3?.83f:1.1f)*(step==3?.8f:1);
+        PlayPhysicalWindup(form,panteraClaw,pitch,-7);
+    }
+
+    // The cinematic exchange has its own authored windup pitch and level.
+    // It still animates each origin's real basic weapon, not a generic sword.
+    internal void PlayAirExchangeWindup(int form,int step,bool panteraClaw)
+    {
+        PlayPhysicalWindup(form,panteraClaw,step==3?.78f:1.2f,-8);
+    }
+    public void PlayBasicContact(int form,int step,bool panteraClaw=false)
+    {
+        float pitch=step==3?.78f:1.1f;
+        var voice=form switch
+        {
+            2=>InkSoundSynth.Voice.BasicArrowImpact,3=>InkSoundSynth.Voice.BasicClawImpact,
+            5 when panteraClaw=>InkSoundSynth.Voice.BasicClawImpact,
+            0 or 4=>InkSoundSynth.Voice.BasicFistImpact,_=>InkSoundSynth.Voice.Impact
+        };
+        if(voice==InkSoundSynth.Voice.Impact){Play(AnimeSfxKind.HitImpact,pitch,-9);return;}
+        if(_pool.Count>0&&_basicStreams.TryGetValue(voice,out var stream))PlayStream(stream,pitch,-9);
+    }
+
+    bool PlayMaterial(InkSoundSynth.Voice voice,bool peak,bool release,bool finale,int band,float volume)
+    {
+        var k=new SoundKey(voice,peak,release,finale&&!release,band);
+        if(_pool.Count==0||!_signatureStreams.TryGetValue(k,out var stream))return false;
+        PlayStream(stream,1f,volume,release);return true;
+    }
+
+    // Secondary Zanpakuto use existing material families by their actual
+    // catalog motif. The nine already named cues and Hornet stay on their
+    // dedicated dispatch routes. No invented lore or extra overlapping voice.
+    internal bool PlaySwordSecondary(string name,string motif,bool peak,bool release,bool finisher)
+    {
+        var v=InkSoundSynth.ForSwordSecondary(name,motif,peak);
+        return PlayMaterial(v,peak,release,finisher,0,release?-7f:finisher?-5.5f:-8f);
+    }
+    internal void PlayCoreArt(int form,int slot,bool peak,int stage)
+    {
+        if(form<=0){Play(slot==3?AnimeSfxKind.KidoChime:slot==2?AnimeSfxKind.HitImpact:AnimeSfxKind.BeamRoar,1,-8);return;}
+        if(slot==3)
+        {
+            var ward=form switch
+            {
+                1=>InkSoundSynth.Voice.Mirror,2=>InkSoundSynth.Voice.QuincyChoir,
+                3=>InkSoundSynth.Voice.HollowPull,4=>InkSoundSynth.Voice.FullbringShield,
+                _=>InkSoundSynth.Voice.ArrancarArmor
+            };
+            int band=form==3?(stage<2?0:stage<5?3:5):0;
+            PlayMaterial(ward,peak,false,false,band,-9);return;
+        }
+        var voice=form switch
+        {
+            1=>slot switch {1=>InkSoundSynth.Voice.Getsuga,2=>InkSoundSynth.Voice.Stitch,_=>InkSoundSynth.Voice.Flame},
+            2=>slot switch {1=>InkSoundSynth.Voice.QuincyArrow,2=>InkSoundSynth.Voice.QuincyStorm,_=>InkSoundSynth.Voice.QuincyBlast},
+            3=>slot switch {1=>InkSoundSynth.Voice.HollowMaw,2=>InkSoundSynth.Voice.HollowClaw,_=>InkSoundSynth.Voice.HollowVoid},
+            4=>slot switch {1=>InkSoundSynth.Voice.FullbringFist,2=>InkSoundSynth.Voice.FullbringBoot,_=>InkSoundSynth.Voice.FullbringSword},
+            _=>slot switch {1=>InkSoundSynth.Voice.ArrancarLance,2=>InkSoundSynth.Voice.ArrancarClaw,_=>InkSoundSynth.Voice.ArrancarBeam}
+        };
+        int hollowBand=form==3?(stage<2?0:stage<5?3:5):0;
+        PlayMaterial(voice,peak,false,slot==4,hollowBand,slot==4?-6f:-8f);
+    }
+
+    int SelectVoice(bool committed)
+    {
+        // Retain the original round-robin order when voices are idle. A
+        // stopped player may still have a Stream resource, so use actual
+        // playback state, not Stream!=null. Don't cut a long cue just
+        // because the cursor wrapped while a different player was free.
+        for(int offset=0;offset<_pool.Count;offset++)
+        {
+            int at=(_poolIndex+offset)%_pool.Count;
+            if(!_pool[at].Playing)return at;
+        }
+        // At true saturation recycle the oldest ordinary transient first.
+        // A committed release or hostile charge must survive ordinary hits
+        // and steps; short generic effects keep their original dispatch.
+        int oldest=-1;
+        for(int i=0;i<_pool.Count;i++)
+            if(!_protectedVoice[i]&&(oldest<0||_voiceOrder[i]<_voiceOrder[oldest]))oldest=i;
+        if(oldest>=0)return oldest;
+        // Eight simultaneous protected cues is a hard ceiling, not a ninth
+        // voice. Only a newer committed cue may supersede the oldest one.
+        // An ordinary cue here is handled silently; no fallback duplicate.
+        if(!committed)return -1;
+        for(int i=0;i<_pool.Count;i++)
+            if(oldest<0||_voiceOrder[i]<_voiceOrder[oldest])oldest=i;
+        return oldest;
+    }
+
+    void PlayStream(AudioStreamWav stream,float pitchScale,float volumeDb,bool committed=false)
+    {
+        int index=SelectVoice(committed);
+        if(index<0)return;
+        var voice=_pool[index];
+        _poolIndex=(index+1)%_pool.Count;
+        _protectedVoice[index]=committed;
+        _voiceOrder[index]=++_voiceSequence;
+        // Keep the requested mix on sparse cues; progressively lower only the
+        // incoming voice during dense effects. This avoids a global compressor
+        // or mutating already-playing tails, and keeps the authored pool cap.
+        int overlapping=0;
+        foreach(var active in _pool)
+            if(active!=voice&&active.Playing)overlapping++;
+        float headroom=overlapping switch {>=6=>-6f,>=4=>-4f,>=2=>-2f,_=>0f};
+        voice.Stream=stream;
+        voice.PitchScale=Math.Clamp(pitchScale,.05f,4f);
+        voice.VolumeDb=volumeDb+headroom;
+        voice.Play();
     }
 }

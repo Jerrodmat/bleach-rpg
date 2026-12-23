@@ -14,7 +14,7 @@ public partial class Expedition
             Pulse(body.Position,.78f,SpiritTone,.24f);
         if (lastPace < 35 && pace >= 35)
         {
-            audio.Play(AnimeSfxKind.ShunpoZip,.82f,-12);
+            audio.PlayTraversalAccent(Form,.82f,-12);
             Pulse(body.Position,1.12f,SpiritTone,.29f);
         }
         lastPace = pace;

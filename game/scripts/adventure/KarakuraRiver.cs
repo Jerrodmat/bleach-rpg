@@ -57,6 +57,7 @@ public partial class WorldArt
         // Slab meets the sidewalk exactly. The towpath passes under it.
         Box(RiverX,-.31f,z,52,.62f,16,"787d84",true);
         string paint=key.Y%2==0?"b04136":"477883";
+        bool sculpt=key.Y==0&&RiverBridgeArt.Enabled;
         foreach(int sign in new[]{-1,1}){
             float x=RiverX+sign*22;
             Piece(0,new Vector3(x,-1.7f,z)-new Basis(Vector3.Back,sign*Mathf.Atan(3.4f/8)).Y*.1f,
@@ -65,17 +66,21 @@ public partial class WorldArt
                 Box(RiverX+sign*(18.5f+i),-3.4f+(i+.5f)*.425f,z,.086f,.08f,128,"d0cdb9");
             Box(RiverX+sign*30,.013f,z,4,.025f,128,"c2b89e");
             Box(RiverX+sign*28,.03f,z,.14f,.065f,128,"e1d8bb");
-            Box(RiverX+sign*12,-2,z,1.6f,3.3f,14,"606473",true);
+            if(sculpt)Collider(new(RiverX+sign*12,-2,z),new(1.6f,3.3f,14));
+            else Box(RiverX+sign*12,-2,z,1.6f,3.3f,14,"606473",true);
             float railZ=z+sign*7.85f;
             Collider(new(RiverX,.55f,railZ),new(52,1.1f,.16f));
-            for(int i=0;i<3;i++)Box(RiverX,.28f+i*.425f,railZ,52,.09f,.13f,paint);
-            for(int i=-26;i<=26;i+=2)Box(RiverX+i,.58f,railZ,.1f,1.16f,.12f,paint);
-            Box(RiverX,-.32f,railZ,52,.63f,.53f,paint);
+            if(!sculpt)
+            {
+                for(int i=0;i<3;i++)Box(RiverX,.28f+i*.425f,railZ,52,.09f,.13f,paint);
+                for(int i=-26;i<=26;i+=2)Box(RiverX+i,.58f,railZ,.1f,1.16f,.12f,paint);
+                Box(RiverX,-.32f,railZ,52,.63f,.53f,paint);
+            }
             for(int i=-1;i<=1;i++){
                 float post=RiverX+i*24;
-                Box(post,2.2f,railZ,.14f,4.4f,.14f,Ink);
+                if(!sculpt)Box(post,2.2f,railZ,.14f,4.4f,.14f,Ink);
                 GlowBox(post,4.39f,railZ,.54f,.76f,.54f,"fff5bb");
-                Box(post,4.84f,railZ,.72f,.14f,.72f,Ink);
+                if(!sculpt)Box(post,4.84f,railZ,.72f,.14f,.72f,Ink);
             }
             for(int i=-4;i<=4;i++){
                 if(i==0)continue;
@@ -96,5 +101,6 @@ public partial class WorldArt
                 }
             }
         }
+        if(sculpt)RiverBridgeArt.Mount(_solid,new Vector3(RiverX,0,z));
     }
 }

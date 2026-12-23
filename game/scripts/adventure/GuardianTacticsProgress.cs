@@ -22,6 +22,17 @@ internal readonly record struct GuardianAttack(GuardianMove Move, string Name, s
     public bool GuardPressure => Move is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor;
     public bool Rush => Move is GuardianMove.FlashCut or GuardianMove.Pounce or GuardianMove.Skyfall;
     public float Height => Move == GuardianMove.Tremor ? .7f : 2.25f;
+
+    // Keep the authored, shape-specific escape cue first. Launcher and guard
+    // pressure are secondary warnings, and must never replace the useful
+    // movement/parry instruction or imply danger outside the committed mark.
+    public string CounterplayCue(bool threatened, bool launcherReady)
+    {
+        if (!threatened) return "Safe";
+        if (GuardPressure) return $"{Cue} · Guard hit −35 SP";
+        if (Launcher && launcherReady) return $"{Cue} · Launcher";
+        return Cue;
+    }
     public bool Hits(float side, float forward, float height)
     {
         if (Math.Abs(height) > Height) return false;
@@ -63,6 +74,24 @@ internal struct GuardianMind
     public int Turns { get; private set; }
     public GuardianMove? Last { get; private set; }
     public TollOutcome Toll;
+    bool choirLeapEscaped,tollRepulseParried;
+    public bool ChoirGroundAnswer { get; private set; }
+    public bool TollCloseAnswer { get; private set; }
+
+    // The live impact resolver supplies an observed, freshly accepted parry.
+    // It is not a guess from held RMB or a read of a future input.
+    public void ObserveTollRepulse(bool precisionParry)
+    {
+        if(Last==GuardianMove.Repulse)tollRepulseParried=precisionParry;
+    }
+
+    // An observed miss, not a prediction of the player's current input.
+    // Consumed by the very next committed turn, including a priority answer.
+    public void ObserveChoirLeap(bool late,bool cleanGeometryEscape)
+    {
+        if(Last==GuardianMove.Pounce)
+            choirLeapEscaped=late&&cleanGeometryEscape;
+    }
 
     // Knockout can happen during a tell or before the first attack is ever
     // committed. Both discard the reply, only a committed attack owns a rig.
@@ -92,19 +121,50 @@ internal struct GuardianMind
     public bool ShouldRegroup(bool avoided, bool defended, bool released) =>
         Turns == 1 && !defended && !released && !Answered && (!avoided || Last == GuardianMove.Pounce);
 
-    public GuardianAttack Commit(int realm, float gap, bool released, bool followUp = false, bool dive = false)
+    // Bow guardian can use the existing full lane distance beyond ordinary
+    // close encounter range. Preview on a copy; never spend a turn/answer
+    // or modify the player's observed guard/release in this range query.
+    internal bool CanCommitAt(int realm,float gap,bool released,bool followUp=false,bool dive=false)
+    {
+        if(!float.IsFinite(gap) || gap<0)return false;
+        if(gap<=16f)return true;
+        if(realm!=0 || gap>19.5f || dive)return false;
+        var preview=this;
+        var attack=preview.Commit(realm,gap,released,followUp,dive);
+        return (attack.Shape is GuardianShape.Lane or GuardianShape.Parallel) &&
+            gap<=attack.Depth*2f-.5f;
+    }
+
+    public GuardianAttack Commit(int realm, float gap, bool released, bool followUp = false, bool dive = false,
+        bool postSignature = false,bool allowTollCloseAnswer=true)
     {
         bool pressure = Blocking >= .45f && !(Last is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor);
         bool answer = Toll == TollOutcome.Hit || followUp || (released && !Answered);
         Answered |= released;
         Turns++;
+        ChoirGroundAnswer=realm==2 && postSignature && choirLeapEscaped &&
+            gap<=4.35f && !answer && !pressure && !dive;
+        choirLeapEscaped=false;
+        // A skilled close fighter broke the Quincy burst. Answer just once
+        // with the existing narrow arrow lane. Any higher-priority or distant
+        // commitment consumes this observation, never banks it for later.
+        TollCloseAnswer=allowTollCloseAnswer&&realm==0&&tollRepulseParried&&gap<3.5f&&
+            !answer&&!pressure&&!dive&&!released;
+        tollRepulseParried=false;
         Last = dive && !answer && !pressure && Last != GuardianMove.Skyfall ? GuardianMove.Skyfall : realm switch
         {
             0 => answer ? GuardianMove.Volley : pressure ? GuardianMove.Rain :
+                TollCloseAnswer ? GuardianMove.Arrow :
                 gap < 3.5f ? GuardianMove.Repulse : Last == GuardianMove.Arrow ? GuardianMove.Volley : GuardianMove.Arrow,
             1 => answer ? GuardianMove.CrossCut : pressure ? GuardianMove.Binding :
+                // After Prison Lattice, Warden Shino stops repeating the
+                // same lane into a stand-off fighter. Use the existing seal
+                // at their committed position; close and aerial responses
+                // retain their normal priority and timing.
+                postSignature && gap >= 6f && Last == GuardianMove.FlashCut ? GuardianMove.Binding :
                 gap < 3.6f && Last != GuardianMove.DrawCut ? GuardianMove.DrawCut : GuardianMove.FlashCut,
             2 => answer ? GuardianMove.Cero : pressure ? GuardianMove.Tremor :
+                ChoirGroundAnswer ? GuardianMove.Tremor :
                 gap < 3.8f && Last != GuardianMove.Bite ? GuardianMove.Bite :
                 Last == GuardianMove.Pounce ? GuardianMove.Cero : GuardianMove.Pounce,
             _ => throw new ArgumentOutOfRangeException(nameof(realm))

@@ -76,13 +76,27 @@ public partial class Expedition
     {
         if(courseGate==null)return;
         var goal=courseGate.Position;
-        hud.QuestTitle = checkpoint==0 ? "Movement circuit" : $"Gate {checkpoint} / {Course.Length-1}     {time-startedRun:0.0} s";
-        string tip=body.Position.Y>goal.Y+3?"Hold Ctrl to dive":
-            body.Position.Y>=goal.Y-3?"Hold Shift to travel":
-            Flying||AirWalking?"Hold Space to rise":"F to fly, then Space to rise";
-        hud.Objective = BearingTo(goal)+$"    ·    Height {goal.Y:0} m\n"+tip+
-            $"\nFinish in {CourseTime} s for 30 XP\nBackspace   ·   Cancel";
-        if(j.BestCircuitMs>0)hud.Objective+=$"\nBest here   ·   {j.BestCircuitMs/1000f:0.00} s";
+        // The live course gate is the resolved objective, not a new pin or
+        // a second waypoint selector. Chest height matches TickCourse's
+        // existing swept-point check; map/Q/HUD all point at this same node.
+        float rise=goal.Y-(body.Position.Y+1);
+        string tip=rise< -3?"Hold Ctrl to descend":rise<=3?"Hold Shift + WASD to travel":
+            Flying||AirWalking&&traversal.RisingAllowed?"Hold Space to rise":
+            flow.AirSpent||MovementCombat&&AirSpent?"Land to renew footing, then F":"F to fly, then hold Space to rise";
+        int timedGates=Course.Length-1;
+        bool waiting=checkpoint==0;
+        float elapsed=waiting?0:time-startedRun;
+        string name=waiting?"Start ring":$"Gate {checkpoint} / {timedGates}";
+        string heading=waiting?"Movement circuit":$"Movement circuit · {elapsed:0.0} s";
+        string reward=waiting?$"{CourseTime}s target: up to 30 movement XP · later 15":
+            elapsed<=CourseTime?$"{Mathf.Max(0,CourseTime-elapsed):0.0}s left for up to 30 XP · later 15":
+            "Time target missed · finish for up to 15 movement XP";
+        string instruction=(waiting?"Cross the start ring to begin the clock.":$"Next {name}")+
+            $"\nGate height {goal.Y:0} m · {tip}\n{reward}\nZ Map · Backspace Cancel";
+        if(j.BestCircuitMs>0)instruction+=$"\nBest here · {j.BestCircuitMs/1000f:0.00} s";
+        trackedMapGoal=goal;trackedMapName=name;
+        hud.Stakes=hud.Reward=hud.PendingReleaseQuest="";
+        hud.Track(new(heading,instruction,Done:checkpoint>0?checkpoint-1:0,Total:timedGates),BearingTo(goal));
     }
 
     string BearingTo(Vector3 point)

@@ -15,7 +15,13 @@ uniform vec3 right_heel=vec3(0.);
 uniform bool face_ink=false;
 uniform bool reaper_ink=false;
 uniform bool reaper_uniform=false;
+// Opt-in only on the actual Soul Reaper black shihakusho sleeves and hakama.
+uniform bool manga_fold_ink=false;
+// Original directional paint study. Off by default; texture is data.
+uniform int hero_paint_kind=0;
+uniform sampler2D hero_paint : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform bool academy_blue=false;
+uniform bool academy_tailor_v2=false;
 uniform bool short_jaw=false;
 uniform vec3 face_shape=vec3(0.); // jaw width change, chin extension, bridge projection
 uniform sampler2D face_planes : filter_linear, repeat_disable;
@@ -31,6 +37,10 @@ uniform vec3 leg_scale=vec3(1.);
 
 // Sweep the cloth over a capsule running from hip to knee. Project only
 // penetrating points and ease in near the waist to keep the belt attached.
+float academy_knife(float phase){
+    float f=fract(phase/TAU);
+    return smoothstep(.035,.255,f)*(1.-smoothstep(.285,.94,f));
+}
 vec3 clear_thigh(vec3 p,vec3 knee,float limb,float radius){
     vec3 hip=hips.xyz+vec3(limb*hips.w,0.,0.);
     vec3 thigh=knee-hip;
@@ -104,9 +114,23 @@ void vertex(){
                 float loose_back=smoothstep(-.65,.55,sin(angle));
                 float slack=smoothstep(.12,.62,UV.y)*(1.-.64*smoothstep(.79,1.,UV.y));
                 vec3 bridge=mix(hip+vec3(0.,.06,0.),heel,UV.y*.936);
-                float fold=cos(8.*angle+.33*sin(3.*angle)+.24*UV.y);
-                float radius=.16+.177*UV.y-.042*pow(.5+.5*fold,3.);
-                bridge.xz+=leg_scale.xz*vec2(cos(angle),sin(angle))*radius;
+                // Preserve matching pressed pleat phase when flexing a robe.
+                float fold=cos((reaper_uniform?6.:8.)*angle+.33*sin(3.*angle)+.24*UV.y);
+                float ridge=pow(.5+.5*fold,3.);
+                if(academy_tailor_v2){
+                    float pressed=smoothstep(.14,.47,UV.y);
+                    float knife=academy_knife(6.*angle+.33*sin(3.*angle)+.24*UV.y);
+                    ridge=mix(ridge,knife,pressed);
+                }
+                float radius=.16+(reaper_uniform?.203:.177)*UV.y
+                    -(reaper_uniform?.052:.042)*ridge;
+                vec2 radius_xz=vec2(radius);
+                if(academy_tailor_v2){
+                    float ease=smoothstep(.15,.67,UV.y);
+                    radius_xz+=ease*vec2(.034*max(0.,side*cos(angle))+.012,
+                                         .021+.012*abs(sin(angle)));
+                }
+                bridge.xz+=leg_scale.xz*vec2(cos(angle),sin(angle))*radius_xz;
                 bridge.y-=.042*slack;
                 VERTEX=mix(VERTEX,bridge,.84*flex*slack*loose_back);
             }
@@ -413,9 +437,21 @@ void fragment(){
             float phase=UV.x*TAU;
             float fold=(reaper_uniform?6.:8.)*phase+.33*sin(3.*phase)+.24*UV.y;
             float groove=edge(.48,cos(fold))*smoothstep(.02,.56,UV.y);
-            value+=vec3(.009,.012,.023)*edge(.80,sin(fold))*lit;
-            value*=1.-.73*groove;
-            value*=1.-.57*(1.-edge(.042,abs(cos(fold)-.67)))*smoothstep(.36,.87,UV.y);
+            if(academy_tailor_v2){
+                // Match the sculpted knife facets. Keep dark crease in the
+                // fold and soften the distal pen stroke into the real hem.
+                float pressed=smoothstep(.14,.47,UV.y);
+                float knife=academy_knife(6.*phase+.33*sin(3.*phase)+.24*UV.y);
+                float f=fract((6.*phase+.33*sin(3.*phase)+.24*UV.y)/TAU);
+                float edge_ink=(1.-edge(.021,abs(f-.28)))*smoothstep(.26,.52,UV.y);
+                value*=1.-mix(.73*groove,.43*knife*edge(.25,knife)+.19*edge_ink,pressed);
+                value+=vec3(.009,.012,.023)*edge(.80,sin(fold))*lit*(1.-pressed);
+                value+=pressed*(1.-edge(.035,abs(f-.115)))*lit*base*.12;
+            }else{
+                value+=vec3(.009,.012,.023)*edge(.80,sin(fold))*lit;
+                value*=1.-.73*groove;
+                value*=1.-.57*(1.-edge(.042,abs(cos(fold)-.67)))*smoothstep(.36,.87,UV.y);
+            }
             value*=mix(.58,1.,smoothstep(0.,.32,UV.y));
 #ifdef SOCIETY
             // The narrow crest of each pleat catches more sky than
@@ -424,7 +460,38 @@ void fragment(){
             value*=.76+.24*slate;
             value+=raised*(base*.053+slate*vec3(.009,.013,.026));
 #endif
+            if(manga_fold_ink && reaper_uniform) {
+                // Wide, tapered blue-black pen facets complement the existing
+                // physically gathered pleats instead of adding fine noise.
+                float charcoal=1.-smoothstep(.035,.12,luma);
+                float taper=smoothstep(.08,.32,UV.y)*(1.-smoothstep(.89,.97,UV.y));
+                float bevel=edge(.22,sin(fold))*edge(.08,light);
+                float ink_fold=edge(.08,-sin(fold))*(1.-edge(.03,light));
+                float ink_weight=charcoal*taper;
+                value*=1.-.24*ink_weight*ink_fold;
+                value+=ink_weight*bevel*vec3(.031,.043,.071);
+            }
         }else if(panel==4){
+            // Repeat the broad angular highlight beneath the flared sleeve;
+            // exclude the shoulder seam, cuff trim and bright dye choices.
+            if(manga_fold_ink && reaper_uniform) {
+                float charcoal=1.-smoothstep(.035,.12,luma);
+                float taper=smoothstep(.16,.54,UV.y)*(1.-smoothstep(.84,.93,UV.y));
+                float fan=sin(TAU*UV.x-.47*side)+.34*(UV.y-.5);
+                float bevel=edge(.03,fan)*edge(.13,light);
+                float ink_fold=(1.-edge(-.22,fan))*(1.-edge(.05,light));
+                float ink_weight=charcoal*taper;
+                value*=1.-.28*ink_weight*ink_fold;
+                value+=ink_weight*bevel*vec3(.026,.038,.064);
+            }
+            if(academy_tailor_v2){
+                float back=max(0.,sin(TAU*UV.x));
+                float phase=3.*TAU*UV.x+.45*UV.y+side*.42;
+                float fan=academy_knife(phase);
+                float press=smoothstep(.15,.68,UV.y)*(1.-smoothstep(.84,.95,UV.y))*back*back;
+                value*=1.-.23*press*fan;
+                value+=base*(.14*press*(1.-fan)*lit);
+            }
             float band=reaper_uniform?edge(.992,UV.y)*.62:max(edge(.962,UV.y),1.-edge(.008,abs(UV.y-.914)));
             vec3 lining=piping.rgb;
 #ifdef SOCIETY
@@ -494,6 +561,21 @@ void fragment(){
             if(panel==1 || panel==2 || panel==6 || panel==7 || panel==8 || panel>=11) hem=min(hem,min(UV.x,1.-UV.x));
             value=mix(ink,value,edge(.0035,hem));
         }
+    }
+    // Preserve outfit dye, face-plane art, existing highlight and ink.
+    // Tunic uses its original instance tailoring flag; code-native sleeves
+    // and hakama keep their dynamic panel UV. Other shared coat pieces skip.
+    if(hero_paint_kind==1 || hero_paint_kind==2 ||
+       (hero_paint_kind==3 && (tailoring==1 || panel==3 || panel==4))) {
+        vec3 marks=texture(hero_paint,UV).rgb;
+        float scope=hero_paint_kind==1?1.-smoothstep(-.15,-.085,local_point.z):1.;
+        value*=1.-scope*.22*marks.r;
+        if(hero_paint_kind==2) {
+            // A restrained blue pen stroke aligned with each loft's UV.
+            // The existing dynamic cel lighting still owns the silhouette.
+            value+=scope*marks.g*(vec3(.065,.09,.145)+.08*base)*smoothstep(-.4,.45,light);
+        } else value+=scope*marks.g*base*.12;
+        value*=1.-scope*.05*marks.b;
     }
     // The nib narrows into the light. Keep the face contours fine and
     // put the heavier weight under locks, folded hems and armour edges.

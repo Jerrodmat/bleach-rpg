@@ -14,6 +14,7 @@ public sealed class JourneyGuidanceTests
             Assert.Equal(journey.GuideStep(), loaded.GuideStep());
             Assert.Equal(journey.NextUnlock(), loaded.NextUnlock());
             Assert.Equal(journey.ReleasePath, loaded.ReleasePath);
+            Assert.Equal(journey.PendingReleaseQuest, loaded.PendingReleaseQuest);
         }
         finally { File.Delete(path); }
     }
@@ -30,6 +31,7 @@ public sealed class JourneyGuidanceTests
         for (int done = 0; done < total; done++)
         {
             Assert.Equal(1, j.CurrentChapter);
+            Assert.Empty(j.PendingReleaseQuest);
             var step = j.GuideStep();
             var expected = j.AcademyExam ? (0,6) : (done,route==1?4:total);
             Assert.Equal(StoryTarget.Opening,step.Target);
@@ -62,6 +64,7 @@ public sealed class JourneyGuidanceTests
             }
         }
         Assert.False(j.OpeningActive);
+        Assert.Equal(route==1?"Bankai":"",j.PendingReleaseQuest);
         Assert.Equal(2, j.CurrentChapter);
         Assert.Equal("Chapter 2", j.GuideStep().Heading);
         j.ReadStory(1);
@@ -96,6 +99,9 @@ public sealed class JourneyGuidanceTests
         Assert.Contains("Bankai",j.NextUnlock().Title);
         Assert.Contains("Warden Shino",j.NextUnlock().Requirement);
         Assert.DoesNotContain("seconds",j.ReleasePath);
+        Assert.Equal("Bankai",j.PendingReleaseQuest);
+        Assert.True(j.BeginBankaiQuest());
+        Assert.Empty(j.PendingReleaseQuest);
     }
 
     [Fact]

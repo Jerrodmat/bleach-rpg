@@ -2,6 +2,11 @@ shader_type spatial;
 
 // WorldArt batches boxes, posts, roof hips and light panels independently.
 uniform int kind;
+uniform bool sokyoku_cliff_art = false;
+// Optional CC0 stone microdetail, only on the tall outer enclosure plinths.
+uniform bool stone_detail_enabled = false;
+uniform sampler2D stone_detail_arm : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stone_detail_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 world;
 varying vec3 part;
@@ -58,7 +63,34 @@ void fragment() {
     bool slate=base.b>base.r*1.35 && base.b<.185;
     bool rampart=extent.y>6. && base.b>base.r*1.14 && base.b>.18 && base.b<.39;
 
-    if(kind==2) {
+    // Only the original ExecutionHill base and its tall revetment pieces.
+    // No geometry displacement; keep the walkable cap, stairs, posts,
+    // actual architectural courses and the rest of Seireitei unchanged.
+    bool hill_face=kind==0 && top<.5 && extent.y>15.5 && extent.y<17.6 &&
+        world.x>-48. && world.x<-22. && world.z>-117. && world.z<-90.;
+    if(sokyoku_cliff_art && hill_face) {
+        // A pale wind-cut stone mass rather than another castle brick wall.
+        // x+z keeps pigment continuous around the rectangular collision hull,
+        // including the visual stone panels attached to its south/east sides.
+        vec2 rock=vec2(world.x+world.z,world.y);
+        float macro=wash(rock*vec2(.29,.16));
+        float fault=rock.x*.22+.14*wash(rock*vec2(.17,.29))+.053*rock.y+
+            .048*sin(rock.y*.53+rock.x*.42);
+        float seam=joint(fault,.022,fwidth(fault));
+        float edge=joint(fault-.061,.035,fwidth(fault));
+        float facette=pigment(vec2(floor(fault),17.));
+        float strata=sin(rock.y*1.3+.65*wash(rock*.51)+.18*rock.x);
+        float bed=sin(rock.y*.48+.38*wash(rock*.22)-.063*rock.x);
+        float foot=smoothstep(1.4,5.8,world.y);
+        float cap=smoothstep(15.4,17.1,world.y);
+        vec3 cool=vec3(.30,.32,.36);
+        vec3 warm=vec3(.55,.49,.40);
+        col=mix(cool,warm,clamp(.28+.46*foot+.13*cap+.21*macro,0.,1.));
+        col*=.91+.19*facette+.096*strata+.078*bed;
+        col*=1.-.33*seam+.11*edge;
+        col+=vec3(.029,.021,.012)*speckle;
+        rough=.96;
+    } else if(kind==2) {
         float fiber=sin(UV.x*TAU*89.)*(1.-smoothstep(.003,.009,fwidth(UV.x)));
         float wraps=joint(p.y*20.,.125,pixel.y*20.);
         col=base*(.94+.095*fiber-.22*wraps+.15*speckle+.033*cos(p.y*14.));
@@ -148,6 +180,23 @@ void fragment() {
             col*=.53+.42*smoothstep(.0,2.5,16.65-world.y)+weathering;
         }
         col*=.62+.38*smoothstep(.0,.72,world.y);
+        // Actual outer-wall plinths: 52m long, 4m high, blue-slate tint.
+        // Preserve the authored courses and do not texture the Sokyoku cliff,
+        // plaster walls, buildings, roofs or top faces. Fade before subpixel.
+        if(stone_detail_enabled && slate && top<.5 && extent.y>=3.7 &&
+                extent.y<=4.3 && max(extent.x,extent.z)>40.) {
+            float detail_weight=1.-smoothstep(.035,.17,max(pixel.x,pixel.y));
+            if(detail_weight>0.) {
+                vec2 stone_uv=p/1.9;
+                vec3 stone_arm=texture(stone_detail_arm,stone_uv).rgb;
+                vec2 slope=texture(stone_detail_normal,stone_uv).rg*2.-1.;
+                col*=mix(1.,.82+.18*stone_arm.r,detail_weight);
+                rough=mix(rough,clamp(stone_arm.g,.65,.95),detail_weight*.65);
+                vec3 world_tangent=n.x>n.z?vec3(0.,0.,1.):vec3(1.,0.,0.);
+                vec3 relief=.22*detail_weight*(world_tangent*slope.x+vec3(0.,1.,0.)*slope.y);
+                NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*relief);
+            }
+        }
     } else if(kind==0 && min(base.r,min(base.g,base.b))>.37){
         float eave=smoothstep(.0,1.44,extent.y*.5-part.y);
         float ground=smoothstep(.0,1.35,world.y);

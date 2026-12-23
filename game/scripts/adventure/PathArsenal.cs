@@ -76,7 +76,51 @@ internal partial class PathBook
         Emblem(cards,586,182,51,school.Motif,tint);
         Write(cards,$"{school.Stat.ToString().ToUpperInvariant()}    +{j.Stats.Bonus(school.Stat)}%    /    {school.Motif.ToString().ToUpperInvariant()}",657,126,405,22,14,tint);
         Write(cards,school.Title,655,151,414,45,30,Paper,true);
-        Write(cards,school.AdvancedTitle??school.Play.Entry,657,200,403,26,16,Faint);
+        bool renji=active && school.Name=="Spine Whip";
+        bool twin=active && school.Name=="Night Arc";
+        bool rime=active && school.Name=="Rime Crown";
+        if(twin)
+        {
+            bool solo=trySchool!=null;
+            string choice=!solo?"Original Zangetsu · automatic in party":
+                j.DemiHollowSelected?"Demi path (solo) · switch to original":
+                j.TwinZangetsuSelected?"Twin Shikai · switch to Demi path":
+                j.TwinZangetsuUnlocked?"Original Zangetsu · switch to twin":"Original Zangetsu · twin locked";
+            Act(cards,choice,657,198,403,43,()=>{
+                if(!busy() && !j.OpeningActive && trySchool!=null)
+                {
+                    bool changed=j.DemiHollowSelected?j.SelectTwinZangetsu(false):
+                        j.TwinZangetsuSelected?j.SelectDemiHollow():j.SelectTwinZangetsu(true);
+                    if(changed)save();
+                }
+                Browse(chosen);
+            },disabled:!solo||busy()||!j.TwinZangetsuUnlocked);
+        }
+        else if(renji)
+        {
+            bool solo=trySchool!=null;
+            string choice=!solo?"Sōō Zabimaru · automatic in party":
+                j.LegacyZabimaruSelected?"Hihiō Zabimaru · solo recall":
+                j.LegacyZabimaruUnlocked?"Sōō Zabimaru · switch to Hihiō":"Sōō Zabimaru · recall locked";
+            Act(cards,choice,657,198,403,43,()=>{
+                if(!busy() && !j.OpeningActive && trySchool!=null && j.SelectLegacyZabimaru(!j.LegacyZabimaruSelected))
+                    save();
+                Browse(chosen);
+            },disabled:!solo||busy()||!j.LegacyZabimaruUnlocked);
+        }
+        else if(rime)
+        {
+            bool solo=trySchool!=null;
+            string choice=!solo?"Daiguren · ordinary in party":
+                j.RimeCompletionSelected?"Daiguren · solo completion path":
+                j.RimeCompletionUnlocked?"Daiguren · enable completion":"Daiguren · completion locked";
+            Act(cards,choice,657,198,403,43,()=>{
+                if(!busy() && !j.OpeningActive && trySchool!=null && j.SelectRimeCompletion(!j.RimeCompletionSelected))
+                    save();
+                Browse(chosen);
+            },disabled:!solo||busy()||!j.RimeCompletionUnlocked);
+        }
+        else Write(cards,school.AdvancedTitle??school.Play.Entry,657,200,403,26,16,Faint);
         Fill(cards,536,252,529,1,Line);
         void Move(int id,string label,Technique move,Area area,int y)
         {
@@ -95,9 +139,8 @@ internal partial class PathBook
             $"First solo pair on a live foe   +{Journey.ProofXp} XP   +{Journey.ProofCoins} coins";
         Write(cards,reward,536,490,528,23,15,Gold);
         string gate=active?"Equipped   ·   "+j.ReleaseTitle:j.SchoolRequirement(school);
-        if(!available && school.Gate>0 && !j.ReleaseUnlocked)
-            gate=$"{j.FirstRelease}   +   {Journey.GuardianAt(school.Gate-1)}"+(school.Name=="Broken Glove"?" + Final Form":school.Name=="Black Antlers"?" + Segunda Etapa":"");
         Write(cards,gate,536,529,528,30,17,tint);
+        if(!available)Write(cards,pinned?"Pinned · J shows the exact requirements and next step.":"Pin goal, then J to see all requirements.",536,555,528,19,14,Faint);
 
         Act(cards,trySchool==null?"Solo practice only":"Try at Mirror Lake",513,597,206,49,()=>trySchool?.Invoke(chosen),true,trySchool==null);
         if(active)
@@ -111,6 +154,17 @@ internal partial class PathBook
             Act(cards,!available?"Locked":busy()?"In combat":"Equip",894,597,194,49,()=>Equip(chosen),disabled:!available||busy());
         }
         string note=busy()?"Finish combat and end release to change schools.":
+            twin && trySchool==null?"Party uses original Zangetsu / Tensa. Solo twin choice is retained.":
+            twin && !j.TwinZangetsuUnlocked?"Earn Bankai + master Zangetsu on a live foe to unlock solo twin.":
+            twin && j.DemiHollowSelected?"Demi: live counter → V → paired finale → V for reforged Bankai (solo).":
+            twin && j.TwinZangetsuSelected?"Twin: first pair +15 SP and step. Choose Demi for reforged Bankai.":
+            twin?"Original Shikai → early Bankai. Select Twin or Demi above.":
+            rime && trySchool==null?"Party: ordinary Daiguren. Solo completion choice retained.":
+            rime && !j.RimeCompletionUnlocked?"Earn Bankai + master Hyōrinmaru on a live foe to unlock.":
+            rime? "Solo: V after 6s; first aerial pair briefly holds a normal foe.":
+            renji && trySchool==null?"Party: true Sōō (+25% damage). Solo Hihiō choice is retained.":
+            renji && !j.LegacyZabimaruUnlocked?"Earn Bankai + master Zabimaru on a live foe to unlock solo recall.":
+            renji?"Sōō: +25% damage / Hihiō (solo): +15%, +12 SP on live ground finisher.":
             active?$"Opener   {j.KeyForArt(11)}     /     V + finale   {j.KeyForArt(12)}     /     F1 to rebind":
             "Practice uses a level 6 copy. Your character and story stay intact.";
         Write(cards,note,514,653,575,24,15,Faint);

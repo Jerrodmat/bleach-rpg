@@ -6,6 +6,8 @@ internal sealed partial class Actor
 {
     // Changes below the eye sockets, in local head space. The hairline,
     // temples and ear anchors stay common to all forms of a character.
+    internal static bool HeroPortraitV3Enabled=OS.GetCmdlineUserArgs().Contains("hero-portrait-v3");
+    readonly bool heroPortraitV3;
     readonly record struct FaceShape(float Cheek, float Jaw, float Chin, float Length, float Bridge)
     {
         public static FaceShape For(int form, bool female) => (form, female) switch {
@@ -66,14 +68,19 @@ internal sealed partial class Actor
     // Bind a face and its drawing surface together so a different form
     // cannot inherit the previous model's eyelid or lip projection.
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> Faces=[];
+    static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroFaces=[];
+    static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroPortraitFaces=[];
 
     (Mesh? Skull,FaceSurface? Surface) HeadForForm(ShaderMaterial skin){
-        var shape=FaceShape.For(race,female);
+        // Broader mandibular plane and less needle-like lower face.
+        // All positive-Y temple, crown and eye/ear rig anchors remain.
+        var shape=heroPortraitV3?new FaceShape(-.03f,-.09f,-.15f,.016f,.012f):FaceShape.For(race,female);
         skin.SetShaderParameter("face_shape",new Vector3(shape.Jaw,shape.Length,shape.Bridge));
-        if(Faces.TryGetValue((race,female),out var cached))return cached;
-        if(Sculpt(female?"FemaleHead":"MaleHead") is not Mesh source)return (null,null);
+        var cache=heroPortraitV3?HeroPortraitFaces:heroAtelier2?HeroFaces:Faces;
+        if(cache.TryGetValue((race,female),out var cached))return cached;
+        if((HeroAtelierMesh("MaleHead")??Sculpt(female?"FemaleHead":"MaleHead")) is not Mesh source)return (null,null);
         var skull=shape.FitSkull(source);
         var surface=new FaceSurface(skull).Index();
-        return Faces[(race,female)]=(skull,surface);
+        return cache[(race,female)]=(skull,surface);
     }
 }

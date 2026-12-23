@@ -14,12 +14,13 @@ public partial class WorldArt
             NochesWing(column);
             return;
         }
-        NochesGate(0,-112,22);
+        bool entrance=NochesEntranceArt.Enabled;
+        NochesGate(0,-112,22,entrance);
         for(int s=-1;s<=1;s+=2)
         {
             NochesWall(s*37,-112,54,23);
-            NochesTower(24*s,-111,8.3f,43);
-            NochesTower(56*s,-109,6.9f,32);
+            NochesTower(24*s,-111,8.3f,43,entrance);
+            NochesTower(56*s,-109,6.9f,32,entrance);
             NochesTower(40*s,-167,12.6f,74);
             NochesTower(56*s,-148,6,44);
             NochesWall(s*37,-188,54,26);
@@ -37,6 +38,8 @@ public partial class WorldArt
         }
         NochesGate(0,-188,24);
         PaleCourt();
+        if(entrance)NochesEntranceArt.Build(_solid,HuecoBoneArt?HuecoBoneStone():new StandardMaterial3D{
+            VertexColorUseAsAlbedo=true,Roughness=.89f},HmIvory,HmIce,HmDusk,HmVoid,HmLight);
     }
 
     private void NochesWing(int s)
@@ -120,8 +123,16 @@ public partial class WorldArt
         }
     }
 
-    private void NochesGate(float x,float z,float h)
+    private void NochesGate(float x,float z,float h,bool entrance=false)
     {
+        if(entrance)
+        {
+            // Exact previous solid lintel and the two jambs in the same
+            // authored order. The sculpted facade owns no collision.
+            Collider(new(x,h-1.62f,z),new(20,3.26f,5));
+            for(int s=-1;s<=1;s+=2)Collider(new(x+s*10.96f,7.4f,z),new(1.8f,14.8f,7.3f));
+            return;
+        }
         Box(x,h-1.62f,z,20,3.26f,5,HmIvory,true);
         Box(x,h-.92f,z,20,1.15f,5.11f,HmDusk);
         Box(x,h-.27f,z,20,.64f,5.85f,HmIvory);
@@ -143,22 +154,29 @@ public partial class WorldArt
         Piece(7,new(x,h-2.53f,z),new(1.49f,1.49f,6.38f),HmLight,new Basis(Vector3.Back,Mathf.Pi/4));
     }
 
-    private void NochesTower(float x,float z,float radius,float h)
+    private void NochesTower(float x,float z,float radius,float h,bool entrance=false)
     {
+        void Solid()=>_solid.AddChild(new CollisionShape3D{
+            Shape=new CylinderShape3D{Radius=radius*.951f,Height=h+.55f},
+            Position=new(x,(h+.55f)*.5f,z)});
+        if(entrance){Solid();return;}
         // Broad faceted drum, dark recessed crown and an eccentric needle.
         void Drum(float y,float length,float r,string tone) =>
             Line(new(x,y,z),new(x,y+length,z),r*2,tone);
-        Drum(0,h*.81f,radius,HmIvory);
+        // The two entrance drums are the clearest pale silhouettes. Lower
+        // the value of the outer wings and distant court towers instead of
+        // repeating identical luminous white cylinders to the horizon.
+        string plaster=HuecoBoneArt && z<-145?"c4c1be":
+            HuecoBoneArt && Math.Abs(x)>65?"d4d1cf":HmIvory;
+        Drum(0,h*.81f,radius,plaster);
         Drum(h*.81f,h*.085f,radius*.91f,HmVoid);
-        Drum(h*.895f,h*.105f,radius*1.025f,HmIvory);
+        Drum(h*.895f,h*.105f,radius*1.025f,plaster);
         Drum(h*.04f,1.8f,radius*1.028f,HmIce);
         Drum(h*.79f,.63f,radius*1.053f,HmIce);
         Drum(h-.67f,.79f,radius*1.04f,HmDusk);
-        Drum(h,.38f,radius*1.049f,HmIvory);
+        Drum(h,.38f,radius*1.049f,plaster);
         Drum(h+.38f,.21f,radius*.8f,HmVoid);
-        _solid.AddChild(new CollisionShape3D{
-            Shape=new CylinderShape3D{Radius=radius*.951f,Height=h+.55f},
-            Position=new(x,(h+.55f)*.5f,z)});
+        Solid();
         for(int i=0;i<10;i++)
         {
             float a=i*Mathf.Tau/10;

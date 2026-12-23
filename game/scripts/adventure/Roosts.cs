@@ -24,6 +24,28 @@ public partial class Expedition
             (j.Realm==index/2?"  "+BearingTo(RoostSites[index]):"");
     }
 
+    // The player explicitly chooses a locked skill in F1. Local sites use
+    // their authored coordinates; an accessible other realm uses the actual
+    // current realm gate, never a coordinate from a different world.
+    bool TrackRoost(int index)
+    {
+        if(duel)return false;
+        var action=j.RoostRoute(index);
+        if(action==RoostRouteAction.Here)
+        {SetTownPin("Roost · "+j.TechniqueName(5+index),RoostSites[index]);return true;}
+        if(action==RoostRouteAction.RealmGate)
+        {SetTownPin("Realm gate · "+Journey.RealmLabel(index/2),gatePos);return true;}
+        return false;
+    }
+
+    int PinnedRoostIndex()
+    {
+        if(townPin is not {} pin || j.OpeningActive)return -1;
+        for(int index=2*j.Realm;index<2*j.Realm+2;index++)
+            if(!j.FoundRoost(index)&&pin.Point==RoostSites[index])return index;
+        return -1;
+    }
+
     void BuildRoosts()
     {
         follower=null; // Previous world and its local companion retire together.
@@ -74,6 +96,10 @@ public partial class Expedition
         int index=NearbyRoost();
         bool first=!j.HasCompanion(j.Realm+1);
         if(!j.DiscoverRoost(index))return false;
+        // Normally the existing proximity check clears the pin first. If E
+        // was pressed at the outer edge of its range, discovery completes
+        // that same explicit destination, not any other player pin.
+        if(townPin is {} pin&&pin.Point==RoostSites[index])townPin=null;
         SetRoostState(index);
         Pulse(RoostSites[index],2.6f,RoostColor);
         audio.Play(AnimeSfxKind.KidoChime);

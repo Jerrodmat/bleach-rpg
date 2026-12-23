@@ -50,7 +50,7 @@ public partial class Expedition
                     wing.Scale = new(1, 1, .1f);
                     ContractPart(wing, new SphereMesh { Radius = .16f, Height = .88f }, ink, new(0, .07f, 0));
                 }
-                f.Tether = ContractPart(actor.Root, new BoxMesh(), light, default);
+                f.Tether = ContractPart(actor.Root, new BoxMesh(), Glow(color), default);
                 f.Tether.TopLevel = true;
                 f.Tether.Hide();
                 f.TetherRange = ContractPart(actor.Root, new TorusMesh {
@@ -74,9 +74,11 @@ public partial class Expedition
                 }, ink, default);
                 signal.TopLevel = true;
                 signal.GlobalTransform = new(Basis.Identity, f.Signal + Vector3.Up);
-                ContractPart(signal, new SphereMesh { Radius = .25f, Height = .5f }, Glow(cyan), Vector3.Up);
-                ContractPart(signal, new TorusMesh { InnerRadius = .88f, OuterRadius = .95f }, Glow(cyan), Vector3.Down * .93f);
-                Actor.Label(signal, "BAIT CHARGE", 1.6f, cyan);
+                f.SignalPaint=Glow(cyan);
+                ContractPart(signal, new SphereMesh { Radius = .25f, Height = .5f }, f.SignalPaint, Vector3.Up);
+                ContractPart(signal, new TorusMesh { InnerRadius = .88f, OuterRadius = .95f }, f.SignalPaint, Vector3.Down * .93f);
+                f.SignalText=Actor.Label(signal, "BAIT CHARGE", 1.6f, cyan);
+                UpdateConductorSignal(f);
                 break;
             case 4 or 5 or 7:
                 var staff = ContractPart(upper, new CylinderMesh {
@@ -96,15 +98,69 @@ public partial class Expedition
                 break;
             case 10 or 11:
                 for (int i = -1; i <= 1; i++)
-                    ContractPart(upper, new PrismMesh { Size = new(.21f, i == 0 ? 1.23f : .91f, .24f) },
+                {
+                    var spire=ContractPart(upper, new PrismMesh { Size = new(.21f, i == 0 ? 1.23f : .91f, .24f) },
                         light, new(i * .41f, f.ContractKind == 11 ? 1.05f : .82f, .36f), -i * 20);
+                    if(f.ContractKind==11 && i==0)f.CrownSpire=spire;
+                }
+                if(f.ContractKind==11)
+                {
+                    // Actual central crown joint, not another floating marker.
+                    // The two short split stumps remain through recovery and
+                    // are refilled when the next authored tell starts.
+                    f.CrownFracture=new Node3D{Name="SaltCrown_Fracture",Position=new(0,.44f,.36f)};
+                    upper.AddChild(f.CrownFracture);
+                    ContractPart(f.CrownFracture,new PrismMesh{Size=new(.12f,.32f,.22f)},light,new(-.045f,.15f,0),-17);
+                    ContractPart(f.CrownFracture,new PrismMesh{Size=new(.11f,.22f,.18f)},light,new(.052f,.11f,0),24);
+                    ContractPart(f.CrownFracture,new PrismMesh{Size=new(.04f,.17f,.08f)},ink,new(.005f,.11f,.018f),11);
+                    UpdateSaltCrownSpire(f);
+                }
                 break;
         }
+    }
+
+    static void UpdateSaltCrownSpire(Foe f)
+    {
+        if(f.CrownSpire==null||f.CrownFracture==null)return;
+        f.CrownSpire.Visible=!f.Broken;
+        f.CrownFracture.Visible=f.Broken;
+    }
+
+    // The Conductor has signal-bait counterplay, not the heavy-interrupt
+    // target used by the banner and spire guardians. Idle/echo/exposed
+    // labels update normally; only evaluate a first locked lane when its
+    // existing start/snapshot actually commits, not on every physics tick.
+    void UpdateConductorSignal(Foe f,bool committed=false)
+    {
+        if(f.SignalText==null||f.SignalPaint==null)return;
+        string text;Color tone;
+        if(f.Exposed){text="SIGNAL GROUNDED · OPEN";tone=cyan;}
+        else if(f.Windup>0&&f.SecondBeat){text="ECHO · NO BAIT";tone=new("d49aff");}
+        else if(f.Windup>0)
+        {
+            if(!committed)return;
+            // The lane starts at the locked takeoff; derive it from the
+            // existing replicated center/heading rather than a guest's
+            // interpolated actor position. No new network bit is needed.
+            var dir=Vector3.Forward.Rotated(Vector3.Up,f.ContractHeading);
+            var start=Guest?f.ContractCenter-dir*(f.Pattern.Depth-.5f):f.A.Pos;
+            if(start.DistanceSquaredTo(f.Signal)<=4)
+            {text="TOO CLOSE · DODGE";tone=new("ef986e");}
+            else if(SignalCanCatch(f,start)){text="SIGNAL IN LINE";tone=cyan;}
+            else{text="LINE LOCKED · DODGE";tone=new("ef986e");}
+        }
+        else if(f.A.Pos.DistanceSquaredTo(f.Signal)<=4)
+        {text="LEAD IT AWAY";tone=new("ef986e");}
+        else{text="BAIT CHARGE";tone=new("ffcd68");}
+        f.SignalText.Text=text;f.SignalText.Modulate=tone;
+        f.SignalPaint.AlbedoColor=f.SignalPaint.Emission=tone;
     }
 
     void UpdateContractStyle(Foe f)
     {
         if (f.Banner != null) f.Banner.Visible = !f.Broken;
+        UpdateSaltCrownSpire(f);
+        UpdateConductorSignal(f);
         f.A.Tag.Text = f.Windup > 0 ? ContractCall(f) : f.Exposed ? "EXPOSED   +25%" : FoeName(f);
         if (f.Tether == null || f.TetherRange == null) return;
         f.TetherRange.Visible = !f.TetherMuted;
@@ -115,6 +171,11 @@ public partial class Expedition
         var basis = Basis.LookingAt(axis, Mathf.Abs(axis.Normalized().Y) > .99f ? Vector3.Right : Vector3.Up);
         f.Tether.GlobalTransform = new(basis, f.A.Pos + axis * .5f + Vector3.Up * 1.15f);
         f.Tether.Scale = new(.05f, .05f, axis.Length());
+        // Only this private line changes tint; wing/range materials retain
+        // their original appearance. Party lines keep the original mint.
+        var line=(StandardMaterial3D)f.Tether.MaterialOverride;
+        var tone=ChimeSolo(f)&&ChimeLinkProgress.Strained(axis.LengthSquared())?new Color("ffcc80"):new Color("73ffd3");
+        line.AlbedoColor=line.Emission=tone;
         f.Tether.Show();
     }
 
@@ -128,15 +189,16 @@ public partial class Expedition
         if (f.SecondBeat != second || remaining <= 0 || duration <= 0) ClearWarning(f);
         f.SecondBeat = second;
         f.Broken = (flags & 2) != 0;
+        UpdateSaltCrownSpire(f);
         f.TetherMuted = (flags & 4) != 0;
         f.Exposed = (flags & 8) != 0;
-        if (remaining <= 0 || duration <= 0) return;
+        if (remaining <= 0 || duration <= 0){UpdateConductorSignal(f);return;}
         f.ContractCenter = center;
         f.ContractHeading = heading;
         f.Windup = remaining;
         f.Duration = duration;
         if (f.Warning == null) PaintContract(f);
-        else UpdateContractPaint(f);
+        else{UpdateContractPaint(f);UpdateConductorSignal(f,true);}
     }
 
     void TickContractReplica(Foe f) => UpdateContractStyle(f);
@@ -148,12 +210,15 @@ public partial class Expedition
         material.SetShaderParameter("extent", new Vector2(width, depth));
         material.SetShaderParameter("lane", f.Pattern.Lane);
         material.SetShaderParameter("echo", f.SecondBeat);
+        material.SetShaderParameter("burrow",f.ContractKind==10);
         f.Warning = new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(width * 2, depth * 2) }, MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         worldActors.AddChild(f.Warning);
         UpdateContractPaint(f);
+        PaintBruteHinge(f);
+        UpdateConductorSignal(f,true);
         audio.Play(AnimeSfxKind.KidoChime, f.SecondBeat ? 1.3f : .88f, -10);
     }
 
@@ -165,7 +230,9 @@ public partial class Expedition
         var paint = (ShaderMaterial)f.Warning.MaterialOverride;
         paint.SetShaderParameter("progress", 1 - f.Windup / f.Duration);
         paint.SetShaderParameter("gap", f.Broken && f.ContractKind == 11);
-        paint.SetShaderParameter("interruptible", f.ContractGuardian && !f.SecondBeat && !f.Broken);
+        // Only banner/spire have the existing heavy-hit interrupt. The
+        // Conductor's signal bait is represented by its own real marker.
+        paint.SetShaderParameter("interruptible", f.ContractKind is 7 or 11 && !f.SecondBeat && !f.Broken);
     }
 
     readonly Shader contractShader = new() { Code = """
@@ -175,6 +242,7 @@ public partial class Expedition
         uniform bool gap;
         uniform bool echo;
         uniform bool interruptible;
+        uniform bool burrow;
         uniform vec2 extent;
         uniform float progress;
         varying vec2 p;
@@ -189,6 +257,18 @@ public partial class Expedition
             vec3 base = echo ? vec3(.7,.09,1.) : vec3(1.,.09,.02);
             ALBEDO = safe ? vec3(.1,1.,.84) : mix(base, vec3(1.,.79,.32), line);
             ALPHA = safe ? .25 : min(.95, .21 + progress * .26 + line * .62);
+            if (burrow) {
+                // The old filled red disc and its border remain. Two pale,
+                // broken soil ridges converge WITHIN that exact disc only;
+                // nothing outside the authoritative circle is painted.
+                float travel = mix(.82,.015,clamp(progress,0.,1.));
+                float jag = .045*sin(p.y*17.) + .018*sin(p.y*39.);
+                float ridge = 1. - smoothstep(.025,.075,abs(abs(p.x)-travel-jag));
+                float vein = 1. - smoothstep(.008,.024,abs(abs(p.x)-travel-jag));
+                ALBEDO = mix(ALBEDO,vec3(.98,.78,.46),ridge*.72);
+                ALBEDO = mix(ALBEDO,vec3(1.,.96,.82),vein);
+                ALPHA = min(.95,max(ALPHA,.82*ridge));
+            }
             vec2 local = p * extent - vec2(0.,lane ? extent.y - .5 : 0.);
             if (interruptible && abs(length(local) - 1.45) < .07 && min(abs(local.x),abs(local.y)) > .22) {
                 ALBEDO = vec3(.98,.96,.74);

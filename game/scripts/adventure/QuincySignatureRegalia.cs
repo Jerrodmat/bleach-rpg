@@ -63,6 +63,17 @@ internal sealed partial class ReleaseRegalia
             }
         }
         bow.Mount(weapon);
+        if(royal&&stage>0)ShowAlmightyEyes(stage==3);
+        if(royal && stage==3)
+        {
+            RoyalTorrentMantle();
+            return; // fitted royal peak replaces detached wing / halo ornaments
+        }
+        if(!royal && stage==3)
+        {
+            UryuPeakRegalia();
+            return;
+        }
 
         if(stage==0)
         {

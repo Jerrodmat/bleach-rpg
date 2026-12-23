@@ -29,6 +29,8 @@ internal sealed record SchoolPlay(string Name,Footing Footing,Area Opener,Area F
     {
         Trick.Quickdraw=>"Basic hit cuts 1 s from opener",
         Trick.Parry=>"Perfect defense cuts 3 s from ultimate",
+        Trick.Recall when Name=="Still Mirror"=>"Return up to 6 m · solo Shikai can mislead one ordinary patrol",
+        Trick.Recall when Name=="Polar Shift"=>"Return up to 6 m · solo V: opt to return part of marked wound",
         Trick.Recall=>"Return up to 6 m toward your start",
         Trick.Feint=>"Evade to the side",
         Trick.Snare=>"Bind one ordinary foe within 12 m",

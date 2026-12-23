@@ -36,7 +36,7 @@ public partial class Expedition
             model.VerticalSpeed=velocity.Y;
             model.LocalMotion=Flat(velocity).Rotated(Vector3.Up,-m.Facing);
             model.Dashing=m.Sprinting;model.InAir=m.Air;
-            model.AdvanceRelease(dt);
+            TickReplicaRelease(m,dt);
             model.Pose(partyClock,dt,Flat(delta).LengthSquared()>.012f,m.Guarding);
             Follow(ref m.Follower,m.Companion,partyStage,model.Pos,m.Facing,m.Hidden,dt);
         }
@@ -76,6 +76,46 @@ public partial class Expedition
             if(peer!=1&&peer!=id)RpcId(peer,nameof(PartyMotion),id,j.Realm,m.Position,m.Facing,m.Hp,m.MaxHp,flags,attack);
     }
 
+    // Only the remote presentation clock is extrapolated; the player and
+    // host combat still use their original authoritative ReleaseState.
+    void ApplyReplicaRelease(PartyMember m,int flags)
+    {
+        var model=m.Model!;
+        var aura=m.Spirit!;
+        bool active=(flags&16)!=0;
+        aura.Visible=!m.Hidden;
+        aura.Scale=Vector3.One*(m.Form==4 && active?1.35f:1);
+        aura.InRelease(active);
+        if(active && !m.Hidden && m.Form is >=1 and <=5)
+        {
+            var visual=ReleaseVisual.Read(m.Form,flags,out float age);
+            m.ReleaseClock.Renew(partyClock,age);
+            if(model.RegaliaFx is not {Ending:false} fx || fx.Visual!=visual)
+                model.WearRelease(visual,age);
+            else if(visual.At(age)!=fx.Stage)fx.Change(age);
+        }
+        else
+        {
+            m.ReleaseClock.Clear();
+            if(m.Hidden)model.ClearRelease();
+            else model.RegaliaFx?.Fold();
+        }
+    }
+
+    void TickReplicaRelease(PartyMember m,float dt)
+    {
+        // Losing the last unreliable movement sample cannot leave a
+        // released weapon/aura forever. A later valid active sample
+        // can still renew the existing stage or start a fresh one.
+        if(m.ReleaseClock.Expire(partyClock))
+        {
+            m.Model!.RegaliaFx?.Fold();
+            m.Spirit!.Scale=Vector3.One;
+            m.Spirit.InRelease(false);
+        }
+        m.Model!.AdvanceRelease(dt);
+    }
+
     [Rpc(MultiplayerApi.RpcMode.AnyPeer,TransferMode=MultiplayerPeer.TransferModeEnum.Unreliable)]
     void PartyMotion(long id,int realm,Vector3 pos,float angle,float hp,float max,int flags,int attack)
     {
@@ -93,21 +133,10 @@ public partial class Expedition
         // with the airborne pose denotes sustained flight.
         model.Flying=m.Air && (flags&512)!=0;
         model.Rig.ReishiFootholdDisc.Visible=!m.Air && (flags&512)!=0;
-        m.Spirit!.Visible=!m.Hidden;
-        m.Spirit.Scale=Vector3.One*(m.Form==4 && (flags&16)!=0?1.35f:1);
-        m.Spirit.InRelease((flags&16)!=0);
-        if((flags&16)!=0 && !m.Hidden && m.Form is >=1 and <=5)
-        {
-            var visual=ReleaseVisual.Read(m.Form,flags,out float age);
-            if(model.RegaliaFx is not {Ending:false} fx || fx.Visual!=visual)
-                model.WearRelease(visual,age);
-            else if(visual.At(age)!=fx.Stage)fx.Change(age);
-        }
-        else if(m.Hidden)model.ClearRelease();
-        else model.RegaliaFx?.Fold();
+        ApplyReplicaRelease(m,flags);
         if(attack!=m.Attack){
             if(attack is >=1 and <=3)model.BeginStrike(attack,m.Air);
-            if(attack>=4){model.StrikeStep=0;model.Skill=attack-3;model.Swing=.34f;m.Spirit.Burst();}
+            if(attack>=4){model.StrikeStep=0;model.Skill=attack-3;model.Swing=.34f;m.Spirit!.Burst();}
             m.Attack=attack;
         }
         if(OnlineHost){

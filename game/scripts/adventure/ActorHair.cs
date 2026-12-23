@@ -7,14 +7,16 @@ internal sealed partial class Actor
     bool SculptedHair(int style,Material hair,Material sheen,Material cloth,Material metal)
     {
         string id=$"Hair{style:D2}";
-        if(Sculpt(id+"Crown") is not Mesh crown ||
-           Sculpt(id+"Back") is not Mesh back ||
+        if((HeroAtelierMesh(id+"Crown")??Sculpt(id+"Crown")) is not Mesh crown ||
+           (HeroAtelierMesh(id+"Back")??Sculpt(id+"Back")) is not Mesh back ||
            Sculpt(id+"Glint") is not Mesh glint)return false;
 
         bool hero=race==1&&style==12;
-        if(hero)glint=ReaperGale();
-        crownLocks=Part(head,hair,FittedLocks(style,crown,false),default);
-        forelock=Part(head,hero?hair:sheen,FittedLocks(hero?style+1000:style,glint,true),default);
+        if(hero)glint=ReaperGale(heroPortraitV3); // Original optional Gale silhouette.
+        if(hair is ShaderMaterial hairPaint)ApplyHeroPaint(hairPaint,2);
+        if(sheen is ShaderMaterial sheenPaint)ApplyHeroPaint(sheenPaint,2);
+        crownLocks=Part(head,hair,FittedLocks(heroAtelier2?style+2000:style,crown,false),default);
+        forelock=Part(head,hero?hair:sheen,FittedLocks(heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
         if(hero && hair is ShaderMaterial ink)ink.NextPass=Stroke(1.16f);
         Part(fringe,hair,back,default).Name="Nape";
         if(style is 1 or 8 or 10)TieHair(style,hair,cloth,metal);
@@ -30,10 +32,11 @@ internal sealed partial class Actor
     // Art benchmark: wider, sharply tapered drawn locks over the old Gale
     // crown. Keep them on the existing head/face and blend-shape pipeline.
     // All strokes and the five-point cross-sections are original geometry.
-    static ArrayMesh? reaperGale;
-    static Mesh ReaperGale()
+    static ArrayMesh? reaperGale, protagonistGale;
+    static Mesh ReaperGale(bool portraitV3=false)
     {
-        if(reaperGale!=null && GodotObject.IsInstanceValid(reaperGale))return reaperGale;
+        var cached=portraitV3?protagonistGale:reaperGale;
+        if(cached!=null && GodotObject.IsInstanceValid(cached))return cached;
         using var st=new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
@@ -59,6 +62,39 @@ internal sealed partial class Actor
                     if(b[i]!=b[k])Triangle(a[k],b[k],b[i]);
                 }
             }
+        }
+        if(portraitV3)
+        {
+            // Shorter, rear-swept major crest. Keep the same seven lock
+            // paths and cross-section topology; existing hair blend keys,
+            // actual skull-space shadow and neck motion remain authoritative.
+            Lock((new(-0.076f,0.264f,-0.065f),0.019f,0.012f),
+                 (new(-0.105f,0.215f,-0.172f),0.064f,0.028f),
+                 (new(-0.152f,0.086f,-0.217f),0.032f,0.018f),
+                 (new(-0.17f,-0.07f,-0.192f),0f,0f));
+            Lock((new(-0.043f,0.277f,-0.037f),0.026f,0.015f),
+                 (new(-0.03f,0.213f,-0.215f),0.072f,0.032f),
+                 (new(0.041f,0.124f,-0.263f),0.038f,0.019f),
+                 (new(0.049f,0.047f,-0.237f),0f,0f));
+            Lock((new(0.021f,0.286f,-0.031f),0.019f,0.012f),
+                 (new(0.073f,0.227f,-0.206f),0.059f,0.025f),
+                 (new(0.135f,0.154f,-0.226f),0.047f,0.02f),
+                 (new(0.198f,0.086f,-0.185f),0f,0f));
+            Lock((new(0.07f,0.249f,0.006f),0.026f,0.017f),
+                 (new(0.143f,0.186f,-0.13f),0.054f,0.023f),
+                 (new(0.187f,0.068f,-0.149f),0.035f,0.018f),
+                 (new(0.188f,-0.048f,-0.14f),0f,0f));
+            Lock((new(-0.072f,0.217f,0.025f),0.047f,0.033f),
+                 (new(-0.124f,0.28f,0.066f),0.061f,0.032f),
+                 (new(-0.191f,0.323f,0.143f),0f,0f));
+            Lock((new(-0.006f,0.229f,0.071f),0.059f,0.04f),
+                 (new(0.016f,0.3f,0.092f),0.06f,0.034f),
+                 (new(0.058f,0.356f,0.22f),0f,0f));
+            Lock((new(0.056f,0.225f,0.085f),0.049f,0.029f),
+                 (new(0.139f,0.281f,0.137f),0.055f,0.029f),
+                 (new(0.215f,0.315f,0.219f),0f,0f));
+            st.GenerateNormals();
+            return protagonistGale=st.Commit();
         }
         // Long asymmetrical strokes follow a deliberate side part. Do not hide
         // the eyes: center forelock ends above/between the inner brow lines.

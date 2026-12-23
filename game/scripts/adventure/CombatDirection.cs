@@ -10,8 +10,31 @@ public partial class Expedition
     float defendedAt=-10,counterAt=-10,impactAt=-10,impactWeight,panSide=1;
     Vector3 subject,framing;
     float lensYaw,lensPitch,lensRoll,dolly=1;
+    // Negative is disarmed; only a successful local V activation arms it.
+    float releaseRevealPower=-1,releaseRevealAt;
     float lockRise,lockPitch,lockDistance;
+    CombatCameraArm combatArm;
     ColorRect? speedLines;
+    // Vendored MIT REEBOO one-shot particles. Only confirmed heavy contacts and
+    // counters use these; camera-off mode keeps the simpler original brushwork.
+    PackedScene? contactSpark;
+    readonly List<Node3D> liveContactSparks = new();
+
+    void StrongContactSpark(Vector3 point,bool counter)
+    {
+        if(!cinematic)return;
+        liveContactSparks.RemoveAll(node=>!GodotObject.IsInstanceValid(node)||node.IsQueuedForDeletion());
+        if(liveContactSparks.Count>=8)return;
+        contactSpark??=GD.Load<PackedScene>("res://addons/reeboo_vfx/effects/hit_spark.tscn");
+        if(contactSpark==null)return;
+        var effect=contactSpark.Instantiate<Node3D>();
+        effect.Position=point;
+        effect.Scale=Vector3.One*(counter?.55f:.43f);
+        var flash=effect.GetNodeOrNull<OmniLight3D>("Light");
+        if(flash!=null){flash.LightEnergy=counter?1.4f:.75f;flash.OmniRange=2.2f;}
+        liveContactSparks.Add(effect);
+        worldActors.AddChild(effect);
+    }
 
     void ReadPreferences(){
         var settings=new ConfigFile();
@@ -55,8 +78,19 @@ public partial class Expedition
         defendedAt=counterAt=impactAt=-10;
         kick=impactWeight=lensYaw=lensPitch=lensRoll=0;
         dolly=1;framing=Vector3.Zero;
+        releaseRevealPower=-1;
         lockRise=lockPitch=lockDistance=0;
+        warningCameraWeight=0;
+        combatArm.Reset();
         speedLines?.Hide();
+    }
+
+    // Do not call this from ShowRegalia: refits, snapshot hydration and remote
+    // wear operations are not new local transformations.
+    void CueReleaseCamera(float ageOffset=0)
+    {
+        releaseRevealPower=cinematic?CurrentVisual.BurstPower:-1f;
+        releaseRevealAt=ageOffset;
     }
 
     void EvadeCue(Vector3 dodgeDirection){
@@ -86,9 +120,12 @@ public partial class Expedition
         if(enemy!=null)player.Root.Rotation=Vector3.Up*Facing(subject-body.Position);
     }
 
-    void ImpactCue(Vector3 point,int slot){
+    void ImpactCue(Vector3 point,int slot,bool pairedSchool=false){
         bool counter=slot==0&&flow.Countering;
-        bool heavy=slot==4||slot==0&&flow.Step==3;
+        // School arts only borrow Shot/Wave animation slots. Their actually
+        // qualified paired finale deserves the existing strong contact envelope.
+        // This is presentation, never the displacement/interrupting heavy flag.
+        bool heavy=pairedSchool||slot==4||slot==0&&flow.Step==3;
         impactAt=time;
         impactWeight=counter?1:heavy?.62f:.22f;
         if(!counter)panSide=flow.Step==2?-1:1;
@@ -96,6 +133,7 @@ public partial class Expedition
             var dir=Flat(point-body.Position).Normalized();
             if(dir==Vector3.Zero)dir=Forward;
             Accent(point,dir,SpiritTone,Form,counter?3:2);
+            StrongContactSpark(point,counter);
             if(counter){
                 audio.Play(AnimeSfxKind.HitImpact,.64f,-4);
                 player.Impact(true);
@@ -124,6 +162,18 @@ public partial class Expedition
         tilt+=lockPitch;
     }
 
+    // Collision return is independent of scripted dolly, lock or mouse aim.
+    // Use the same authoritative ray as before; delay only re-extension.
+    void PlaceCombatCamera(Vector3 aim,Vector3 end,float dt)
+    {
+        using var ray=PhysicsRayQueryParameters3D.Create(aim,end,1,[body.GetRid()]);
+        using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        float desired=aim.DistanceTo(end);
+        float safe=hit.Count==0?desired:aim.DistanceTo(((Vector3)hit["position"]).Lerp(aim,.09f));
+        float distance=combatArm.Resolve(desired,safe,dt);
+        camera.Position=desired>.0001f?aim+(end-aim)*(distance/desired):aim;
+    }
+
     Vector3 FrameCombat(float dt,ref Vector3 aim,ref float tilt){
         if(panel!=null&&!duel)dt=0;
         FrameAltitude(dt,ref aim,ref tilt);
@@ -134,30 +184,41 @@ public partial class Expedition
         float slip=dodge>0?Mathf.Sin(Mathf.Pi*dodge/Footwork.Duration):0;
         float close=Mathf.Max(focus,attack);
         float mix=cinematic?1:0;
+        float warning=AdvanceWarningCamera(dt,close);
+        float spectacle=1-.72f*warning;
         float ease=1-Mathf.Exp(-dt*17);
         // Move to a three-quarter view so the two silhouettes stay distinct.
         float sideView=Participating ? Mathf.SmoothStep(0,.32f,time-exchange!.Start)*
             Mathf.SmoothStep(0,.35f,exchange.Path.Finish-(time-exchange.Start)) : 0;
         var lead=Participating ? Flat(exchange!.Enemy.A.Pos-body.Position)*.48f :
             Flat(subject-body.Position).LimitLength(3.6f)*(.31f*close);
-        framing=framing.Lerp(lead*mix,ease);
+        // Optional local framing for an otherwise depth-stacked explicit lock.
+        // Existing defense/release/altitude/action envelopes remain dominant.
+        float priority=Mathf.Max(warning,Mathf.Max(close,Mathf.Max(burst,Mathf.Max(slip,sideView))));
+        var composition=LockShot(aim,tilt,priority);
+        framing=framing.Lerp(lead*mix*spectacle+composition.Lead,ease);
         aim+=framing;
-        lensYaw=Mathf.Lerp(lensYaw,Mathf.Lerp(panSide*(.21f*focus+.43f*attack+.057f*slip),1.06f,sideView)*mix,ease);
-        lensPitch=Mathf.Lerp(lensPitch,(-.086f*focus+.075f*attack-.038f*slip)*mix,ease);
-        lensRoll=Mathf.Lerp(lensRoll,panSide*(.037f*slip-.049f*focus+.063f*burst)*mix,ease);
-        dolly=Mathf.Lerp(dolly,1+(-.14f*focus-.075f*attack+.05f*burst-.22f*sideView)*mix,ease);
+        lensYaw=Mathf.Lerp(lensYaw,Mathf.Lerp(panSide*(.21f*focus+.43f*attack+.057f*slip),1.06f,sideView)*mix*spectacle+composition.Yaw,ease);
+        lensPitch=Mathf.Lerp(lensPitch,(-.086f*focus+.075f*attack-.038f*slip)*mix*spectacle,ease);
+        lensRoll=Mathf.Lerp(lensRoll,panSide*(.037f*slip-.049f*focus+.063f*burst)*mix*spectacle,ease);
+        // Give the opening wings/weapon room during their actual unfold phase.
+        // Counter, dodge and exchange framing retain priority; the ordinary
+        // orbit, FOV, collision ray and mouse aim are not changed by this cue.
+        float reveal=ReleaseCameraProgress.Reveal(ReleaseAge-releaseRevealAt,releaseRevealPower,
+            cinematic && Released && !guard && !Participating,priority);
+        dolly=Mathf.Lerp(dolly,1+((-.14f*focus-.075f*attack+.05f*burst-.22f*sideView+reveal)*spectacle+.09f*warning)*mix,ease);
         float radius=zoom+bossView*3.1f;
         float framedDistance=radius*dolly+lockDistance;
         float floorAngle=Mathf.Asin(Mathf.Clamp((.3f-aim.Y)/framedDistance,-.94f,1));
         tilt=Mathf.Clamp(tilt+lensPitch,duel?-.16f:floorAngle,Flying?1.35f:1.1f);
         kick=Mathf.Max(0,kick-dt);
-        camera.HOffset=mix*panSide*.058f*burst*Mathf.Sin(hitAge*99);
-        camera.VOffset=mix*(kick*Mathf.Sin(kick*95)+.047f*burst*Mathf.Sin(hitAge*80));
+        camera.HOffset=mix*spectacle*panSide*.058f*burst*Mathf.Sin(hitAge*99);
+        camera.VOffset=mix*spectacle*(kick*Mathf.Sin(kick*95)+.047f*burst*Mathf.Sin(hitAge*80));
         float rush=Participating ? Mathf.SmoothStep(10,55,body.GetRealVelocity().Length()) :
             !duel&&Traveling?Mathf.SmoothStep(10,60,TravelSpeed):0;
-        float fov=62+mix*(7*slip-6*focus+3*attack+7*burst+9*rush);
+        float fov=62+mix*spectacle*(7*slip-6*focus+3*attack+7*burst+9*rush);
         camera.Fov=Mathf.Lerp(camera.Fov,fov,1-Mathf.Exp(-dt*21));
-        EdgeLines(mix*Mathf.Max(.31f*rush,Mathf.Max(.54f*slip,Mathf.Max(.36f*focus,burst))));
+        EdgeLines(mix*(1-.92f*warning)*Mathf.Max(.31f*rush,Mathf.Max(.54f*slip,Mathf.Max(.36f*focus,burst))));
         return new(framedDistance/radius,lensYaw,lensRoll);
     }
 

@@ -57,7 +57,8 @@ public partial class Expedition
         for(int road=0;road<walkers.Count;road++){
             var walker=walkers[road];
             var a=walker.Model;
-            var p=ResidentWalk.At(road,WorldTime);
+            var p=ResidentWalk.At(road,NameResidentTime(road,dt));
+            if(NameResidentPaused(road))p=p with{Direction=0};
             var axis=road==0?Vector3.Back:road==1?Vector3.Right:Vector3.Left;
             var shoulder=road==0?Vector3.Right:road==1?Vector3.Back:Vector3.Forward;
             Vector3 spot=new(p.X,0,p.Z);
@@ -147,6 +148,7 @@ public partial class Expedition
         };
         string title=person.Name+"   /   "+person.Work;
         var list=Menu(title,$"“{greeting}”\n\n{RoadNews()}");
+        OfferNameResident(list,road);
         Button(list,j.HeardResident(road)?"Hear the story again":"Listen to "+person.Name,()=>{
             string result=j.HearResident(road);
             if(result.Length>0)Progress(result);

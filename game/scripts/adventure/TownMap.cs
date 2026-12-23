@@ -6,6 +6,30 @@ public partial class Expedition
 {
     readonly record struct Destination(string Name,Vector3 Point);
     Destination? townPin;
+    readonly record struct PinApproach(Vector3 Point,string Hint);
+
+    // Only route the two existing roof quests via the physical west staircase.
+    // The selected destination remains the quest itself, not a temporary pin.
+    // No pathfinding, movement, quest credit or teleport is performed here.
+    PinApproach MapApproach(Destination selected)
+    {
+        var goal=selected.Point;
+        var p=body.Position;
+        if(j.Realm!=0 || Flying || AirWalking ||
+            (!goal.IsEqualApprox(SchoolChime) && (j.Route!=2 || !goal.IsEqualApprox(EchoSite))))
+            return new(goal,"");
+        const float x=-180.8f,startZ=-137f,run=19,rise=13;
+        // Roof and west landing are already on the upper walkable plane.
+        if(p.Y>=12.85f && p.X>=-182.65f && p.X<=-138.9f &&
+            p.Z>=-158.1f && p.Z<=-140.5f)return new(goal,"");
+        float stairY=rise*Mathf.Clamp((startZ-p.Z)/run,0,1);
+        bool onAscent=Mathf.Abs(p.X-x)<=1.45f && p.Z>=-156.8f && p.Z<=-135.3f &&
+            Mathf.Abs(p.Y-stairY)<=1.1f;
+        return onAscent
+            ? new(new Vector3(x,rise,-156.75f),"Climb the west stairs")
+            : new(new Vector3(x,0,-135.7f),"Go to the west stair entrance");
+    }
+
     float TownClock=>WorldTime+(Online?0:world.LocalTimeOffset);
     static readonly Vector3 RiverLookout=new(256,0,6);
     string DistrictLabel(Vector3 point)
@@ -64,17 +88,29 @@ public partial class Expedition
     void ShowDistrictMap(bool fields)
     {
         if(duel)return;
+        // Reuse the actual resolved HUD destination, not a second quest
+        // selector. No explicit pin or quest state gets changed by opening Z.
+        if(!j.OpeningActive&&!inDojo)UpdateStoryObjective();
+        bool circuit=!fields&&courseGate!=null&&!j.OpeningActive;
+        int roostPin=PinnedRoostIndex();
+        // An explicit green pin survives a circuit. The actual live gold
+        // gate remains visible beside it until the circuit ends or cancels.
+        Vector3? mapObjective=!fields&&(townPin==null||circuit)&&!j.OpeningActive?trackedMapGoal:null;
         bool town=j.Realm==0;
         bool society=j.Realm==1;
+        var passage=!fields?AftermathPassageStop():null;
         var trail=RealmVisits.For(j.Realm);
         string title=town?"Karakura Town":society?"Soul Society":"Hueco Mundo";
+        // Switching map mode or clearing a pin replaces the current panel in
+        // the same callback. Its reserved Z-toggle name must be vacated first.
+        if(panel?.Name=="KarakuraMap")panel.Name="RetiringKarakuraMap";
         Close();
         Input.MouseMode=Input.MouseModeEnum.Visible;
         var shade=new ColorRect{Color=new("050d18db"),Name="KarakuraMap"};
         panel=shade;
         menus.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var sheet=new Control{Size=new(1110,650)};
+        var sheet=new Control{Name="TownMapSheet",Size=new(1110,650)};
         shade.AddChild(sheet);
         void Fit(){
             var scale=Mathf.Min(shade.Size.X/1150,shade.Size.Y/690);
@@ -167,14 +203,8 @@ public partial class Expedition
         void Paint(){
             Box(0,0,1110,650,"101c28");
             Box(0,0,1110,3,"8edcce");
-            Text(title,28,49,29,paper);
-            Text(fields?"FIELD SITES    /    NORTH UP":town?"CENTRAL DISTRICTS    /    NORTH UP":society?"SEIREITEI    /    NORTH UP":"WHITE DESERT    /    NORTH UP",30,79,14,mint);
-            if(town){
-                Text(TownPlan.Clock(TownClock),269,46,21,gold);
-                if(!fields)Text($"Stamp rally   ·   {j.TownVisits} / 3",257,79,15,paper);
-            }
-            Text(fields?District.Story:"Select a destination",754,48,23,gold);
-            Text("Hold Q in the field to follow your pin.",754,79,15,paper);
+            // Header text is native bounded controls below. Drawing it as
+            // unbounded strings here caused a deterministic overlap at any scale.
             Box(28,105,696,466,"253846");
             if(fields){
                 var origin=Project(Vector3.Zero);
@@ -266,8 +296,15 @@ public partial class Expedition
             }
             var playerPos=Project(body.Position);
             var here=ClampToMap(playerPos);
-            if(townPin is {} pin)
-                sheet.DrawDashedLine(here,ClampToMap(Project(pin.Point)),mint,2,6);
+            if(townPin is {} pin){
+                var approach=MapApproach(pin);
+                var guide=ClampToMap(Project(approach.Point));
+                sheet.DrawDashedLine(here,guide,mint,2,6);
+                if(approach.Hint.Length>0)
+                    sheet.DrawCircle(guide,8,mint,false,1.7f,true);
+            }
+            if(mapObjective is Vector3 objective)
+                sheet.DrawDashedLine(here,ClampToMap(Project(objective)),gold,1.8f,7);
             for(int i=0;i<stops.Length;i++){
                 var pos=Project(stops[i].Point);
                 bool selected=townPin?.Point==stops[i].Point;
@@ -282,26 +319,111 @@ public partial class Expedition
             var dir=new Vector2(Forward.X,Forward.Z);
             sheet.DrawLine(here+dir*9,here+dir*21,mint,3,true);
             Text(playerPos==here?"●   You":"●   You are beyond this map",28,612,16,mint);
-            Text(townPin is {} current?"Tracking   /   "+current.Name:"No waypoint selected",329,612,16,paper);
+            if(mapObjective==null&&roostPin<0)Text(townPin is {} current?"Tracking   /   "+current.Name+
+                (MapApproach(current).Hint.Length>0?"   ·   Via stairs":""):"No waypoint selected",329,612,16,paper);
         }
         sheet.Draw+=Paint;
+        // Reserve independent title/context, action/status and destination
+        // columns. Only the header changes: keep every authored map projection,
+        // map button row, objective diamond, green pin and roof approach.
+        Label Header(string name,string value,Rect2 bounds,int size,Color color)
+        {
+            while(size>13 && font.GetStringSize(value,fontSize:size).X>bounds.Size.X-4)size--;
+            var label=new Label{Name=name,Text=value,Position=bounds.Position,Size=bounds.Size,
+                Modulate=color,VerticalAlignment=VerticalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore,
+                ClipText=true,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
+            label.AddThemeFontOverride("font",font);label.AddThemeFontSizeOverride("font_size",size);
+            sheet.AddChild(label);
+            return label;
+        }
+        Header("MapHeaderTitle",title,new Rect2(28,17,352,36),29,paper);
+        Header("MapHeaderContext",fields?"FIELD SITES   /   NORTH UP":town?"CENTRAL DISTRICTS   /   NORTH UP":
+            society?"SEIREITEI   /   NORTH UP":"WHITE DESERT   /   NORTH UP",
+            new Rect2(30,57,350,30),16,mint);
+        Label? clockLabel=null,stampLabel=null;
+        if(town)
+        {
+            if(!fields)stampLabel=Header("MapHeaderStamps",$"Stamp rally   ·   {j.TownVisits} / 3",new Rect2(400,57,190,30),16,paper);
+            clockLabel=Header("MapHeaderClock","TIME  "+TownPlan.Clock(TownClock),new Rect2(608,57,116,30),16,gold);
+        }
+        Header("MapHeaderDestination",fields?District.Story:"Select a destination",new Rect2(754,17,328,36),23,gold);
+        Header("MapHeaderHint",circuit?(townPin!=null?"Gold gate · Green pin · Q sense":"Gold gate · Q sense in field"):
+            roostPin>=0?"Green roost · Q sense · E to learn":"Hold Q in the field to follow your pin.",new Rect2(754,57,328,30),16,paper);
+        if(passage is {} ride)
+        {
+            // The two linked rings are beside (not over) the numbered
+            // destination circle and existing gold/green objective marks.
+            var p=ClampToMap(Project(ride.Point)+new Vector2(28,-23));
+            var marker=new Control{Name="EarnedPassageMapMarker",Position=p-new Vector2(15,11),
+                Size=new(30,22),MouseFilter=Control.MouseFilterEnum.Ignore};
+            marker.SetMeta("world_goal",ride.Point);sheet.AddChild(marker);
+            marker.Draw+=()=>{
+                marker.DrawRect(new Rect2(0,0,30,22),new Color("0d1a2c"));
+                marker.DrawCircle(new(10,11),6,mint,false,2,true);
+                marker.DrawCircle(new(20,11),6,mint,false,2,true);
+            };
+        }
+        if(roostPin>=0)
+        {
+            var roostGoal=RoostSites[roostPin];var position=ClampToMap(Project(roostGoal));
+            var marker=new Control{Name="TrackedRoostMapMarker",Position=position-new Vector2(12,12),
+                Size=new(24,24),MouseFilter=Control.MouseFilterEnum.Ignore};
+            marker.SetMeta("world_goal",roostGoal);marker.SetMeta("roost_index",roostPin);sheet.AddChild(marker);
+            marker.Draw+=()=>{
+                Vector2[] diamond=[new(12,1),new(23,12),new(12,23),new(1,12),new(12,1)];
+                marker.DrawPolyline(diamond,new Color("0a101c"),4,true);marker.DrawPolyline(diamond,mint,2,true);
+            };
+            // A course can share the map with the green pin. Its existing
+            // gold active-objective caption keeps the footer in that case.
+            if(mapObjective==null)
+            {
+                var caption=new Label{Name="TrackedRoostMapCaption",Position=new(329,590),Size=new(390,28),
+                    Text="◇ Roost   /   "+j.TechniqueName(5+roostPin)+(Project(roostGoal)!=position?"   ·   Beyond map":""),
+                    Modulate=mint,ClipText=true,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,
+                    MouseFilter=Control.MouseFilterEnum.Ignore};
+                caption.AddThemeFontSizeOverride("font_size",15);sheet.AddChild(caption);
+            }
+        }
+        if(mapObjective is Vector3 goal)
+        {
+            var position=ClampToMap(Project(goal));
+            var marker=new Control{Name="TrackedObjectiveMapMarker",Position=position-new Vector2(14,14),
+                Size=new(28,28),MouseFilter=Control.MouseFilterEnum.Ignore};
+            marker.SetMeta("world_goal",goal);
+            sheet.AddChild(marker);
+            marker.Draw+=()=>{
+                Vector2[] diamond=[new(14,1),new(27,14),new(14,27),new(1,14),new(14,1)];
+                marker.DrawPolyline(diamond,new Color("0a101c"),4,true);
+                marker.DrawPolyline(diamond,gold,2,true);
+            };
+            var caption=new Label{Name="TrackedObjectiveMapCaption",Position=new(329,590),Size=new(390,28),
+                Text=(circuit?"◇ Circuit   /   ":"◇ Objective   /   ")+trackedMapName+
+                    (Project(goal)!=position?"   ·   Beyond map":""),Modulate=gold,ClipText=true,
+                TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,MouseFilter=Control.MouseFilterEnum.Ignore};
+            caption.AddThemeFontSizeOverride("font_size",15);sheet.AddChild(caption);
+        }
         if(Online){
             var timer=new Godot.Timer{WaitTime=.1,Autostart=true};
-            timer.Timeout+=sheet.QueueRedraw;
+            timer.Timeout+=()=>{
+                if(clockLabel!=null)clockLabel.Text="TIME  "+TownPlan.Clock(TownClock);
+                if(stampLabel!=null)stampLabel.Text=$"Stamp rally   ·   {j.TownVisits} / 3";
+                sheet.QueueRedraw();
+            };
             sheet.AddChild(timer);
         }
-        void AddButton(string caption,int x,int y,int w,Action click,int h=41){
+        Godot.Button AddButton(string caption,int x,int y,int w,Action click,int h=41){
             var b=new Godot.Button{Text=caption,Position=new(x,y),Size=new(w,h),MouseDefaultCursorShape=Control.CursorShape.PointingHand};
             b.AddThemeStyleboxOverride("normal",new StyleBoxFlat{BgColor=new("213447"),BorderWidthLeft=2,BorderColor=new("4f7f86")});
             b.Pressed+=click;
             sheet.AddChild(b);
+            return b;
         }
-        AddButton(fields?"Central map":"Field sites",400,30,143,fields?OpenTownMap:OpenFieldMap);
+        AddButton(fields?"Central map":"Field sites",400,18,143,fields?OpenTownMap:OpenFieldMap,34).Name="MapModeButton";
         for(int i=0;i<stops.Length;i++){
             int index=i;
             AddButton($"{i+1}    {stops[i].Name}",754,105+i*(fields?84:town?36:46),328,()=>Pin(index),town&&!fields?32:41);
         }
-        if(town&&!Online)AddButton("Pass the time",558,30,166,WaitInTown);
+        if(town&&!Online)AddButton("Pass the time",558,18,166,WaitInTown,34).Name="MapTimeButton";
         if(fields){
             if(j.NextDeed<3)AddButton("Mark next stop",754,512,328,()=>MarkField(j.NextDeed));
         }else if(town){
@@ -310,13 +432,21 @@ public partial class Expedition
         }else{
             int step=j.RealmVisitStep(j.Realm);
             AddButton((society?"The unwritten return":"Rain under bone")+$"   ·   {step} / 3",754,465,328,()=>Pin(1+Math.Min(step,2)));
-            AddButton("Mark realm gate",754,519,328,()=>SetTownPin("Realm gate",gatePos));
+            AddButton("Mark realm gate",754,519,passage==null?328:155,()=>SetTownPin("Realm gate",gatePos));
+            if(passage is {} routeStop)
+            {
+                var pin=AddButton("Mark free ride",922,519,160,()=>{
+                    if(AftermathPassageStop()==routeStop)SetTownPin(routeStop.Name,routeStop.Point);
+                });
+                pin.Name="MapPassagePin";pin.TooltipText=routeStop.Name+" · Free ride; E at either endpoint.";
+            }
         }
+        AddButton("Outer atlas   /   Chronicle",28,620,190,OpenChronicle,25);
         AddButton("Clear pin",754,590,155,()=>{
             if(townPin==null)return;
             townPin=null;
             Notify("Map pin cleared");
-            sheet.QueueRedraw();
+            ShowDistrictMap(fields);
         });
         AddButton("Esc    Return",922,590,160,Close);
         sheet.GuiInput+=e=>{

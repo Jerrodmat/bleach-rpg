@@ -72,6 +72,7 @@ public partial class Expedition
     void OpenArrancar()
     {
         if (duel || Form!=5) return;
+        if(j.ResurreccionUnlocked){OpenMaskMemoryLedger();return;}
         bool fighting=MaskInCombat;
         string Mark(Journey.Memory id) => (j.Memories & id)!=0 ? "◆" : "◇";
         string trial = !j.ResurreccionUnlocked ? "J   /   Earn Resurrección before choosing an aspect." :

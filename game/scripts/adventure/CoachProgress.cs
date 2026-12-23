@@ -94,7 +94,8 @@ public sealed partial class Journey
         get
         {
             if (Awakened)
-                return $"{ReleaseStyleName}   /   Train {ReleaseStat}   ·   +{Stats.Bonus(ReleaseStat)}% in release";
+                return ReleaseBuildStages().Split?ReleaseBuildCaption(Stats):
+                    $"{ReleaseStyleName}   /   Train {ReleaseStat}   ·   +{Stats.Bonus(ReleaseStat)}% in release";
             if (Available == 0) return "Review builds and discipline ranks";
             Discipline primary = Route switch
             {

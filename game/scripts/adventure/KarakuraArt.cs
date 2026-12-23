@@ -50,6 +50,7 @@ public partial class WorldArt
             // Keep lot decisions stable when a different quadrant gets a landmark.
             int blockSeed=seed+sx*571+sz*193;
             townRoll = new Random(blockSeed);
+            if(ChronicleVista(0,key,sx,sz))continue;
             if(key == new Vector2I(-1,-1) && sx<0 && sz<0) { School(); continue; }
             if(SignaturePlace(key,sx,sz)) continue;
             bool clinic = key == new Vector2I(0,1) && sx<0 && sz<0;
@@ -112,6 +113,9 @@ public partial class WorldArt
         PowerLine(core);
         Lot(0,0);
         FinishKarakuraDetail();
+        FinishArcadeFacades();
+        FinishArcadeUpper();
+        FinishTownTrees();
     }
 
     private void BuildTownLot(TownQuarter quarter,bool street,bool core)
@@ -263,8 +267,24 @@ public partial class WorldArt
             return;
         }
         float y=2.53f*scale;
-        L(new(x,0,z),new(x,y+.7f,z),.45f*scale,Wood);
         Collider(new(lotX+x,y/2,lotZ+z),new(.45f*scale,y,.45f*scale));
+        if(region==0&&TownTreeArtEnabled)
+        {
+            // Consume the exact old six repetitions in their original order:
+            // branch top, first crown's spin, Tone(3), second crown's spin.
+            // No new RNG calls; surrounding homes, streets and props stay put.
+            float tilt=0,spin=0;int shade=0;
+            for(int j=0;j<6;j++)
+            {
+                float top=townRoll.NextSingle(),first=townRoll.NextSingle();
+                int color=townRoll.Next(3);
+                townRoll.NextSingle();
+                if(j==0){tilt=top;spin=first;shade=color;}
+            }
+            QueueTownTree(x,z,pink,scale,spin,tilt,shade);
+            return;
+        }
+        L(new(x,0,z),new(x,y+.7f,z),.45f*scale,Wood);
         for(int j=0;j<6;j++)
         {
             float a=j*2.4f;

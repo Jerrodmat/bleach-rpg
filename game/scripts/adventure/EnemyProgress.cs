@@ -10,6 +10,16 @@ internal readonly record struct EnemyOrder(float Forward, float Side, bool Strik
 internal static class EnemyProgress
 {
     public const float SentryRest = 1.7f;
+    public const float HadoHalfWidth=.90f;
+    public const float HadoHeight=2.25f;
+    internal static bool TeachesHado(int id,int realm,bool opening,bool online,bool duel,bool awakened) =>
+        realm==1 && (id is 3 or 6) && !opening && !online && !duel && awakened;
+
+    internal static float HadoLength(float gap)=>Math.Clamp(gap+1f,5.5f,19f);
+    internal static bool HadoHits(float side,float forward,float height,float length) =>
+        float.IsFinite(side+forward+height+length) &&
+        Math.Abs(side)<=HadoHalfWidth && forward>=0 && forward<=length &&
+        Math.Abs(height)<=HadoHeight;
     internal static bool PreferClose(float gap,float aimedGap) => gap<=3.5f && aimedGap>8;
 
     // Slot three is also used by an opening ambush. Slot six is the western

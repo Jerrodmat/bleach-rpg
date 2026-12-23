@@ -8,7 +8,13 @@ public partial class Expedition
     ReleaseVisual CurrentVisual => new(Form,j.ActiveSchool?.Motif??BaseMotif(0),
         j.ActiveSchool?.Pattern??Pattern.Duel,Form==5?(int)j.Aspect:0,j.SchoolIndex,
         release.Bankai,release.FinalForm,release.Vollstandig,release.Segunda,
-        Form switch { 3=>j.HollowEvolutionStage, 4=>j.Attunement(j.Treasure), _=>0 });
+        Form switch { 3=>j.HollowEvolutionStage, 4=>j.Attunement(j.Treasure), _=>0 },
+        LegacyZabimaru:release.LegacyZabimaru && !Online && !OnlineBusy,
+        TrueTwin:release.TrueTwin && !Online && !OnlineBusy,
+        RimeCompletionPath:release.RimeCompletionPath && !Online && !OnlineBusy && !inDojo,
+        RimeComplete:release.RimeComplete && !Online && !OnlineBusy && !inDojo,
+        DemiActive:release.DemiActive && !Online && !OnlineBusy && !inDojo,
+        ReforgedBankai:release.ReforgedBankai && !Online && !OnlineBusy && !inDojo);
 
     void EndRegalia()
     {
@@ -16,9 +22,9 @@ public partial class Expedition
         if (IsInstanceValid(spirit)) { spirit.Scale=Vector3.One; spirit.InRelease(false); }
     }
 
-    void ShowRegalia()
+    void ShowRegalia(bool revealFromStart=false)
     {
-        player.WearRelease(CurrentVisual,ReleaseAge);
+        player.WearRelease(CurrentVisual,revealFromStart?0:ReleaseAge);
         spirit.InRelease(true);
     }
 
@@ -31,12 +37,14 @@ internal sealed partial class Actor
 
     internal void ClearRelease()
     {
+        if(twinTraceOwner!=null)ClearTrails();
         RegaliaFx?.Dispose();
         RegaliaFx=null;
     }
 
     internal void WearRelease(ReleaseVisual visual,float age)
     {
+        using var qa=QaPhaseTape.Measure(QaPhase.RegaliaWear);
         ClearRelease();
         RegaliaFx=new(this,visual,spiritColor,age);
     }
@@ -67,7 +75,11 @@ internal sealed partial class ReleaseRegalia
     float elapsed,clock;
     bool ending;
     internal bool Ending => ending;
+    internal float RevealAge => elapsed;
     internal bool Peak => Stage is Manifestation.Bankai or Manifestation.Vollstandig or Manifestation.Segunda;
+    // A presentation ownership check only, not a player form/progression flag.
+    bool HasPairedBladeMount => Visual.IsTrueTwin || Visual.Race==1 &&
+        (Visual.Equipped?.Name is "Shadow Play" or "Twin Rivers");
 
     internal ReleaseRegalia(Actor owner,ReleaseVisual visual,Color aura,float age)
     {
@@ -88,15 +100,45 @@ internal sealed partial class ReleaseRegalia
 
     internal void Change(float age)
     {
+        RestoreHakkaFrost();
         clock=age;
         Stage=Visual.At(age);
         elapsed=age;
+        ClearPanteraHead();
+        ClearPanteraHands();
+        ClearSegundaAnatomy();
+        ClearDemiAnatomy();
         foreach(var n in root.GetChildren())if(n!=field)n.QueueFree();
         foreach(var n in weapon.GetChildren())n.QueueFree();
         orbit=null;
         fans.Clear();
         ornaments.Clear();
-        Sculpt();
+        canonStageParts.Clear();
+        ClearKyokaVeil();
+        ClearSogyoCord();
+        ClearTwinWeapon();
+        ClearUryuPeak();
+        ClearJilliel();
+        ClearGerard();
+        ClearFullbringLimbs();
+        ClearOrihimeRegalia();
+        ClearCompletedFullbring();
+        ClearGinjo();
+        ClearJackpotKnuckle();
+        ClearSantaTeresa();
+        ClearStarrk();
+        ClearGamuza();
+        ClearFornicaras();
+        ClearBarragan();
+        ClearAlmightyEyes();
+        ClearRoyalMantle();
+        benihime=null;
+        ClearShinsoCue();
+        RestoreRimeStature();
+        rimeFlowers.Clear();
+        orchidStreams.Clear();
+        using(QaPhaseTape.Measure(QaPhase.RegaliaSculpt)) Sculpt();
+        CaptureHakkaFrost();
         field.SetInstanceShaderParameter("burst_power",Visual.BurstPower);
         Tick(0);
     }
@@ -105,6 +147,8 @@ internal sealed partial class ReleaseRegalia
     {
         if(ending)return;
         ending=true;
+        ClearDemiAnatomy();
+        RestoreRimeStature();
         elapsed=0;
         field.SetInstanceShaderParameter("returning",true);
     }
@@ -135,6 +179,35 @@ internal sealed partial class ReleaseRegalia
         }
         else weapon.Scale=Vector3.One*size;
         MoveOrnaments(size,speed);
+        UpdateKyokaVeil();
+        UpdateRimeFlowers();
+        MoveCanonStageParts(size);
+        MoveHakkaFrost(size);
+        rimeJointOpen=size;
+        ScalePanteraHead(size);
+        ScalePanteraHands(size);
+        ScaleSegundaAnatomy(size);
+        ScaleDemiAnatomy(size);
+        UpdateTwinWeapon();
+        UpdateSogyoCord();
+        MoveUryuPeak(size,speed);
+        MoveJilliel(size,speed);
+        MoveGerard(size,speed);
+        ScaleFullbringLimbs(size);
+        MoveOrihimeRegalia(size,speed);
+        MoveCompletedFullbring(size);
+        MoveGinjo(size);
+        ScaleJackpotKnuckle(size);
+        ScaleSantaTeresa(size);
+        MoveStarrk(size);
+        MoveGamuza(size);
+        MoveFornicaras(size,speed);
+        MoveBarragan(size);
+        MoveAlmightyEyes(size);
+        MoveRoyalMantle(size,speed);
+        MoveBenihime(size,speed);
+        UpdateShinsoPose();
+        MoveOrchidStreams(size);
         foreach(var (node,side,tier) in fans)
         {
             float beat=Mathf.Sin(3.15f*clock-.45f*tier);
@@ -158,8 +231,40 @@ internal sealed partial class ReleaseRegalia
 
     internal void Dispose()
     {
+        RestoreHakkaFrost();
+        ClearPanteraHead();
+        ClearPanteraHands();
+        ClearSegundaAnatomy();
+        ClearDemiAnatomy();
         RestoreWeapon();
-        if(GodotObject.IsInstanceValid(root))root.QueueFree();
-        if(GodotObject.IsInstanceValid(weapon))weapon.QueueFree();
+        ClearKyokaVeil();
+        ClearSogyoCord();
+        ClearTwinWeapon();
+        ClearUryuPeak();
+        ClearJilliel();
+        ClearGerard();
+        ClearFullbringLimbs();
+        ClearOrihimeRegalia();
+        ClearCompletedFullbring();
+        ClearGinjo();
+        ClearJackpotKnuckle();
+        ClearSantaTeresa();
+        ClearStarrk();
+        ClearGamuza();
+        ClearFornicaras();
+        ClearBarragan();
+        ClearAlmightyEyes();
+        ClearRoyalMantle();
+        RestoreRimeStature();
+        if(GodotObject.IsInstanceValid(root))
+        {
+            root.QueueFree();
+            if(HasPairedBladeMount){root.Hide();root.GetParent()?.RemoveChild(root);}
+        }
+        if(GodotObject.IsInstanceValid(weapon))
+        {
+            weapon.QueueFree();
+            if(HasPairedBladeMount){weapon.Hide();weapon.GetParent()?.RemoveChild(weapon);}
+        }
     }
 }

@@ -78,22 +78,46 @@ public partial class WorldArt
         else
         {
             LanternFinish().SetShaderParameter("dark",.65f);
-            env.FogDensity=.0033f;
-            env.FogHeightDensity=.019f;
-            env.FogLightColor=new Color("405987");
-            env.AmbientLightColor=new Color("99b3ee");
-            env.AmbientLightEnergy=.43f;
-            sun.LightEnergy=1.44f;
+            // This final realm setup follows Atmosphere(). Keep the real
+            // v60 legacy values, and apply the moon-ash palette here too
+            // rather than accidentally restoring the icy ambient/fog.
+            bool bone=HuecoBoneArt;
+            env.FogDensity=bone?.0027f:.0033f;
+            env.FogHeightDensity=bone?.012f:.019f;
+            env.FogLightColor=new Color(bone?"65616f":"405987");
+            env.AmbientLightColor=new Color(bone?"b0adbd":"99b3ee");
+            env.AmbientLightEnergy=bone?.32f:.43f;
+            sun.LightEnergy=bone?1.15f:1.44f;
             sun.RotationDegrees=new(-37,-19,0);
             sun.DirectionalShadowMaxDistance=88;
             sun.ShadowBlur=1.5f;
+            if(moonlitDepth)
+            {
+                // Ordinary distance fog, not volumetric lighting or another
+                // render pass. Preserve clean near combat and let the back
+                // palace recede. No changes to sky, camera, shadows or actors.
+                env.FogMode=Godot.Environment.FogModeEnum.Depth;
+                env.FogDepthBegin=24f;
+                env.FogDepthEnd=185f;
+                env.FogDepthCurve=1.28f;
+                env.FogDensity=.70f;
+                env.FogHeightDensity=0;
+                env.FogLightColor=new("4e4d58");
+                env.AmbientLightColor=new("b7b2be");
+                env.AmbientLightEnergy=.55f;
+                // Stylized off-axis side bounce, not a physically exact
+                // lunar ray (strict backlight made the palace too flat).
+                sun.RotationDegrees=new(-30,-76,0);
+                sun.LightColor=new("f0e9e2");
+                sun.LightEnergy=.92f;
+            }
             petals.Direction=new Vector3(-1,.02f,.17f);
             petals.Gravity=new(-.81f,-.05f,.1f);
             petals.InitialVelocityMin=2;
             petals.InitialVelocityMax=4;
             petals.Lifetime=5;
             petals.Mesh=new BoxMesh{Size=new(.14f,.012f,.018f),Material=new StandardMaterial3D{
-                AlbedoColor=new Color("9fbad0"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded}};
+                AlbedoColor=new Color(bone?"d9d5d3":"9fbad0"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded}};
         }
     }
 

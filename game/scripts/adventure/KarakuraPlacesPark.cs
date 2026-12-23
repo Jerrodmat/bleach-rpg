@@ -47,14 +47,19 @@ public partial class WorldArt
                 GlowBox(lotX+16*s+i*.8f,15+j*.75f,lotZ-20.72f,.63f,.57f,.12f,"fff5da");
         }
         B(0,5,-22,12,4.8f,.51f,"1d453d",true);
-        B(0,7.47f,-22,12.6f,.22f,.77f,Tile);
+        if(!RiversidePitchArt.Enabled)B(0,7.47f,-22,12.6f,.22f,.77f,Tile);
         for(int i=-4; i<=4; i++)
         {
-            B(i*1.12f,5.3f,-21.68f,.039f,3.48f,.06f,Sash);
+            if(!RiversidePitchArt.Enabled)B(i*1.12f,5.3f,-21.68f,.039f,3.48f,.06f,Sash);
             if(i==4) continue;
             for(int j=0; j<2; j++)
-                B(i*1.12f+.56f,4.5f+j*1.2f,-21.65f,.28f,.47f,.05f,Tone(Gold,Sash,steel));
+            {
+                string oldTone=Tone(Gold,Sash,steel); // preserve the original seeded sequence
+                if(!RiversidePitchArt.Enabled)B(i*1.12f+.56f,4.5f+j*1.2f,-21.65f,.28f,.47f,.05f,oldTone);
+            }
         }
-        for(int j=0; j<4; j++) B(0,3.9f+j*1.2f,-21.69f,11.7f,.045f,.055f,Sash);
+        if(!RiversidePitchArt.Enabled)
+            for(int j=0; j<4; j++) B(0,3.9f+j*1.2f,-21.69f,11.7f,.045f,.055f,Sash);
+        else RiversidePitchArt.MountBoard(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
     }
 }

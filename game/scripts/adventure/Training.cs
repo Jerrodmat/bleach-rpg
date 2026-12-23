@@ -69,6 +69,11 @@ public sealed partial class Journey
     public int Focus => Route == 0 ? 0 : Math.Min(Level, FocusCap);
     public Build ActiveBuild => UsingB ? BuildB : BuildA;
     public int Available => Focus - ActiveBuild.Spent;
+    // The core ward's authored duration and currently effective (including
+    // contract sync) healing are shared by combat and both skill books.
+    internal static int CoreWardDuration(int form) => form==5 ? 8 : 5;
+    internal string CoreWardLesson => $"Restore up to {Stats.WardHeal} HP (12% base HP; min 40). " +
+        $"Halve incoming damage for {CoreWardDuration(Route)} s. Use after taking a hit.";
     public bool InTraining => !OpeningActive && Route != 0 && Training < TrialGoal;
     public int Count(Discipline d) => Uses[(int)d];
     public int Rank(Discipline d)

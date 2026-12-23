@@ -23,7 +23,7 @@ public partial class Expedition : Node3D
     Actor player=null!,mentor=null!;
     WorldArt world=null!;
     Control? panel;
-    float time, yaw, pitch=.14f, zoom=6.8f, life, energy=100, recovery, dash, dodge, ward, messageTime, bossView;
+    float time, yaw, pitch=.14f, zoom=6.8f, energy=100, recovery, dash, dodge, ward, messageTime, bossView;
     float saveAt, trainingHintUntil;
     bool finishDrills;
     readonly float[] cooldown=new float[4];
@@ -46,6 +46,7 @@ public partial class Expedition : Node3D
     static readonly Color ember=new("ff6443"), cyan=new("55eae6");
     public override void _Ready(){
         ReadPreferences();
+        QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
         hud.Visible=false;
         AddChild(audio); AddChild(body); AddChild(camera); AddChild(hud); AddChild(menus);
@@ -108,6 +109,7 @@ public partial class Expedition : Node3D
         BuildPlatform();
         BuildOriginEcho();
         BuildResidents();
+        BuildNameGuest();
         BuildSettlements();
         BuildRoosts();
         BuildTownLife();
@@ -116,12 +118,16 @@ public partial class Expedition : Node3D
         BuildRealmVisits();
         BuildDistrictLife();
         BuildEvents();
+        BuildChronicle();
         if(j.BossReady&&!Guest) Spawn(new(0,0,-24),true);
         BuildFactions();
         BuildWar();
         RefreshCrossing();
     }
     void Refit(){
+        ClearBenihimeWard();
+        ClearKyokaHypnosis();
+        ClearAntithesis();
         EndRegalia();
         player?.Root.QueueFree();
         player=new Actor(body,Form,"",look:CurrentLook){SwordStyle=swordStyle};
@@ -223,6 +229,7 @@ public partial class Expedition : Node3D
             if(k.Keycode==Key.Escape && JourneyMenuBack())return;
             if(k.Keycode==Key.Escape){if(panel!=null)Close();else MainMenu();return;}
             if(panel is SkillBook skills && skills.Handle(k.Keycode))return;
+            if(panel is ArtsBook arts && arts.Handle(k.Keycode))return;
             if(k.Keycode==Key.J && panel?.Name=="JourneyOverview"){Close();return;}
             if(k.Keycode==Key.Z&&panel?.Name=="KarakuraMap"){Close();return;}
             if(k.Keycode==Key.F10&&panel?.Name=="AdminMenu"){Close();return;}
@@ -241,7 +248,7 @@ public partial class Expedition : Node3D
                 case Key.J: Journal();break;
                 case Key.Z: if(!duel)OpenTownMap();break;
                 case Key.G: if(!duel)OpenPath();break;
-                case Key.F1: OpenSkills();break;
+                case Key.F1: OpenSkills(true);break;
                 case Key.L: if(!duel&&j.Route>0)OpenArts();break;
                 case Key.M: OpenMastery();break;
                 case Key.R: if(!duel)ToggleReiatsu();break;
@@ -257,7 +264,10 @@ public partial class Expedition : Node3D
                     break;
                 case Key.C: OpenStudio();break;
                 case Key.P: NetworkMenu();break;
-                case Key.E: if(!duel&&!Participating)StoryInteract();break;
+                case Key.E:
+                    if(k.CtrlPressed&&focus!=null&&focus==allyFocus&&Friendly(focus))RallySelectedPatrol();
+                    else if(!duel&&!Participating)StoryInteract();
+                    break;
                 case Key.Space: Jump();break;
                 case Key.Tab: ToggleFocus(k.CtrlPressed);break;
                 case Key.Shift: PressShift();break;
@@ -279,6 +289,8 @@ public partial class Expedition : Node3D
     }
     Vector3 Forward=>Vector3.Forward.Rotated(Vector3.Up,yaw);
     public override void _PhysicsProcess(double delta){
+        if(hangingChime is WindChimeArt chime&&(panel!=null||duel||dojo!=null||j.Realm!=0||j.OpeningActive))
+            chime.Silence();
         if(j.Route==0 || dojo!=null)return;
         TickOnline((float)delta);
         if(TickDuelContest((float)delta))return;
@@ -287,6 +299,7 @@ public partial class Expedition : Node3D
         if(panel==null||duel||Online){
             time+=dt;messageTime-=dt;dash-=dt;dodge-=dt;ward-=dt;recovery-=dt;
             TickRelease(dt);
+            TickBenihimeWard();
             TickReiatsu(dt);
             if(saveAt>0&&time>=saveAt)SaveJourney();
             if(duel||time>=trainingHintUntil)hud.TrainingHint="";
@@ -346,9 +359,11 @@ public partial class Expedition : Node3D
             }
             player.Dashing=dodge>0||FlashChase;
             ShowFooting();
-            player.InAir=!body.IsOnFloor()&&!AirWalking&&!WallRunning;
+            bool actualFloor=body.IsOnFloor();
+            player.InAir=!actualFloor&&!AirWalking&&!WallRunning;
             player.VerticalSpeed=body.Velocity.Y;
             player.LocalMotion=Flat(body.GetRealVelocity()-FloorMotion).Rotated(Vector3.Up,-player.Root.Rotation.Y);
+            if(!duel&&!Participating)player.ObserveGroundedTouchdown(wasAirborne,actualFloor,guard);
             player.Pose(time,dt,player.LocalMotion.LengthSquared()>.03f,guard);
             if(!duel)Contact();
             if(panel==null)FollowUp();
@@ -359,33 +374,40 @@ public partial class Expedition : Node3D
             else{
                 mentor.Pose(time,dt,false);
                 TickResidents(dt);
+                TickNameGuest(dt);
                 if(j.Realm==0){
                     if(Online)world.LocalTimeOffset=0;
                     world.TickTown(WorldTime,body.Position,j.CanTravel(1));
                     TickPlatform();
                     TickTownLife(dt);
                     TickPitchRally();
-                    if(hangingChime!=null)hangingChime.Rotation=new(.1f*Mathf.Sin(WorldTime*3),0,.24f*Mathf.Sin(WorldTime*2));
+                    TickWindChime();
                 }else{
                     world.TickSpiritRealm(body.Position);
                     TickRealmVisits(dt);
+                    RefreshAftermathPassageArt();
                 }
                 CheckTownPin();
                 TickDistrictLife(dt);
                 TickSettlements(dt);
                 TickRoosts(dt);
                 TickEvents(dt);
+                TickChronicle(dt);
                 TickWar(dt);
                 TickRaid(dt);
                 if(practice!=null&&body.Position.DistanceTo(mentorPos)>19)EndPractice();
                 if(!Guest&&!WarActive&&!RaidActive&&!ContractActive)TickFactions(dt);
-                TickContracts();
+                TickContracts(dt);
                 foreach(var f in foes){
+                    // This transient visual owns only its original hold lease,
+                    // even when special encounter motion skips a foe update.
+                    if(f.RimeFreezeMesh!=null)f.UpdateRimeFreeze(time);
                     if(f.IsRaid||exchange?.Enemy==f)continue;
                     if(f.Boss)f.A.AnimateGuardian(j.Realm,WorldTime,f.SignatureLocked);
                     if(Guest&&f!=practice)TickReplica(f,dt);
                     else TickFoe(f,dt);
                 }
+                TickQuietRoad();
                 if(Online){TickParty(dt);TickCoop(dt);}
                 if(finishDrills)FinishLessons();
                 if(body.Position.DistanceTo(mentorPos)<4)life=Mathf.Min(MaxLife,life+dt*18);
@@ -398,9 +420,7 @@ public partial class Expedition : Node3D
         float tilt=Mathf.Lerp(pitch,Mathf.Max(pitch,.44f),bossView);
         var lens=FrameCombat(dt,ref aim,ref tilt);
         var end=aim+(-Forward.Rotated(Vector3.Up,lens.Y)*Mathf.Cos(tilt)+Vector3.Up*Mathf.Sin(tilt))*(zoom+bossView*3.1f)*lens.X;
-        using var ray=PhysicsRayQueryParameters3D.Create(aim,end,1,[body.GetRid()]);
-        using var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-        camera.Position=hit.Count==0?end:((Vector3)hit["position"]).Lerp(aim,.09f);
+        PlaceCombatCamera(aim,end,panel!=null&&!duel?0:dt);
         if(camera.Position.DistanceTo(aim)>.01f){
             camera.LookAt(aim);
             camera.RotateObjectLocal(Vector3.Back,lens.Z);
@@ -412,14 +432,7 @@ public partial class Expedition : Node3D
                 if(ally&&foe.Windup>0)foe.A.Tag.Text=FoeName(foe);
                 if(foe.Warning!=null)foe.Warning.Visible=!ally;
             }
-            var offset=foe.A.Pos-body.Position;
-            float behind=-offset.Dot(Forward);
-            float gap=foe.Heavyweight?1.45f:.72f;
-            bool blocksView=behind>.4f&&behind<camera.Position.DistanceTo(aim)+gap&&
-                Mathf.Abs(offset.Dot(Forward.Cross(Vector3.Up)))<gap&&
-                Mathf.Abs(aim.Y+behind*Mathf.Tan(tilt)-foe.A.Pos.Y-(foe.Heavyweight?2.8f:1.45f))<(foe.Heavyweight?2.85f:1.5f);
-            foe.A.Rig.VisualRoot.Visible=!blocksView;
-            foe.A.Tag.Visible=!blocksView&&foe.Hp>0&&!(foe.IsRaid&&InRaid(body.Position));
+            UpdateOrbitVisibility(foe,aim);
         }
         UpdateHud();
     }
@@ -441,6 +454,13 @@ public partial class Expedition : Node3D
         bool link=!duel&&slot>0&&flow.CanLink(time);
         bool counter=slot==0&&flow.CounterUntil>time;
         if(recovery>0&&!link||dodge>0||guard&&!counter||duel&&!DuelActive)return;
+        // Do not consume an actually earned ground counter into empty air
+        // when its existing trained re-entry is currently the valid choice.
+        if(counter&&GroundCounterOutsideReach())
+        {
+            Notify("W + Shift to pursue · Then LMB counter");
+            return;
+        }
         bool aerial=slot==0&&InFlight;
         if(!duel && slot>0 && !j.Unlocked(slot)){
             string need=slot==2?"Awaken":$"Reach Lv {(slot==3?4:6)}"+(j.Awakened?"":" and awaken");
@@ -452,6 +472,8 @@ public partial class Expedition : Node3D
         bool beam=!duel&&Form==5&&slot==4;
         if((!duel&&Form==2&&slot==1)||beam)range=30;
         if(slot==0)range=Form==1&&!aerial?Kendo.Styles[swordStyle].Range:AttackBeat.For(Form,1).Range;
+        if(slot==0 && !aerial && !counter && !duel && !Online && !j.OpeningActive && Form==3)
+            range=j.HollowGroundClawReach;
         if(counter)range=AttackBeat.Counter(Form).Range;
         if(aerial&&!counter)range+=TrainingAirReach();
         var target=!duel&&(slot<=1||beam)&&focus is {Hp:>0}?focus:Closest(range,beam||slot==1||slot==0&&Form==2);
@@ -485,8 +507,7 @@ public partial class Expedition : Node3D
             if(counter)CutIn(target?.A.Pos);
             player.ShotTarget=null;
             if(flow.Step==3)spirit.Burst();
-            audio.Play(Form==2?AnimeSfxKind.KidoChime:AnimeSfxKind.SwordSlash,
-                (Form==3?.83f:1.1f)*(flow.Step==3?.8f:1),-7);
+            audio.PlayBasicWindup(Form,flow.Step,PanteraBasicClaw);
             if(duel){DuelAttack(0);return;}
             if(target!=null){
                 int damage=Balance.Basic(j.Power,Form,flow,strike.PowerPercent);
@@ -495,18 +516,23 @@ public partial class Expedition : Node3D
             return;
         }
         if(flow.Attacking)CancelBasic();
-        recovery=.38f;player.Swing=.34f;player.Skill=slot;
-        audio.Play(AnimeSfxKind.KidoChime);
+        recovery=.38f;player.Swing=.34f;player.Skill=slot;player.TwinCrossCue=false;
+        // A real piercing Cero/Bala already owns its discharge sound at
+        // committed damage (or clash). Do not stack a generic chime.
+        if(duel)audio.Play(AnimeSfxKind.KidoChime);
+        else if(Form!=5 || !Piercing(slot))
+            audio.PlayCoreArt(Form,slot,Released&&CurrentVisual.BurstPower>0,Form==3?j.HollowEvolutionStage:0);
         player.StrikeStep=0;
         spirit.Burst();
         if(slot>1&&!beam&&duel)Pulse(body.Position,slot==3?2:range,SpiritTone);
         if(duel){DuelAttack(slot);return;}
         if(slot==3)AbilityEffect(3,body.Position,body.Position,0);
-        if(slot==3){ward=Form==5?8:5;life=Mathf.Min(MaxLife,life+j.Stats.WardHeal);CreditArt(3);return;}
+        if(slot==3){ward=Journey.CoreWardDuration(Form);life=Mathf.Min(MaxLife,life+j.Stats.WardHeal);CreditArt(3);return;}
         int power=ArtPower(slot);
         recovery=.18f;
         if(target==null){AbilityEffect(slot,body.Position,body.Position,range);return;}
-        if(!Online&&(slot==1||beam)&&target.CastUntil>time&&time>=clashReady){
+        if(!Online&&(slot==1||beam)&&time>=clashReady&&
+            (target.CastUntil>time||ChoirCeroContest(target))){
             BeginContest(target,slot,false);
             return;
         }
@@ -514,7 +540,8 @@ public partial class Expedition : Node3D
         player.Root.Rotation=new(0,Facing(target.A.Pos-body.Position),0);
         ApplyDamage(slot,target,power,range,link);
     }
-    void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0){
+    void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0,
+        AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false){
         bool extra=techniqueId!=0;
         if(!extra && slot>0)AbilityEffect(slot,body.Position,target.A.Pos,slot==1||Piercing(slot)?0:range);
         var discipline=slot!=0?Discipline.Arts:flow.Countering?Discipline.Hakuda:
@@ -525,24 +552,43 @@ public partial class Expedition : Node3D
         power=stats.Damage(power,j.AttackStat(discipline,Released,release.Segunda));
         if(!extra)power=HollowPower(power,slot);
         bool live=false, awakenedAtStart=j.Awakened;
-        bool landedPair=false;
+        bool landedPair=false, legacyPrimary=false, twinPrimary=false, actualRimeHold=false;
         string reward="";
         float distance=target.A.Pos.DistanceTo(body.Position);
         var axis=(target.A.Pos-body.Position).Normalized();
         if(axis==Vector3.Zero)axis=Forward;
+        // Full-reach Cero is still the cast silhouette; its strongest impact
+        // belongs to an actually accepted victim, not the empty ray endpoint.
+        bool cero=!extra&&Form==5&&slot==4;
+        var ceroOrigin=body.Position;
+        bool ceroPeak=cero&&GranRey,ceroPrimary=false;
+        float ceroDistance=float.PositiveInfinity;
+        Vector3? ceroContact=null;
+        bool east=techniqueId==12 && Form==1 && Released && release.Bankai &&
+            school?.Name=="Ember Compass" && !Guest;
+        var eastOrigin=body.Position;var eastTarget=target.A.Pos;
+        var eastContacts=east?new List<(Vector3 Feet,float Height)>(5):null;
+        bool orchidFork=techniqueId==12 && Form==1 && Released && release.Bankai &&
+            school?.Name=="Orchid Rain" && !Guest;
+        var orchidContacts=orchidFork?new List<(Vector3 Feet,float Height,bool Primary)>(3):null;
+        bool wolfPack=Form==5 && techniqueId is 11 or 12 && school?.Name=="Wolf Arsenal" && !Guest && !inDojo && practice==null;
+        var wolfOrigin=body.Position;var wolfAim=target.A.Pos;bool wolfPeak=Released&&release.Segunda;
+        var wolfContacts=wolfPack?new List<LosLobosPackArt.Contact>(techniqueId==11?3:5):null;
         if(!extra&&Piercing(slot)){
-            Beam(body.Position,body.Position+axis*range,SpiritTone,Form==5?.62f:.16f);
-            if(Form==5)audio.Play(AnimeSfxKind.BeamRoar,1,-9);
+            if(!cero)Beam(body.Position,body.Position+axis*range,SpiritTone,Form==5?.62f:.16f);
+            if(Form==5)audio.PlayArrancarPiercing(cero,ceroPeak);
         }
         if(Released&&Form==1&&slot==0&&flow.Step==3)power+=j.Power;
-        if(Released&&release.Bankai)power+=power/4;
+        if(Released&&release.Bankai)power+=release.BankaiBonus(power);
         if(Released && release.FinalForm)power+=power/5;
         if(Released && release.Vollstandig)power+=power*3/10;
         float liveRange=-1;
         var reports=Guest?new List<int>():null;
         var area=school?.Play.AreaFor(techniqueId)??Area.Point;
         var splash=school==null || target==practice ? null : SchoolSplash(area,body.Position,target,range);
-        if(school!=null)ShowFootprint(area,target,range,splash);
+        // The precise accepted Kageyoshi branches replace generic beam-to-foe
+        // markers. All other ground/line/range footprints are untouched.
+        if(school!=null && !orchidFork)ShowFootprint(area,target,range,splash);
         int secondary=school==null ? power : SchoolPlay.Splash(area,techniqueId==11?school.Starter:school.Finale,power,splash?.Count??0);
         foreach(var f in foes.ToArray()){
             bool hit=school!=null ? f.Hp>0 && (f==target || splash?.Contains(f)==true) :
@@ -551,39 +597,105 @@ public partial class Expedition : Node3D
             if(!hit||!CanFightHere(f,body.Position)||!ClearTownPath(body.Position,f.A.Pos))continue;
             if(Friendly(f)&&(f!=target||f!=allyFocus||f!=focus))continue;
             if(f.IsRaid&&!RaidVulnerable(body.Position)||f.Boss&&f.SignatureLocked)continue;
+            bool wardedAtContact=ward>0;
             if(f==target && f!=practice)AbilityContact(extra?techniqueId:slot,f,linked,distance);
             if(!extra&&f==target)IdentityHit(f,slot,linked,distance);
             if(f!=practice)live=true;
             int dealt=f==target?ReiatsuDamage(power,f):secondary;
             if(!extra)dealt=ArrancarDamage(f,slot,SchriftDamage(f,slot,dealt));
-            dealt=FactionDamage(f,slot,dealt);
+            dealt=FactionDamage(f,slot,dealt,!extra&&slot==0&&f==target&&f==lastHit&&flow.Countering&&flow.Confirmed);
             if(remaining<1)dealt=Mathf.Max(1,Mathf.RoundToInt(dealt*remaining));
             if(!Guest && (f.Heavyweight||f.ContractElite))dealt=j.Trophy.Damage(dealt,slot,flow.Step,flow.Countering);
-            if(f.IsRaid&&!Guest)dealt=RaidDamage(dealt,body.Position);
+            if(f.IsRaid&&!Guest)
+            {
+                dealt=RaidDamage(dealt,body.Position);
+                if(f==target)OathContact(f,dealt,slot,extra,wardedAtContact);
+            }
             if(f.Boss&&!Guest)dealt=GuardianDamage(f,dealt);
             if(f.ContractKind>=0&&!Guest)dealt=ContractDamage(f,dealt,body.Position);
             if(j.Opening==OpeningStep.Ambush)dealt=DefendRelic(f,dealt,slot);
+            if(f==target&&techniqueId==12&&antithesis!=null)
+                dealt=ApplyAntithesisBudget(antithesis,f,dealt);
             if(dealt>0&&!Guest&&OnWatch(f)&&j.PatrolIdentity.Attitude(f.WorldId)<0)Provoke(f,1);
+            if(cero && dealt>0 && (f==target || !ceroPrimary && f.A.Pos.DistanceSquaredTo(ceroOrigin)<ceroDistance))
+            {
+                // Primary whenever it actually participates; otherwise the
+                // closest accepted pierced foe. Snapshot before reactions.
+                ceroPrimary=f==target;
+                ceroDistance=f.A.Pos.DistanceSquaredTo(ceroOrigin);
+                ceroContact=f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f);
+            }
             if(dealt>0 && f!=practice && !Friendly(f))
+            {
                 liveRange=Mathf.Max(liveRange,f.A.Pos.DistanceTo(body.Position));
+                // Snapshot the actual post-defense hit before the foe reacts,
+                // moves, disappears or changes phase. Never retarget a visual.
+                eastContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f));
+                orchidContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
+                if(f!=bladeShadow)wolfContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
+            }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
+            if(!Guest && !extra && slot==0 && f==target && dealt>0)
+                IndigoContact(f,flow.Countering,flow.Aerial);
+            if(!Online && !inDojo && !extra && slot==0 && f==target && f!=practice && f!=bladeShadow && dealt>0 && !Friendly(f))
+                legacyPrimary=true;
+            if(Released && release.DemiPath && !Online && !OnlineBusy && !inDojo &&
+                j.ActiveSchool?.Name=="Night Arc" && !extra && slot==0 && flow.Countering &&
+                f==target && f==counterTarget && f!=practice && f!=bladeShadow && dealt>0 && !Friendly(f) &&
+                release.TryPrimeDemi(true))
+                Notify("Demi-Hollow ready · Press V");
+            if(Released && release.TrueTwin && !Online && !OnlineBusy && !inDojo && school?.Name=="Night Arc" && techniqueId==12 &&
+                schoolBonus==school.Bonus && f==target && f!=practice && f!=bladeShadow && dealt>0 && !Friendly(f))
+                twinPrimary=true;
             if(Guest&&f!=practice){
                 reports!.Add(f.WorldId);
                 reports.Add(dealt);
-            }else if(inDojo)dojoDamage+=dealt;
+            }else if(inDojo)
+            {
+                dojoDamage+=dealt;
+                if(dealt>0&&f==target)
+                    DojoTrialContact(f,slot,extra,techniqueId,schoolBonus);
+            }
             else f.Hp-=dealt;
+            if(f==target&&techniqueId==11){RecordKyokaSight(f,dealt);RecordAntithesisSight(f,dealt);}
+            if(f.Hp<=0 && f.RimeFreezeMesh!=null)f.ClearRimeFreeze();
             // The host reports actual damage after scaling and phase transitions.
-            if(!Guest||f==practice)DamageNumber(f,dealt,slot==4||slot==0&&flow.Step==3);
+            // Only a confirmed live primary of an actually qualified finale
+            // gets the strong visual contact; not its collateral, failed pair,
+            // practice, reflection or guest-predicted hit. ReactToHit and all
+            // interrupt, knockback, timing and damage rules stay independent.
+            bool pairedImpact=techniqueId==12&&school!=null&&schoolBonus==school.Bonus&&
+                dealt>0&&f==target&&!Guest&&f!=practice&&f!=bladeShadow&&!Friendly(f);
+            if(!Guest||f==practice)DamageNumber(f,dealt,pairedImpact||slot==4||slot==0&&flow.Step==3);
             if(slot==0)player.Impact(flow.Step==3);
-            if(f==target)ImpactCue(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f),slot);
+            if(f==target)ImpactCue(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f),slot,pairedImpact);
             if(f==practice)f.Hp=f.Max;
             // The reflection tests forms and cannot be farmed for kill rewards.
             if(f==bladeShadow)f.Hp=f.Max;
             ReactToHit(f,slot);
             if(techniqueId==14 && !Guest)BindOrdinary(f,j.ActiveDiscipline);
             if(techniqueId==11 && school!=null && !Guest)ControlFoe(f,school.Play.Footing,body.Position);
+            if(Released && !Online && !OnlineBusy && !inDojo && school?.Name=="Rime Crown" &&
+                techniqueId==12 && schoolBonus==school.Bonus && InFlight &&
+                f==target && f!=practice && f!=bladeShadow && dealt>0 && f.Hp>0 && !Friendly(f) &&
+                !f.Heavyweight && !f.ContractElite && f.ContractKind<0 && !f.FieldGuard &&
+                release.ClaimRimeHold(true))
+            {
+                // No additional damage. The normal Hold helper preserves existing
+                // collision/reaction and is never applied to protected encounters.
+                float prior=f.Stun;
+                ControlFoe(f,Footing.Hold,body.Position);
+                float hold=f.Stun; // exactly the existing hold assignment
+                f.Stun=Mathf.Max(prior,hold);
+                f.ShowRimeFreeze(time,hold);
+                actualRimeHold=true; // the existing authoritative once-use gate succeeded
+                Notify("Complete Daiguren · Brief hold (ordinary foe only)");
+            }
             if(!extra)TrainingReaction(f,slot);
-            if(f.ContractKind>=0&&!Guest)ContractHit(f,slot,slot is 2 or 4||slot==0&&flow.Step==3,body.Position);
+            if(!extra&&f==target&&slot==0&&dealt>0)BreakBruteHinge(f);
+            if(f.ContractKind>=0&&!Guest)ContractHit(f,slot,slot is 2 or 4||slot==0&&flow.Step==3,body.Position,
+                !extra&&slot==0&&dealt>0&&f==target&&f==lastHit&&flow.Confirmed&&
+                !flow.Aerial&&!flow.Countering&&(flow.Step is 1 or 2));
             if(!extra)StrikeEffect(f,target,slot);
             if(!extra&&f==target)FullbringContact(f,slot,linked);
             if(!f.IsRaid&&(!Online||f.Hp>0))ObserveHollow(f,slot);
@@ -605,13 +717,46 @@ public partial class Expedition : Node3D
             if(f.Boss){
                 f.ClearArt();
                 foes.Remove(f);
-                var fade=f.A.Root.CreateTween();
-                fade.TweenProperty(f.A.Root,"scale",Vector3.One*.01f,.23f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-                fade.TweenCallback(Callable.From(f.A.Root.QueueFree));
+                if(GuardianLastBreathEligible(f))
+                    GuardianLastBreath(f);
+                else
+                {
+                    var fade=f.A.Root.CreateTween();
+                    fade.TweenProperty(f.A.Root,"scale",Vector3.One*.01f,.23f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                    fade.TweenCallback(Callable.From(f.A.Root.QueueFree));
+                }
             }
             else if(j.Jobs[j.Realm] is >=0 and <3)j.Jobs[j.Realm]++;
             string outcome=j.SoloKillReward(f.Boss);
             if(outcome.Length>0)reward=reward.Length>0?reward+" · "+outcome:outcome;
+        }
+        // Exactly one existing finale cue, in the same synchronous cast.
+        // Only the real claimed hold gets the crystalline lock material;
+        // spent, unqualified, protected or no accepted hold keeps the original.
+        if(deferRimeHoldAudio && (!actualRimeHold || !audio.PlayRimeHoldFinale()))
+            audio.PlaySchoolSignature("Rime Crown",true,false,true);
+        if(cero)
+            AQInk.Cero(worldActors,ceroOrigin,ceroOrigin+axis*range,Forward,camera.GlobalTransform.Basis.Z,ceroPeak,ceroContact);
+        if(eastContacts!=null)
+            ZanInkCinematics.ZankaEast(worldActors,eastOrigin,eastTarget,Forward,range,eastContacts);
+        if(orchidContacts!=null)
+            ZanInkCinematics.OrchidFork(worldActors,eastOrigin,eastTarget,Forward,orchidContacts);
+        if(wolfContacts!=null)
+            LosLobosPackArt.Draw(worldActors,wolfOrigin,wolfAim,Forward,range,techniqueId,wolfPeak,wolfContacts);
+        // A confirmed primary ground finisher earns at most one solo Hihiō reward,
+        // not one per splash victim, prop, or reflected training hit.
+        if(Released && release.LegacyZabimaru && !Online)
+            energy=Mathf.Min(100,energy+release.LegacyFinisherSpirit(legacyPrimary,!extra && slot==0 && flow.Step==3 && !flow.Aerial && !flow.Countering));
+        if(Released && !Online && !OnlineBusy && release.ClaimTwinPair(twinPrimary))
+        {
+            energy=Mathf.Min(100,energy+15);
+            if(release.DemiActive)
+                Notify("Cero Getsuga · Demi-Hollow pair · +15 SP");
+            else
+            {
+                dash=0;
+                Notify("Getsuga Jūjishō · Twin pair · +15 SP, step ready");
+            }
         }
         // A collectible uses the move ID and release variant in place of core slot and combo step.
         if(reports is {Count:>0})RpcId(1,nameof(RequestPartyStrike),j.Realm,extra?techniqueId:slot,target.WorldId,
@@ -664,10 +809,24 @@ public partial class Expedition : Node3D
         if(Flying&&!guard&&amount>0)EndFlight();
         if(Released&&Form==5)amount*=2f/3;
         if(ContractActive&&amount>0)contractClean=false;
+        float beforeHit=life;
         life=Mathf.Max(0,life-amount*(guard?.3f:1)*(ward>0?.5f:1));
         if(inDojo)life=Mathf.Max(1,life);
+        RecordAntithesisInjury(attacker,beforeHit);
+        bool benihimeContact=life<beforeHit && ward>0 && BenihimeWardImpact(attacker?.A.Pos);
+        // Normal grounded close PvE hits previously only flashed the player.
+        // Apply a purely cosmetic reaction on a real, nonlethal loss. Existing
+        // guard/duel/launch/flight/attack cues retain full visual priority.
+        if(life>0&&life<beforeHit&&!duel&&!Online&&!Participating&&!guard&&
+            !(recovery>0&&flow.Attacking)&&player.Swing<=0&&!player.Dashing&&!player.InAir&&!player.OnWall&&
+            attacker is {Heavyweight:false,ContractElite:false}&&
+            attacker.A.Pos.DistanceSquaredTo(body.Position)<=16f)
+            player.ReactCloseHit(attacker.A.Pos,ward>0);
         player.Flash=.12f;
-        audio.Play(guard?AnimeSfxKind.PerfectParry:AnimeSfxKind.HitImpact);
+        // Actual held guard still owns the original metal contact. A real
+        // unguarded, active Blood Mist pane replaces only the generic body hit.
+        if(guard || !benihimeContact || !audio.PlayBenihimeWardContact())
+            audio.Play(guard?AnimeSfxKind.SwordClash:AnimeSfxKind.HitImpact);
         if(life<=0&&!duel){
             ResetReiatsu();
             release=new();EndRegalia();RefreshSkills();
@@ -686,6 +845,7 @@ public partial class Expedition : Node3D
         InsideRaid(body.Position) ? f.IsRaid : !f.IsRaid && InHuntRange(f,body.Position,DetectionRadius(f))
         && body.Position.DistanceTo(mentorPos) > 4;
     void TickFoe(Foe f,float dt){
+        if(f.Hp<=0 && f.RimeFreezeMesh!=null)f.ClearRimeFreeze();
         if(f.Sting!=null&&(!Released||time>=f.StingUntil||f.Hp<=0))f.ClearSting();
         if(f.ContractKind>=0){if(f.Hp>0)TickContractFoe(f,dt);return;}
         var a=f.A;
@@ -723,6 +883,9 @@ public partial class Expedition : Node3D
         bool aggro=Engaged(f);
         if(OnlineHost)sensed=HuntTarget(f,sensed,ref aggro);
         if(aggro&&!ClearTownPath(a.Pos,sensed))aggro=false;
+        if(TickMawBasinAttack(f,aggro,dt))return;
+        if(TickRiftRival(f,aggro,dt))return;
+        if(TickRivalAirApproach(f,aggro,dt))return;
         if(f.Boss && PursueInAir(f,sensed,aggro,dt,3))return;
         var d=Flat(sensed-a.Pos);float distance=sensed.DistanceTo(a.Pos);
         // Keep ordinary attack warnings off the guardian pattern and its counter window.
@@ -736,19 +899,31 @@ public partial class Expedition : Node3D
             sensed=guardian!.A.Pos;
         }
         else if(!Online&&!j.OpeningActive&&!inDojo&&TickCast(f,aggro,distance,dt))return;
+        if(!retreat&&TickWestDefense(f,sensed,aggro,dt))return;
+        // The hypnosis changes idle pursuit only, after all actual
+        // detection, special encounter and ranged-cast checks.
+        if(!retreat&&aggro&&KyokaFalseBearing(f,out var reflection))sensed=reflection;
         if(TickEnemy(f,sensed,aggro||retreat,dt,retreat))return;
         float reach=f.Boss?5:2.7f;
         bool move=false;
         f.Delay-=dt;
         if(f.Windup>0){
             ((ShaderMaterial)f.Warning!.MaterialOverride).SetShaderParameter("progress",1-f.Windup/f.Duration);
+            bool flankClaw=HuecoFlankingClaw(f);
+            if(flankClaw)a.TelegraphFlankClaw(FlankClawSide(f),1-Mathf.Max(0,f.Windup-dt)/f.Duration);
             if((f.Windup-=dt)<=0){
                 ClearWarning(f);a.Swing=.34f;
+                if(flankClaw)a.FinishFlankClaw(FlankClawSide(f));
                 var (damage,rest)=f.Boss?(26+j.Realm*4,1.2f):
                     EnemyProgress.Strike(j.OpeningActive?0:f.WorldId,j.Realm);
+                float before=life;var playerBefore=body.Position;
+                float priorPrecision=perfectUntil;
+                bool struck=InsideAttack(f)&&aggro;
                 if(OnlineHost)PartyBlast(f,f.A.Pos,Radius(f),f.Ring,damage,f.Boss&&!f.Ring);
-                else if(InsideAttack(f)&&aggro)Hurt(damage,f);
+                else if(struck)Hurt(damage,f);
                 f.Delay=rest;
+                if(aggro)RiftRivalMiss(f,before,playerBefore);
+                WitnessRivalCrescentParry(f,struck,before,priorPrecision);
             }
         }else if(aggro&&distance<reach-.35f){
             if(f.Delay<=0)Warn(f);
@@ -760,33 +935,55 @@ public partial class Expedition : Node3D
             if(!aggro)d=dest-a.Pos;
         }
         if(d.Length()>.05f)a.Root.Rotation=new(0,Facing(d),0);
-        a.Tag.Text=f.Windup>0?(f.Ring?"CLOSE IN":"DODGE"):(f.Boss?j.BossName:FoeName(f));
+        a.Tag.Text=f.RivalOpening?RivalOpenCue(f):f.Windup>0?
+            (RiftRivalFight(f)?"CRESCENT · DODGE / PARRY":f.Ring?"CLOSE IN":"DODGE"):
+            (f.Boss?j.BossName:FoeName(f));
         a.Pose(time,dt,move);
     }
     void UpdateHud(){
         hud.Tracked = null;
+        hud.SchoolLinkReady=false;
         hud.TargetDistance=-1;
         hud.Reward=hud.Stakes="";
         hud.Bearing = "";
+        hud.PendingReleaseQuest = "";
+        hud.NewTechniqueCount=duel||inDojo||j.OpeningActive||j.IsTestRun?0:newTechniques.Count;
         hud.OpeningScene = j.OpeningActive;
         hud.AcademyArrival = j.OpeningActive && j.Route==1 && j.Opening==OpeningStep.Briefing;
         hud.Fighting = j.OpeningActive ? AcademyCombat : MovementCombat;
-        hud.RecastName=CurrentPlay is {Recast:true} play ? play.Trick.ToString() : "";
+        hud.RecastName=SchoolRecastName();
         Sense();
+        UpdateFocusLockMark();
         hud.Race=Form==3&&!duel?j.HollowTitle:j.Race;hud.Level=j.Level;
         hud.Zone=duel?j.RealmName:DistrictLabel(body.Position);
-        if(!j.OpeningActive&&!inDojo)FieldHud();
+        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();}
         hud.MasteryLabel=duel||!j.Awakened?"":MasteryName;
         hud.PressureHint=j.OpeningActive?"":ReiatsuHint();
         hud.ReleaseLabel=duel||!j.ReleaseUnlocked?"":Released && player.RegaliaFx is {} fx
             ? ReleaseTitles.StageTitle(fx.Visual,fx.Stage) : j.ReleaseTitle;
+        if(Released && release.DemiPath && !release.DemiActive)
+            hud.ReleaseLabel+=" · "+(release.DemiPrimed?"V · Awaken":"Counter to awaken");
+        else if(Released && release.TrueTwin)
+            hud.ReleaseLabel+=" · "+(release.TwinPairReady?"Pair reward ready":"Pair reward spent");
         hud.ReleaseFraction=release.Gauge;
         hud.ReleaseSeconds=release.Remaining;
-        if(Released && release.NextForm(j) is {Length:>0} nextForm)
+        if(Released && release.RimeCompletionPath && !release.RimeComplete && !release.RimeCanComplete)
+            hud.ReleaseLabel+=$" · {release.RimeFlowers} flowers";
+        if(Released && release.RimeComplete)
+            hud.ReleaseLabel+=" · "+(release.RimeHoldReady?"Hold ready":"Hold spent");
+        if(Released && release.NextForm(j,allowLegacy:!Online && !OnlineBusy,
+            allowRime:!Online && !OnlineBusy && !inDojo) is {Length:>0} nextForm)
             hud.ReleaseLabel="→  "+nextForm;
         hud.GuardianHint=duel||Participating?"":ContractActive?ContractThreatHint()??"":RaidHint()??GuardianHint();
-        hud.GuardianEncounter=!duel && !Participating && !ContractActive && !RaidActive && hud.GuardianHint.Length>0 && Guardian!=null;
+        hud.GuardianSealHint=!duel&&!Participating&&!ContractActive&&!RaidActive&&!Online&&!OnlineBusy&&
+            j.Realm==1&&Guardian is {} warden?WardenSealHint(warden):"";
+        if(hud.GuardianSealHint.Length>0&&hud.GuardianHint==hud.GuardianSealHint)hud.GuardianHint="";
+        hud.GuardianEncounter=!duel&&!Participating&&!ContractActive&&!RaidActive&&
+            (hud.GuardianHint.Length>0||hud.GuardianSealHint.Length>0)&&Guardian!=null;
+        if(!Participating&&hud.GuardianHint.Length==0&&hud.GuardianSealHint.Length==0)hud.GuardianHint=MawBasinHint();
+        if(!Participating&&hud.GuardianHint.Length==0&&hud.GuardianSealHint.Length==0)hud.GuardianHint=IndigoHint();
         hud.SealedSlot=SealedSlot;
+        hud.PrimedSealSlot=PrimedSealSlot;
         hud.StepCharge=1-Mathf.Clamp(Mathf.Max(dash/StepCooldown,dodge/Footwork.Duration),0,1);
         hud.StepCost=StepCost;
         UpdateMovementHud();
@@ -798,7 +995,8 @@ public partial class Expedition : Node3D
         var f=Participating ? exchange!.Enemy : focus??pending?.Target??Closest(Form==2?18:11);
         hud.CombatHint=LaunchHint(f) is {} launch ? launch : perfectUntil>time&&flow.CounterUntil>time?
             (CanPursue && pursuitTarget!.Heavyweight ? "W + Shift  Pursue   /   LMB  Counter" : precision+"   ·   LMB  Counter"):
-            f is { Windup:>0 } && InsideAttack(f)?(f.Ring?"Move inside the ring":"Dodge or parry"):
+            f is { Windup:>0 } && InsideAttack(f)?(f.MawMove!=MawPattern.None?MawTell(f):
+                f.Ring?"Move inside the ring":"Dodge or parry"):
             flow.Countering&&recovery>0?flow.Beat.Name+"   ·   COUNTER":
             CanPursue?"W + Shift   ·   Pursue":
             flow.ChainUntil>time?$"{flow.Beat.Name}   {flow.Step} / 3"+(flow.Aerial?"   ·   AIR":flow.Confirmed&&recovery>0&&lastHit?.Heavyweight!=true?"   ·   Space  Launch":""):
@@ -806,7 +1004,7 @@ public partial class Expedition : Node3D
             Flying?FlightHint():
             AirWalking?"Air walk   ·   Space  Rise    /    Ctrl  Descend":
             InFlight&&!flow.AirSpent?(Form!=0&&!AirSpent?
-                "Space again   ·   Air step     /     LMB   Air combo":"LMB   Air combo"):"";
+                "Space again   ·   Air step     /     LMB   Air combo":"LMB   Air combo"):PatrolRallyHint();
         hud.TargetName=f==null?"":(focus!=null?"◆  ":"")+(f==practice?"Training Hollow":f.Boss?j.BossName:FoeName(f));
         hud.TargetHp=f?.Hp??0;hud.TargetMaxHp=f?.Max??1;
         if(f!=null && !f.Heavyweight && !j.OpeningActive && (focus!=null || j.ActiveSchool!=null))

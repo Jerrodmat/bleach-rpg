@@ -18,6 +18,10 @@ public partial class Expedition
     float cameraLift;
     bool InFlight=>!body.IsOnFloor()||body.Velocity.Y>0;
 
+    // Match the actual visible claw owner, not a guessed school name or
+    // a stale saved preference. The previous one-shot boundaries remain.
+    bool PanteraBasicClaw=>Form==5&&Released&&player.RegaliaFx?.PanteraClawsActive==true;
+
     void CancelBasic(){
         pending=null;
         jumpQueued=false;
@@ -36,6 +40,7 @@ public partial class Expedition
                 if(lastHit.Heavyweight && LaunchBoss(lastHit))return;
                 if(InFlight)return;
                 Lift(lastHit,9.05f);
+                if(inDojo)DojoTrialLaunch(lastHit);
                 OfferPursuit(lastHit);
             }
             bool bufferedAttack=flow.Take(time)==0;
@@ -46,6 +51,7 @@ public partial class Expedition
     }
 
     void GuardCancel(){
+        flow.DropTechnique();
         if(Participating && (exchange!.PlayerAttacks || time-exchange.Start>=LaunchProgress.Smash))return;
         if(dodge>0||energy<=0)return;
         if(!duel&&flow.Attacking)CancelBasic();
@@ -75,9 +81,15 @@ public partial class Expedition
             jumpQueued=false;
             Jump();
         }
-        if(recovery>0&&(!link||flow.BufferedSlot<=0))return;
-        int queued=flow.Take(time);
-        if(queued>=0)Attack(queued);
+        // Learned techniques have always required full recovery. Use the
+        // ordinary buffer, but never consume an optional technique in the
+        // confirmed-basic -> core-art early-link window.
+        if(recovery>0&&(!link||flow.BufferedSlot<=0||flow.BufferedSlot>4))return;
+        int queued=flow.TakeOnPhysicsTick(time);
+        if(queued>4){
+            if(Array.IndexOf(hud.SkillIds,queued)>=0)CastTechnique(queued);
+        }
+        else if(queued>=0)Attack(queued);
         else if(recovery<=0&&Input.IsMouseButtonPressed(MouseButton.Left))Attack(0);
     }
 
@@ -109,20 +121,22 @@ public partial class Expedition
         pending=null;
         if(hit.Target.Hp<=0||delta.Length()>hit.Reach||!ClearTownPath(body.Position,hit.Target.A.Pos))return;
         if(Form==0&&!hit.Counter)Slash(Flat(delta).Normalized(),hit.Step,hit.Counter);
-        audio.Play(AnimeSfxKind.HitImpact,hit.Step==3?.78f:1.1f,-9);
+        audio.PlayBasicContact(Form,hit.Step,PanteraBasicClaw);
         lastHit=hit.Target;
         flow.Confirm();
         ApplyDamage(0,hit.Target,hit.Power,hit.Reach);
     }
 
     void ResetFlow(){
+        ResetIndigoWitness();
+        ResetSkylineFlight();
         EndExchange(true);
         ResetAbilities();
         ResetTrainingCombat();
         ResetIdentity();
         footwork=new();
         ResetMovement();
-        pursuitTarget=null;pursuitOffset=Vector3.Zero;
+        pursuitTarget=null;groundPrecisionPursuit=false;pursuitOffset=Vector3.Zero;
         player?.CancelStrike();duelStepUntil=cameraLift=0;
         lastHit=counterTarget=null;jumpQueued=false;
         ClearCamera();
@@ -143,7 +157,10 @@ public partial class Expedition
             nearby.A.Pos.DistanceTo(body.Position),aimed?.A.Pos.DistanceTo(body.Position)??float.PositiveInfinity)
             ? nearby : aimed??nearby;
         if(focus==null){Notify(ally?"No allied patrol in reach":"No enemy in reach");return;}
-        if(ally){allyFocus=focus;Notify("Ally selected   ·   Hitting them will provoke them   ·   Tab to cancel");}
+        if(ally){
+            allyFocus=focus;
+            Notify("Ally selected   ·   "+PatrolRallyHint()+"   ·   Hitting provokes");
+        }
         if(!IsInstanceValid(reticle)){
             reticle=new MeshInstance3D{Mesh=new TorusMesh{InnerRadius=1.75f,OuterRadius=1.86f},MaterialOverride=Glow(new Color("ffe9a2"))};
             worldActors.AddChild(reticle);
@@ -179,20 +196,37 @@ public partial class Expedition
         foreach(var foe in foes){
             if(foe.Hp<=0||foe.Windup<=0||foe.Windup>dodge||Friendly(foe)||!InsideAttack(foe))continue;
             Perfect("Perfect dodge",foe);
-            break;
+            return;
         }
+        RiftCeroDodge();
     }
     void Perfect(string label,Foe? source){
         CancelBasic();
+        // A new precision reward replaces any prior ground lane pursuit.
+        if(groundPrecisionPursuit){pursuitTarget=null;groundPrecisionPursuit=false;}
         counterTarget=source;
         if(dodge<=0)player.Parry(true);
         DefendCue(source?.A.Pos,dodge>0);
         precision=label;perfectUntil=time+1.15f;flow.RewardTiming(time);
         energy=Mathf.Min(100,energy+22);recovery=0;
-        audio.Play(AnimeSfxKind.PerfectParry);Pulse(body.Position,2.2f,SpiritTone);spirit.Burst();
+        // A precision evade already owns its origin's movement cue. Reward
+        // that non-contact timing with a short pitched spirit chime, not
+        // the real anvil/metal contact used for a successful parry.
+        if(dodge>0)audio.Play(AnimeSfxKind.KidoChime,1.47f,-3f);
+        else audio.Play(AnimeSfxKind.PerfectParry);
+        Pulse(body.Position,2.2f,SpiritTone);spirit.Burst();
         if(!duel&&source!=null){
             if(source.Heavyweight && source.A.Flying && !source.SignatureLocked && j.Movement.Footwork>0){
                 // Leave time to finish the chase before the counter expires.
+                pursuitTarget=source;
+                pursuitUntil=perfectUntil-Footwork.Duration;
+                dash=Mathf.Min(dash,Footwork.Duration);
+            }
+            else if(GroundPrecisionOffer(label,source))
+            {
+                // Exactly the established aerial chase's existing lease,
+                // normal trained reach and paid follow-up step.
+                groundPrecisionPursuit=true;
                 pursuitTarget=source;
                 pursuitUntil=perfectUntil-Footwork.Duration;
                 dash=Mathf.Min(dash,Footwork.Duration);
@@ -206,10 +240,15 @@ public partial class Expedition
             bool reset=dodge>0&&j.Stats.RefreshDash;
             if(reset)dash=0;
             Learn(dodge>0?Discipline.Hoho:Discipline.Hakuda,source==practice,technique:reset?"Hoho   ·   Dash ready":"");
+            HearNameTrailDefense(source,label);
+            IndigoDefense(source,label);
+            if(inDojo)DojoTrialDefense(source,label);
         }
     }
     void InputStrike(int slot){
         if(Participating)return;
+        // A newer explicit core/basic command wins over a buffered technique.
+        flow.DropTechnique();
         bool skillLink=!duel&&slot>0&&flow.Attacking;
         if(skillLink&&flow.CanLink(time)&&dodge<=0){Attack(slot);return;}
         if(recovery>0||dodge>0){
@@ -221,15 +260,18 @@ public partial class Expedition
 
     // Telegraph and damage use the same radii. The boss alternates a blast and a safe-center ring.
     float Radius(Foe f)=>f==practice?4.2f:f.Boss?(f.Ring?9:5):EnemyRadius(f);
-    bool InsideAttack(Foe f)=>(f.ContractKind>=0?ContractThreat(f,body.Position):
+    bool InsideAttack(Foe f)=>f.MawMove!=MawPattern.None?MawThreat(f,body.Position):
+        (f.ContractKind>=0?ContractThreat(f,body.Position):
         f.Boss && f.Windup>0 && !Online ? GuardianThreat(f,body.Position) :
-        InsideBlast(body.Position,f.A.Pos,Radius(f),f.Ring))&&ClearTownPath(body.Position,f.A.Pos);
+        InsideBlast(body.Position,f.HunterLunge?f.HunterLanding:f.A.Pos,Radius(f),f.Ring))&&
+        ClearTownPath(body.Position,f.HunterLunge?f.HunterLanding:SaltJackalWarningOrigin(f));
     static bool InsideBlast(Vector3 point,Vector3 center,float radius,bool ring)=>
         AerialProgress.InBlast(Flat(point-center).Length(),point.Y-center.Y,radius,ring);
     void Warn(Foe f){
         f.Ring=f.Boss&&!f.Ring;
         f.Duration=EnemyDuration(f);
         f.Windup=f.Duration;
+        if(HuecoFlankingClaw(f))f.A.TelegraphFlankClaw(FlankClawSide(f),0);
         float radius=Radius(f);
         var mat=new ShaderMaterial{Shader=warningShader};
         mat.SetShaderParameter("inner",f.Ring?2.35f/radius:0f);
@@ -254,7 +296,12 @@ public partial class Expedition
         }
         """};
     static void ClearWarning(Foe f){
-        f.CastUntil=0;
+        ClearEnemyCast(f);
+        CancelHunterLunge(f);
+        CancelMawPattern(f);
+        CancelSaltJackalCharge(f);
+        CancelCantorRetreat(f);
+        f.A.CancelFlankClaw();
         f.Windup=0;f.Warning?.QueueFree();f.Warning=null;
     }
     void Slash(Vector3 facing,int step,bool counter){

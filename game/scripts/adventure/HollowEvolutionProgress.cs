@@ -57,7 +57,20 @@ public sealed partial class Journey
         5 => (.97f, 1.14f, .98f),
         _ => (.64f, .64f, .64f)
     };
-    public string HollowFormEffect(int stage) => stage switch
+    // Solo ground LMB targeting envelope in metres, deliberately not a body
+    // collider or a change to existing claw animation timing / art IDs.
+    internal static float HollowGroundReachAt(int stage) => stage switch
+    {
+        1 => 3.75f,
+        2 => 4.20f,
+        3 => 3.85f,
+        4 => 4.30f,
+        5 => 3.90f,
+        _ => 3.50f
+    };
+    internal float HollowGroundClawReach => HollowGroundReachAt(HollowEvolutionStage);
+
+    public string HollowFormEffect(int stage) => (stage switch
     {
         0 => "Small Hollow - light, compact hunting form.",
         1 => "Medium Hollow - +2% damage; air claws and counters restore 4 SP.",
@@ -65,7 +78,7 @@ public sealed partial class Journey
         3 => "Menos Grande (Gillian) - +4% damage; one mutation and the Hide release perk.",
         4 => "Adjuchas - +8% damage; two mutations and the Pursuit release perk.",
         _ => "Vasto Lorde - +12% damage; three mutations and the Ambush release perk."
-    };
+    })+$" Solo ground claw reach: {HollowGroundReachAt(stage):0.00} m.";
     // One call per live kill, even if the local four-enemy quest is already full.
     public bool ConsumeHollow(bool released)
     {
@@ -104,18 +117,22 @@ public sealed partial class Journey
         return true;
     }
 
+    // The menu describes the same authored mutation bonuses as combat.
+    // Keep these values shared rather than creating a preview balance table.
+    internal const int TalonDamageBonus=10,GlandDamageBonus=12,MarrowHealth=9,SiphonSpirit=8;
+
     public int MutatedDamage(int damage, int slot)
     {
         int bonus = HollowDamageBonus;
-        if (slot == 0 && HasMutation(HollowMutation.Talons)) bonus += 10;
-        if (slot is 1 or 2 or 4 && HasMutation(HollowMutation.Glands)) bonus += 12;
+        if (slot == 0 && HasMutation(HollowMutation.Talons)) bonus += TalonDamageBonus;
+        if (slot is 1 or 2 or 4 && HasMutation(HollowMutation.Glands)) bonus += GlandDamageBonus;
         return (damage * (100 + bonus) + 50) / 100;
     }
 
     public (int Health, int Spirit) MutationRecovery(int slot, int step, bool aerial, bool counter)
     {
         if (slot != 0) return (0, 0);
-        return (step == 3 ? (HasMutation(HollowMutation.Marrow) ? 9 : HollowEvolutionStage == 2 ? 4 : 0) : 0,
-            aerial || counter ? (HasMutation(HollowMutation.Siphon) ? 8 : HollowEvolutionStage == 1 ? 4 : 0) : 0);
+        return (step == 3 ? (HasMutation(HollowMutation.Marrow) ? MarrowHealth : HollowEvolutionStage == 2 ? 4 : 0) : 0,
+            aerial || counter ? (HasMutation(HollowMutation.Siphon) ? SiphonSpirit : HollowEvolutionStage == 1 ? 4 : 0) : 0);
     }
 }

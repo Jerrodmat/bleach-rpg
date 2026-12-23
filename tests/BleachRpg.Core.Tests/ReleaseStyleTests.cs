@@ -168,4 +168,41 @@ public sealed class ReleaseStyleTests
         Clear(j);
         Assert.Equal(4,style.Reward(j).Art);
     }
+
+    [Fact]
+    public void ToroOriginBuildCaptionShowsBothActualReleaseStatsWithoutChangingThem()
+    {
+        string path=Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path,"""{"Route":5,"Awakened":true,"Level":40,"Training":3,"OriginStep":3,"Cleared":3,"Remembered":7}""");
+            var j=Journey.Load(path);
+            Assert.True(j.SegundaEtapa);
+            Assert.True(j.EquipAspect(ArrancarAspect.Toro));
+            Assert.Equal((Discipline.Hakuda,Discipline.Zanjutsu,true),j.ReleaseBuildStages());
+            Assert.Equal(Discipline.Zanjutsu,j.ReleaseStat); // existing advanced-stage API
+            Assert.Equal(Discipline.Hakuda,j.AttackStat(Discipline.Arts,true,false));
+            Assert.Equal(Discipline.Zanjutsu,j.AttackStat(Discipline.Arts,true,true));
+            var active=new Build(3,0,0,3);
+            var plan=new TrainingPlan(new(12,0,0,5));
+            Assert.True(j.EquipPlans(active,default,false,plan,default));
+            var draft=j.Stats with { Points=new(0,0,3,3),Training=new(0,0,12,5) };
+            Assert.Equal("Resurrección Hakuda +0% → +40% · Segunda Zanjutsu +40% → +0%",
+                j.ReleaseBuildCaption(draft,j.Stats));
+            Assert.Contains("First V · Resurrección: all attacks use Hakuda (+0%)",j.ReleaseStyleGuide);
+            Assert.Contains("Second V · Segunda Etapa: all attacks use Zanjutsu (+40%)",j.ReleaseStyleGuide);
+            Assert.Contains(j.TechniqueFor(12,false).Name,j.TechniqueGuide(12));
+            Assert.Contains(j.TechniqueFor(12,true).Name,j.TechniqueGuide(12));
+            Assert.Equal(active,j.ActiveBuild);
+            Assert.Equal(plan,j.ActivePlan);
+
+            // A selected named school has one real discipline across both
+            // stages; never invent the origin Toro split for that school.
+            Assert.True(j.Study(Array.FindIndex(j.Schools,s=>s.Name=="Blue Prowler")));
+            var stages=j.ReleaseBuildStages();
+            Assert.False(stages.Split);
+            Assert.Equal(stages.First,stages.Second);
+        }
+        finally { File.Delete(path); }
+    }
 }

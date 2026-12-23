@@ -15,19 +15,23 @@ public partial class WorldArt
         // individual collision shapes, even where the surface changes color.
         B(0,.007f,0,27,.012f,27,"cda880");
         for(int i=-13;i<=13;i++)B(i,.015f,0,.018f,.003f,26.95f,"ae865e");
-        for(int i=0;i<64;i++)
+        bool sculpt=IronBellDojoArt.Enabled;
+        if(!sculpt)
         {
-            float angle=i*Mathf.Tau/64;
-            var spin=new Basis(Vector3.Up,angle);
-            void InkMark(float r,float w,float d,string tone)
+            for(int i=0;i<64;i++)
             {
-                var p=new Vector3(lotX,.027f,lotZ)+spin*new Vector3(0,0,r);
-                Piece(0,p,new(w,.008f,d),tone,spin);
+                float angle=i*Mathf.Tau/64;
+                var spin=new Basis(Vector3.Up,angle);
+                void InkMark(float r,float w,float d,string tone)
+                {
+                    var p=new Vector3(lotX,.027f,lotZ)+spin*new Vector3(0,0,r);
+                    Piece(0,p,new(w,.008f,d),tone,spin);
+                }
+                InkMark(11.9f,1.173f,.27f,iron);
+                InkMark(11.16f,1.1f,.28f,lacquer);
+                InkMark(4.24f,.42f,.16f,lacquer);
+                if(i%4==0) InkMark(10.43f,.24f,i%16==0?1.13f:.55f,iron);
             }
-            InkMark(11.9f,1.173f,.27f,iron);
-            InkMark(11.16f,1.1f,.28f,lacquer);
-            InkMark(4.24f,.42f,.16f,lacquer);
-            if(i%4==0) InkMark(10.43f,.24f,i%16==0?1.13f:.55f,iron);
         }
         // An open belfry with a cast bronze bell, raised bosses and suspended
         // striker. The front lip projects into the courtyard, beyond the ring.
@@ -36,33 +40,41 @@ public partial class WorldArt
         B(0,10.42f,rear,17.9f,1,5.17f,Beam,true);
         TileRoof(0,11.37f,rear,22.28f,10.61f,3.14f,true);
         B(0,14.68f,rear,11,.49f,1.58f,iron);
-        L(new(0,8.73f,rear),new(0,10.18f,rear),1.08f,Brass);
-        L(new(0,8.08f,rear),new(0,9.1f,rear),3.8f,bronze);
-        L(new(0,3.09f,rear),new(0,8.28f,rear),5.23f,bronze);
-        L(new(0,2.51f,rear),new(0,3.12f,rear),5.83f,iron);
-        Collider(new(lotX,5.47f,lotZ+rear),new(4.58f,5.64f,4.67f));
-        for(int j=0;j<5;j++)
+        if(sculpt)
         {
-            float y=j switch {0=>2.52f,1=>3.32f,2=>5.95f,3=>6.29f,_=>8.19f};
-            L(new(0,y,rear),new(0,y+.15f,rear),j==0?5.93f:5.35f,j==2?Brass:patina);
+            Collider(new(lotX,5.47f,lotZ+rear),new(4.58f,5.64f,4.67f));
+            IronBellDojoArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         }
-        for(int j=0;j<7;j++)
+        else
         {
-            float angle=(j+.5f)*Mathf.Tau/7;
-            var n=new Vector3(Mathf.Cos(angle),0,-Mathf.Sin(angle));
-            var t=new Vector3(-n.Z,0,n.X);
-            for(int row=0;row<3;row++)
-            for(int col=-1;col<=1;col++)
+            L(new(0,8.73f,rear),new(0,10.18f,rear),1.08f,Brass);
+            L(new(0,8.08f,rear),new(0,9.1f,rear),3.8f,bronze);
+            L(new(0,3.09f,rear),new(0,8.28f,rear),5.23f,bronze);
+            L(new(0,2.51f,rear),new(0,3.12f,rear),5.83f,iron);
+            Collider(new(lotX,5.47f,lotZ+rear),new(4.58f,5.64f,4.67f));
+            for(int j=0;j<5;j++)
             {
-                var start=new Vector3(0,6.79f+row*.47f,rear)+n*2.3f+t*(col*.52f);
-                L(start,start+n*.21f,.29f,Brass);
+                float y=j switch {0=>2.52f,1=>3.32f,2=>5.95f,3=>6.29f,_=>8.19f};
+                L(new(0,y,rear),new(0,y+.15f,rear),j==0?5.93f:5.35f,j==2?Brass:patina);
             }
+            for(int j=0;j<7;j++)
+            {
+                float angle=(j+.5f)*Mathf.Tau/7;
+                var n=new Vector3(Mathf.Cos(angle),0,-Mathf.Sin(angle));
+                var t=new Vector3(-n.Z,0,n.X);
+                for(int row=0;row<3;row++)
+                for(int col=-1;col<=1;col++)
+                {
+                    var start=new Vector3(0,6.79f+row*.47f,rear)+n*2.3f+t*(col*.52f);
+                    L(start,start+n*.21f,.29f,Brass);
+                }
+            }
+            L(new(-4.28f,4.25f,-14.53f),new(4.28f,4.25f,-14.53f),.67f,Wood);
         }
-        L(new(-4.28f,4.25f,-14.53f),new(4.28f,4.25f,-14.53f),.67f,Wood);
         for(int s=-1;s<=1;s+=2)
         {
             L(new(s*3.23f,4.25f,-14.53f),new(s*3.93f,10.25f,-15.27f),.107f,"dfb474");
-            L(new(s*3.84f,4.25f,-14.53f),new(s*4.05f,4.25f,-14.53f),.7f,Brass);
+            if(!sculpt)L(new(s*3.84f,4.25f,-14.53f),new(s*4.05f,4.25f,-14.53f),.7f,Brass);
             for(int k=-1;k<=1;k+=2)
             {
                 float x=7.1f*s,z=rear+k*2.53f;

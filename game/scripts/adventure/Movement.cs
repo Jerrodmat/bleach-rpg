@@ -12,12 +12,14 @@ public partial class Expedition
     float stepLift;
     bool CommittedToCombat => duel || focus != null || time < combatUntil || CanPursue ||
         recovery > 0 || guard || flow.ChainUntil > time || InsideRaid(body.Position);
-    bool MovementCombat => CommittedToCombat || foes.Exists(f => f.Windup > 0 && f.Hp > 0 && InsideAttack(f));
+    bool MovementCombat => CommittedToCombat || foes.Exists(f => f.Windup > 0 && f.Hp > 0 && InsideAttack(f) ||
+        RiftCeroThreat(f));
     bool TravelStep => Form != 0 && !MovementCombat;
 
     void ResetMovement()
     {
         ResetTraversal();
+        ClearKineticStepWake();
         if (wake!=null) wake.Emitting=false;
         lastPace=0;
         steps = new();
@@ -25,6 +27,7 @@ public partial class Expedition
         verticalStep = 0;
         stepLift = 0;
         shiftPending = shifting = trackStep = false;
+        elevatedStepInkPending=false;
         dodge = dash = 0;
         StopCourse();
     }
@@ -109,6 +112,10 @@ public partial class Expedition
         player.Flying = Flying;
         player.OnWall = WallRunning;
         player.LocalWallNormal = WallRunning ? body.GetWallNormal().Rotated(Vector3.Up,-player.Root.Rotation.Y) : Vector3.Zero;
+        ResolveStepInk(before,body.Position);
+        AdvanceKineticStepWake(before,dt);
+        ResolveKyokaMirage();
+        UpdateAntithesisMark();
         // Riding the local express is passive travel. Only credit the player's own movement.
         var delta = body.Position-before-FloorMotion*dt;
         if (trackStep && dodge > 0 && dodge <= dt)
@@ -136,6 +143,7 @@ public partial class Expedition
         if (!WallRunning) wallDistance = 0;
         TravelEffects(dt,delta);
         TickCourse(before);
+        TickSkylineFlight(before,dt);
     }
 
     void Trick()
@@ -160,15 +168,44 @@ public partial class Expedition
         hud.TravelStep = TravelStep;
         hud.Stamina = Exertion;
         hud.MovementLine = "";
+        hud.MovementCue = default;
+        hud.FlightFuel = default;
+        hud.AirWalkTime = default;
         if (duel) return;
         var m = j.Mobility;
+        hud.FlightFuel=FlightHudFuel.Read(Flying,MovementCombat,energy,Exertion,j.Movement.Control);
+        hud.AirWalkTime=AirWalkHudTime.Read(AirWalking,MovementCombat,traversal,j.Movement.Control);
         int count = m.Steps;
         int left = Math.Max(0,count-steps.Count(time));
-        hud.MovementLine = Flying ? $"{TravelSpeed:0} m/s    ·    {flightClearance:0} m above ground" :
+        hud.MovementLine = Flying ? $"{TravelSpeed:0} m/s · {flightClearance:0} m up" :
+            hud.AirWalkTime.Active ? $"Air walk · {body.Position.Y:0} m" :
             traversal.Winded ? $"Winded   ·   {Exertion:0} / 35 to recover" :
             Traveling || AirWalking || Exertion < 99 ?
             $"{body.GetRealVelocity().Length():0} m/s    ·    {body.Position.Y:0} m high    ·    {Exertion:0} exertion" :
             Form == 0 ? "Hold Shift to sprint" : practice!=null || j.OpeningActive ?
-                $"{m.Title}    ·    Steps  {left} / {count}" : $"F  Fly    ·    {m.Title}    ·    {left}/{count}";
+                $"{m.Title}    ·    Steps  {left} / {count}" : $"{m.Title}    ·    {left}/{count} steps";
+
+        // The Adventure controls are explicit physical game-key checks, not
+        // the separate sandbox InputMap. Describe the keys this controller
+        // actually accepts and mirror its live availability conditions.
+        if(j.OpeningActive||inDojo||Participating)return;
+        bool combat=MovementCombat, airborne=InFlight;
+        bool lowFlight=combat?energy<TraversalState.CatchCost:traversal.Winded||Exertion<TraversalState.CatchCost;
+        bool footingSpent=flow.AirSpent||combat&&AirSpent;
+        bool busy=recovery>0||dodge>0;
+        bool allowFlight=Form!=0&&practice==null;
+        bool caught=AirWalking;
+        bool up=panel==null&&Input.IsKeyPressed(Key.Space);
+        bool down=panel==null&&Input.IsKeyPressed(Key.Ctrl);
+        bool canRise=body.Position.Y<TraversalCeiling-.1f&&(Flying||caught&&traversal.RisingAllowed);
+        bool hover=(Flying||caught)&&!busy&&!up&&!down&&!traversal.TakingOff&&
+            Mathf.Abs(body.GetRealVelocity().Y)<.7f;
+        bool canCatch=airborne&&Form!=0&&!Flying&&!caught&&!busy&&!flow.AirSpent&&!AirSpent&&!lowFlight;
+        string stepName=Form switch {1=>"Shunpo",2=>"Hirenkyaku",3 or 5=>"Sonído",4=>"Bringer Light",_=>"Dodge"};
+        string flightStatus=Flying?hud.FlightFuel.FlightStatus:footingSpent?"Land":busy||time<flightLockout?"Wait":lowFlight?(combat?"10 SP":"Recover"):"Ready";
+        string stepStatus=dash>0||dodge>0?"Cooling":TravelStep&&traversal.Winded?"Recover":
+            (TravelStep?Exertion:energy)<StepCost?(TravelStep?"Recover":"Need SP"):"Ready";
+        hud.MovementCue=new(true,allowFlight,Flying,caught,airborne,hover,up,down,canRise,busy,canCatch,
+            stepName,stepStatus,flightStatus);
     }
 }

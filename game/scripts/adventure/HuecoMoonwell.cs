@@ -5,6 +5,7 @@ namespace Adventure;
 public partial class WorldArt
 {
     private ShaderMaterial? spring;
+    private ShaderMaterial? moonwellGlyph;
     private bool rescuedMoon;
 
     // Keep the quest state in the world even when the spring streams out.
@@ -13,11 +14,13 @@ public partial class WorldArt
         if(rescuedMoon==rescued) return;
         rescuedMoon=rescued;
         spring?.SetShaderParameter("rescued",rescued);
+        moonwellGlyph?.SetShaderParameter("rescued",rescued);
     }
 
     private void Moonwell(Vector3 center)
     {
         const string cloth="763d77",amber="ffad53";
+        using var sculpture=MoonwellArt.Enabled?new MoonwellArt.Builder():null;
         Vector3 At(float x,float y,float z) => center+new Vector3(x,y,z);
         spring??=new ShaderMaterial{Shader=new Shader{Code="""
             shader_type spatial;
@@ -52,7 +55,10 @@ public partial class WorldArt
         {
             float a=i*Mathf.Tau/34;
             var p=At(Mathf.Cos(a)*8.81f,.012f,Mathf.Sin(a)*8.81f);
-            Piece(2,p,new(1.46f,.31f,.83f),i%2==0?"95ddde":HmIvory,new Basis(Vector3.Up,-a+Mathf.Pi/2));
+            string tint=i%2==0?"95ddde":HmIvory;
+            var turn=new Basis(Vector3.Up,-a+Mathf.Pi/2);
+            if(sculpture==null)Piece(2,p,new(1.46f,.31f,.83f),tint,turn);
+            else sculpture.Rim(p-center,turn,i,tint);
         }
 
         // Two petrified trees cradle a suspended moonstone over the spring.
@@ -62,12 +68,16 @@ public partial class WorldArt
             var root=At(s*13,0,15);
             var fork=At(s*11.4f,9.7f,14);
             var arch=At(s*5,16,14);
-            Crystal(root-Vector3.Up,fork+Vector3.Up,4.7f,HmIvory);
-            Crystal(fork,arch+new Vector3(-s,1,0),2.8f,HmIce);
-            Crystal(arch,At(-s*2,18.5f,14),1.56f,HmIvory);
-            Crystal(arch,At(s*6.4f,22.3f,14),1.34f,HmIvory);
-            Crystal(fork,At(s*19,18,12),2.2f,HmIvory);
-            Crystal(At(s*15,13.5f,13),At(s*21,13,8),1.33f,HmIce);
+            if(sculpture==null)
+            {
+                Crystal(root-Vector3.Up,fork+Vector3.Up,4.7f,HmIvory);
+                Crystal(fork,arch+new Vector3(-s,1,0),2.8f,HmIce);
+                Crystal(arch,At(-s*2,18.5f,14),1.56f,HmIvory);
+                Crystal(arch,At(s*6.4f,22.3f,14),1.34f,HmIvory);
+                Crystal(fork,At(s*19,18,12),2.2f,HmIvory);
+                Crystal(At(s*15,13.5f,13),At(s*21,13,8),1.33f,HmIce);
+            }
+            else sculpture.Arch(root-center,fork-center,arch-center,s,HmIvory,HmIce);
             Collider(root+Vector3.Up*4.1f,new(3.35f,8.2f,3.4f));
             for(int i=0;i<13;i++)
             {
@@ -81,13 +91,27 @@ public partial class WorldArt
             for(int i=0;i<5;i++)
             {
                 var p=root+new Vector3(i*s-.73f,0,i-3);
-                Crystal(p,p+new Vector3(s,2+i%3*1.4f,-.52f),1.42f,"84d7ec");
+                var tip=p+new Vector3(s,2+i%3*1.4f,-.52f);
+                if(sculpture==null)Crystal(p,tip,1.42f,"84d7ec");
+                else sculpture.Spike(p-center,tip-center,1.42f,"84d7ec",new(2,(s<0?0:5)+i));
             }
         }
         Line(At(0,18,14),At(0,13.2f,14),.074f,HmIce);
-        Piece(7,At(0,11.7f,14),new(3.32f,3.32f,1.22f),"7bfff1",new Basis(Vector3.Back,Mathf.Pi*.25f));
-        Piece(0,At(0,11.7f,13.19f),new(2.23f,2.23f,.64f),HmDusk,new Basis(Vector3.Back,Mathf.Pi*.25f));
-        Piece(7,At(0,11.7f,12.82f),new(1.03f,1.03f,.14f),"fff7c2",new Basis(Vector3.Back,Mathf.Pi*.25f));
+        if(sculpture==null)
+        {
+            Piece(7,At(0,11.7f,14),new(3.32f,3.32f,1.22f),"7bfff1",new Basis(Vector3.Back,Mathf.Pi*.25f));
+            Piece(0,At(0,11.7f,13.19f),new(2.23f,2.23f,.64f),HmDusk,new Basis(Vector3.Back,Mathf.Pi*.25f));
+            Piece(7,At(0,11.7f,12.82f),new(1.03f,1.03f,.14f),"fff7c2",new Basis(Vector3.Back,Mathf.Pi*.25f));
+        }
+        else
+        {
+            // Same earned deed as the original two-to-one water reflection.
+            // Material state is owned by this world, even while unloaded.
+            moonwellGlyph??=MoonwellArt.GlyphMaterial();
+            moonwellGlyph.SetShaderParameter("rescued",rescuedMoon);
+            sculpture.Moonstone(HmIvory,HmDusk);
+            sculpture.Mount(_solid,center,HuecoBoneArt?HuecoBoneStone():null,moonwellGlyph);
+        }
         HuecoLamp(At(0,7.1f,11),"61ffde",15);
         HuecoDrift(At(0,.2f,9),new(5.7f,.1f,2.6f),new(.06f,3.64f,.21f),"8bfff5");
 

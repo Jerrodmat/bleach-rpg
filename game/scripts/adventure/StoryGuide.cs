@@ -5,6 +5,8 @@ namespace Adventure;
 public partial class Expedition
 {
     Label3D? storyMarker;
+    Vector3? trackedMapGoal;
+    string trackedMapName="";
 
     bool HasFieldActivity => practice != null || courseGate != null || ContractActive ||
         RaidActive || WarActive || trackedPost != null;
@@ -46,9 +48,13 @@ public partial class Expedition
 
     void UpdateStoryObjective()
     {
+        trackedMapGoal=null;trackedMapName="";
         if (HasFieldActivity)
         {
             if (IsInstanceValid(storyMarker)) storyMarker!.Hide();
+            // Opening Z re-resolves objectives; retain the live circuit's
+            // actual checkpoint instead of clearing its map destination.
+            if(courseGate!=null)CourseHud();
             return; // The activity owns the objective panel until it finishes.
         }
 
@@ -58,12 +64,16 @@ public partial class Expedition
         var main=step;
         // A selected destination replaces the story marker until arrival or cancellation.
         Vector3? waypoint = null;
+        bool stairs=false;
         if (townPin is {} pin && step.Target != StoryTarget.Invader)
         {
-            waypoint = pin.Point;
+            var approach=MapApproach(pin);
+            waypoint=approach.Point;
+            stairs=approach.Hint.Length>0;
             float rise = pin.Point.Y-body.Position.Y;
             string height = MathF.Abs(rise)>3 ? $"   {(rise>0?"↑":"↓")} {MathF.Abs(rise):0} m" : "";
-            step = new("Map pin",pin.Name+height+"\nZ   ·   Clear pin to resume story");
+            step = new("Map pin",pin.Name+height+(stairs?"\n"+approach.Hint:"")+
+                "\nZ   ·   Clear pin to resume story");
         }
         else if (trackingLights && step.Target != StoryTarget.Invader && !eventState.Complete &&
             EventProgress.Seconds(WorldTime)>0)
@@ -79,7 +89,7 @@ public partial class Expedition
             if (Form == 5 && j.ReleaseUnlocked && !Released)
                 step = release.Charge == 100 ? new("Mask memories","V   ·   Activate release") :
                     new("Charge release","Land hits on live enemies",StoryTarget.Enemy,release.Charge,100);
-            if (step.Target == StoryTarget.None)
+            if (step.Target == StoryTarget.None && step.BindArt==0)
             {
                 if (foes.Exists(f => f.Hp > 0 && Engaged(f)))
                 {
@@ -90,6 +100,18 @@ public partial class Expedition
         }
 
         if(waypoint==null && j.FollowForms)step=FormObjective(step);
+        // Required, learned but unbound proof arts are a loadout action, not
+        // a hunt waypoint. The existing skill editor remains the authority.
+        if(waypoint==null && step.BindArt>0 && SkillEditLocked())
+        {
+            string bind=$"F1   ·   Bind {j.Skill(step.BindArt)}";
+            bool threatened=!Released&&foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f));
+            step=step with {
+                Instruction=Released?"Let your release end, then "+bind:
+                    threatened?"Return to Nao, then "+bind:"Finish combat, then "+bind,
+                Target=threatened?StoryTarget.Mentor:StoryTarget.None
+            };
+        }
         if(waypoint==null && step.Target!=StoryTarget.Invader)ShowPathHud(step.Heading==main.Heading);
         Vector3? destination = waypoint ?? (step.Target switch
         {
@@ -97,6 +119,7 @@ public partial class Expedition
             StoryTarget.Courier => courierPos,
             StoryTarget.Relic => memoryPos,
             StoryTarget.Gate => gatePos,
+            StoryTarget.Platform => PlatformSite,
             StoryTarget.Clue => CluePos,
             StoryTarget.Guardian => Guardian?.A.Pos,
             StoryTarget.Board => boardPos,
@@ -104,13 +127,22 @@ public partial class Expedition
             StoryTarget.Enemy => HuntMark()?.A.Pos,
             _ => null
         });
+        trackedMapGoal=destination;
+        trackedMapName=step.Heading;
         hud.Track(step,destination is Vector3 goal ? BearingTo(goal) : "");
+        // Supplement the actual tracked objective; never replace it.
+        // Activities already return above; don't promote a commission while
+        // navigating a pin, handling a rift, fighting or using a release.
+        if(waypoint==null && step.Target!=StoryTarget.Invader && !MovementCombat && !Released && !j.StoryReady)
+            hud.PendingReleaseQuest=j.PendingReleaseQuest;
         if (destination is Vector3 point)
         {
             float horizontal = Flat(body.Position-point).Length();
-            if (horizontal <= 3.6f && Mathf.Abs(body.Position.Y-point.Y) > 3)
+            if (!stairs && horizontal <= 3.6f && Mathf.Abs(body.Position.Y-point.Y) > 3)
                 hud.Objective += body.Position.Y > point.Y ? "\nCtrl   ·   Descend" : "\nSpace   ·   Ascend";
-            if (Near(point)) destination = null;
+            // Keep the intermediate marker visible until the approach really
+            // changes stage; CheckTownPin still measures the final destination.
+            if (!stairs && Near(point)) destination = null;
         }
         else if (step.Target == StoryTarget.Enemy) hud.Objective += "\nWaiting for the next patrol";
         else if (step.Target == StoryTarget.Guardian && Guest) hud.Objective += "\nLeader must finish the hunt";

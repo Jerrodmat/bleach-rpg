@@ -72,14 +72,6 @@ internal static class SchoolSignatures
             Ribbon(a,b,widthA*(1+edge),widthB*(1+edge),Dark,born,end);
             Ribbon(a+view*.012f,b+view*.012f,widthA,widthB,tint,born,end);
         }
-        public void Petal(Vector3 p,float r,float a,Color tint,float born,float end=1)
-        {
-            Vector3 x=right*Mathf.Cos(a)+Vector3.Up*Mathf.Sin(a);
-            Vector3 y=right*-Mathf.Sin(a)+Vector3.Up*Mathf.Cos(a);
-            Vector3 l=p-x*r, rgt=p+x*r, top=p+y*r*.52f, low=p-y*r*.37f;
-            Quad(l,top,rgt,low,tint,born,end);
-            Triangle(l,top,p+view*.01f,tint.Lightened(.49f),born,end);
-        }
         public void Arc(float radius,float height,float centerZ,float from,float length,float width,Color tint,float born=0,float end=1)
         {
             const int count=32;
@@ -130,9 +122,74 @@ internal static class SchoolSignatures
         public void Dispose()=>st.Dispose();
     }
 
-    internal static void Draw(Node3D parent,string name,Vector3 from,Vector3 to,Vector3 forward,Vector3 cameraForward,float radius,bool release,bool peak,bool finisher=false)
+    internal static void Draw(Node3D parent,string name,Vector3 from,Vector3 to,Vector3 forward,Vector3 cameraForward,float radius,bool release,bool peak,bool finisher=false,bool legacy=false,bool trueTwin=false,bool demi=false,ReleaseRegalia? shinsoOwner=null)
     {
         if(!Has(name))return;
+        // Bankai activation remains the exact coherent rank-to-petal
+        // transition. The previous ordinary static diamond layer is now
+        // a finer flowing blade current. Keep the second Accent, stage
+        // gates, authored aim and the authoritative local Bankai fork.
+        if(name=="Orchid Rain")
+        {
+            if(release && peak)OrchidBankaiArt.Draw(parent,from,forward);
+            else
+            {
+                OrchidBladeCloud.Draw(parent,from,to,forward,radius,release,peak,finisher);
+                ZanInkCinematics.Accent(parent,name,from,to,forward,radius,release,peak,finisher);
+            }
+            return;
+        }
+        if(name=="Winter Veil" && release && peak && ReleaseRegalia.HakkaRevealArtEnabled)
+        {
+            // Actual Bankai V, not the finale or Shikai. Two mirrors and
+            // one hollow column replace both old generic activation meshes.
+            ZanInkCinematics.HakkaMoonReveal(parent,from,forward);
+            return;
+        }
+        if(name=="Night Arc"){
+            if(demi && trueTwin && !peak && (release||finisher))
+                ZanInkCinematics.DemiCrescent(parent,from,to,forward,release);
+            else if(trueTwin && finisher && !release)ZanInkCinematics.Jujisho(parent,from,to,forward);
+            else ZanInkCinematics.Getsuga(parent,from,to,forward,radius,release,peak,finisher,
+                inkWave:ZanInkCinematics.BlackWaveArtEnabled);
+            return;
+        }
+        if(name=="Spine Whip" && peak && !legacy && !release)
+        {
+            SooZabimaruArt.Draw(parent,from,to,forward,radius,finisher);
+            return;
+        }
+        if(name=="Viper Reed" && !release && ShinsoBladeArt.Enabled)
+        {
+            ShinsoBladeArt.Draw(parent,from,to,forward,peak,finisher,shinsoOwner);
+            ZanInkCinematics.Accent(parent,name,from,to,forward,radius,release,peak,finisher);
+            return;
+        }
+        if(name=="Rime Crown"){
+            ZanInkCinematics.Hyorinmaru(parent,from,to,forward,radius,release,peak,finisher);
+            return;
+        }
+        if(name=="Ember Compass" && peak && finisher && !release)
+        {
+            // Gallery or guest aim-only preview; real local/host hits are
+            // rendered exclusively once from ApplyDamage.
+            float range=SchoolCatalog.Routes[1].First(s=>s.Name==name).Finale.Range;
+            ZanInkCinematics.ZankaEast(parent,from,to,forward,range,[]);
+            return;
+        }
+        if(name=="Winter Veil" && peak && finisher && !release && radius<=0)
+        {
+            // Winter Veil's actual ring cast passes radius=0 since it is not
+            // an Area.Sweep. School.Finale.Range is the same catalog range
+            // used by TechniqueFor (AtHealth changes only health costs).
+            var school=SchoolCatalog.Routes[1].First(s=>s.Name==name);
+            float range=school.Finale.Range;
+            if(school.Play.AreaFor(12)==Area.Ring && from.DistanceTo(to)<=range+.01f)
+            {
+                ZanInkCinematics.HakkaFrostBurst(parent,from,to,forward,range);
+                return;
+            }
+        }
         Vector3 delta=to-from;
         Vector3 direction=new(delta.X,0,delta.Z);
         if(direction.LengthSquared()<.01f)direction=new(forward.X,0,forward.Z);
@@ -159,33 +216,6 @@ internal static class SchoolSignatures
         }
         switch(name)
         {
-            case "Night Arc": // Zangetsu / Tensa Zangetsu
-            {
-                Color slash=new(peak?"db303c":"92ddff");
-                art.Crescent(z,spread*phase,peak?.87f:.64f,peak?.43f:.31f,slash,peak,.03f,.92f);
-                if(finisher)art.Crescent(z-.42f,spread*.69f,.44f,.11f,slash,peak,.18f,.94f);
-                for(int i=0;i<(peak?12:7);i++){
-                    float s=Seed(i),x=(s-.5f)*spread*1.9f;
-                    Spark(art.At(x,.10f+s*.95f,release?-.8f:Mathf.Max(0,z-3.6f-s)),art.At(x*.75f,.32f+s*1.25f,z+.10f),.028f+s*.055f,slash,.04f+s*.23f);
-                }
-                break;
-            }
-            case "Orchid Rain": // Senbonzakura / Kageyoshi
-            {
-                Color pink=new("f58aad");
-                if(release && peak)for(int i=0;i<8;i++){
-                    float at=(i-3.5f)*.46f;
-                    for(int sign=-1;sign<=1;sign+=2)
-                        art.Brush(art.At(sign*1.48f,-1,at),art.At(sign*1.48f,2.95f,at),.10f,0,new("f7e4f3"),.015f*i,.70f);
-                }
-                for(int i=0;i<(peak?80:34);i++){
-                    float a=i*2.399963f,p=Seed(i),r=spread*(.26f+.72f*p);
-                    Vector3 stem=art.Ring(a,r,-.5f+Seed(i+9)*3.3f,z);
-                    art.Petal(stem,(.065f+.12f*Seed(i+3))*phase,a,pink.Lerp(new("ffebe7"),p*.53f),.04f+Seed(i+1)*.28f);
-                    if(i%4==0) Spark(stem-art.At(0,.10f,.42f),stem,.018f,pink.Lightened(.3f),.04f+p*.18f);
-                }
-                break;
-            }
             case "Winter Veil": // Sode no Shirayuki / Hakka no Togame
             {
                 Color white=new("f5f4ec");
@@ -199,8 +229,36 @@ internal static class SchoolSignatures
                 Snow(.93f,peak?26:12,spread,white);
                 break;
             }
-            case "Spine Whip": // Zabimaru / Soo Zabimaru
+            case "Spine Whip": // Zabimaru / Sōō / earlier Hihiō
             {
+                if(peak && legacy)
+                {
+                    // Earlier Hihiō is one long articulated bone serpent.
+                    // A radial cast sweeps the actual school radius; a shot
+                    // follows the given target vector. No new impact events.
+                    Color bone=new("eee1c6"), deep=new("aa8b68"), cord=new("b2463c");
+                    float span=release?2.05f:radius>0?spread:Mathf.Min(1.05f,reach*.22f);
+                    Vector3 Bone(float t)=>release || radius>0
+                        ? art.Ring(-2.1f+t*4.2f,span*(.75f+.23f*t),.25f+.56f*Mathf.Sin(t*Mathf.Pi))
+                        : art.At(Mathf.Sin(t*Mathf.Tau*1.1f)*span,.35f+.70f*Mathf.Sin(t*Mathf.Pi),reach*t);
+                    const int segments=13;
+                    for(int i=0;i<segments;i++)
+                    {
+                        float t=i/(float)segments,u=(i+.83f)/segments;
+                        Vector3 a=Bone(t),b=Bone(u);
+                        float born=.018f+i*.011f;
+                        art.Brush(a,b,.24f+.08f*t,.16f,deep,born,.87f);
+                        art.Brush(a+Vector3.Up*.10f,b+Vector3.Up*.10f,.20f+.07f*t,.13f,bone,born,.87f);
+                        art.Ribbon(b,Bone((i+1f)/segments),.058f,.058f,cord,born,.88f);
+                    }
+                    Vector3 skull=Bone(1),neck=Bone(.92f);
+                    art.Brush(neck,skull,.21f,.34f,bone,.15f,.88f);
+                    art.Brush(skull+Vector3.Up*.17f,skull+Vector3.Up*.40f,.28f,.09f,bone,.17f,.89f);
+                    art.Ribbon(skull+art.At(-.22f,-.10f,0),skull+art.At(.22f,-.10f,0),.13f,.13f,deep,.18f,.90f);
+                    for(int fang=-2;fang<=2;fang++)
+                        art.Brush(skull+art.At(.10f*fang,-.10f,0),skull+art.At(.10f*fang,-.31f,0),.053f,0,bone,.19f,.91f);
+                    break;
+                }
                 int count=peak?18:11;
                 float length=release?3.6f:radius>0?spread:reach;
                 Vector3 Segment(float t)=>art.At(Mathf.Sin(t*Mathf.Tau*1.25f)*(.55f+.4f*phase),.33f+Mathf.Sin(t*Mathf.Pi)*1.35f,t*length-(release?1.8f:0));
@@ -291,63 +349,12 @@ internal static class SchoolSignatures
                 }
                 break;
             }
-            case "Rime Crown": // Hyorinmaru / Daiguren Hyorinmaru
-            {
-                Color ice=new("7fcde5");
-                int n=peak?26:12;
-                for(int i=0;i<n;i++){
-                    float a=i*2.399963f;Vector3 p=art.Ring(a,spread*(.35f+.64f*Seed(i)),-.75f,z);
-                    float h=(.75f+Seed(i+1)*1.4f)*phase;
-                    art.Brush(p,p+art.At(Mathf.Cos(a)*.38f,h,Mathf.Sin(a)*.42f),.14f*phase,0,ice,.10f+Seed(i)*.14f,.96f);
-                }
-                if(release && peak)for(int side=-1;side<=1;side+=2)
-                    for(int i=0;i<6;i++)art.Brush(art.At(.22f*side,.68f+i*.12f,-.32f),art.At(side*(1.52f-i*.08f),1.72f-i*.24f,-.68f),.13f,0,new("c0f6fb"),.025f*i,.96f);
-                else if(radius<=0 || release){
-                    // Hyorinmaru's recognisable outline: a winding ice body,
-                    // crystalline dorsal scales, angular horned head and jaw.
-                    // These convex facets are authored in world space, not a sprite.
-                    float length=release?2.1f:reach;
-                    Vector3 P(float s)=>art.At(.58f*phase*Mathf.Sin(s*Mathf.Tau*1.15f),.42f+.55f*Mathf.Sin(s*Mathf.Pi),length*s);
-                    const int bodyCount=20;
-                    for(int i=0;i<bodyCount;i++){
-                        float t=i/(float)bodyCount,u=(i+1)/(float)bodyCount;
-                        Vector3 a=P(t),b=P(u);
-                        float w=(.035f+.15f*t)*phase,v=(.035f+.15f*u)*phase;
-                        float born=.02f+t*.19f;
-                        art.Brush(a,b,w,v,ice,born,.94f,.25f);
-                        art.Ribbon(a+Vector3.Up*w*.48f,b+Vector3.Up*v*.48f,w*.40f,v*.40f,new("d1f4ff"),born,.94f);
-                        if(i%2==1)
-                        {
-                            Vector3 top=a+Vector3.Up*(w*1.9f);
-                            art.Triangle(a,b,top+art.At(0,0,-.1f),new("bfeaf3"),born,.94f);
-                        }
-                    }
-                    Vector3 h=P(1);
-                    float scale=peak?.63f:.45f;
-                    Vector3 H(float x,float y,float z)=>h+art.At(x*scale,y*scale,z*scale);
-                    Color darkIce=new("4992b6"), brightIce=new("d6f9ff");
-                    float headBirth=.18f;
-                    art.Quad(H(-.65f,.18f,-.22f),H(-.38f,.62f,.28f),H(.38f,.62f,.28f),H(.65f,.18f,-.22f),ice,headBirth,.92f);
-                    art.Triangle(H(-.38f,.62f,.28f),H(.38f,.62f,.28f),H(0,.13f,1.05f),brightIce,headBirth,.92f);
-                    for(int side=-1;side<=1;side+=2)
-                    {
-                        float s=side;
-                        art.Quad(H(s*.65f,.18f,-.22f),H(s*.38f,.62f,.28f),H(0,.13f,1.05f),H(s*.30f,-.13f,.77f),ice,headBirth,.92f);
-                        art.Triangle(H(s*.65f,.18f,-.22f),H(s*.72f,.80f,-.54f),H(s*.35f,.57f,.19f),brightIce,headBirth,.92f);
-                        art.Triangle(H(s*.36f,.28f,.38f),H(s*.46f,.32f,.52f),H(s*.23f,.19f,.66f),new("172d4a"),headBirth,.92f);
-                        art.Triangle(H(s*.65f,.02f,.0f),H(s*.30f,-.15f,.77f),H(0,-.29f,.96f),darkIce,headBirth,.92f);
-                    }
-                    art.Triangle(H(-.30f,-.15f,.77f),H(.30f,-.15f,.77f),H(0,-.29f,.96f),brightIce,headBirth,.92f);
-                }else{
-                    // Frozen pillars are a radial attack; show the actual outer radius.
-                    art.Arc(radius,-.99f,0,0,Mathf.Tau,.023f,new Color(ice,.60f),.03f,.86f);
-                }
-                Snow(.86f,peak?15:8,spread,ice.Lightened(.5f));
-                break;
-            }
+
         }
-        Vector3 travel=!release && radius<=0 && name is ("Night Arc" or "Orchid Rain" or "Winter Veil" or "Still Mirror" or "Red Loom" or "Ember Compass") ? direction.Normalized()*z : Vector3.Zero;
+        Vector3 travel=!release && radius<=0 && name is ("Winter Veil" or "Still Mirror" or "Red Loom" or "Ember Compass") ? direction.Normalized()*z : Vector3.Zero;
         Spawn(parent,art,from+Vector3.Up*(release?.69f:1.05f),release?(peak?.83f:.61f):peak?.69f:.49f,travel);
+        if(!(name=="Spine Whip" && legacy && peak))
+            ZanInkCinematics.Accent(parent,name,from,to,forward,radius,release,peak,finisher);
     }
 
     // Flash step is a receding column of ink strokes. It reads as acceleration

@@ -35,54 +35,97 @@ public partial class Expedition
         string target = j.Invasion == RiftPhase.Herald ? "Rift Herald" : Journey.RivalName;
         var delta = Flat((invader?.A.Pos ?? breachSite)-body.Position).Rotated(Vector3.Up,-yaw);
         int direction = Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(delta.X,-delta.Z)*4/Mathf.Pi),8);
-        return $"\n◆  {target}   ·   {j.RiftSeconds}s   {"↑↗→↘↓↙←↖"[direction]}  {Mathf.RoundToInt(delta.Length())} m" +
+        string act=j.Invasion==RiftPhase.Herald?"1/2 Herald":"2/2 Rival";
+        if(invader is {} rival&&RiftRivalEmpowered(rival))act+=" · Reversed pressure";
+        return $"\n◆  {act} · {target}   ·   {j.RiftSeconds}s   {"↑↗→↘↓↙←↖"[direction]}  {Mathf.RoundToInt(delta.Length())} m" +
             (j.Invasion == RiftPhase.Rival && j.RivalResistance >= 0 ? "\n" + j.RivalRead : "");
+    }
+
+    string? FactionMembershipLock()
+    {
+        if(WarActive||RaidActive)return "Finish the current battle before changing factions.";
+        if(j.Invasion!=RiftPhase.Quiet)return "Membership locked during an invasion.";
+        if(foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f)))return "Finish combat before changing factions.";
+        return null;
     }
 
     void OpenFactions()
     {
-        if (duel) return;
-        if (!j.Awakened) { Notify("Awaken before joining a faction."); return; }
-        bool fighting = foes.Exists(f => f != practice && f.Hp > 0 && Engaged(f));
-        bool locked = WarActive || RaidActive || j.Invasion != RiftPhase.Quiet || fighting;
-        string story = j.RiftWins > 0 ? "I kept the scar you gave me. Try that move again." :
-            j.RiftLosses > 0 ? "You left the crossing to me once. Will you do it again?" :
+        if(duel)return;
+        if(!j.Awakened){Notify("Awaken before joining a faction.");return;}
+        string? locked=FactionMembershipLock();
+        string title=j.Allegiance==Banner.None?"Choose a faction":j.FactionName+"   /   "+j.Standing;
+        string notice=locked??(j.Allegiance==Banner.None?
+            "Pledge to one faction. Both offer allied patrols. Switching later resets patrol kills, but earned renown stays.":
+            "Changing factions resets patrol kills. Your renown with both factions stays earned.");
+        var list=LedgerShell("FactionChoice",title,"T   /   "+notice,out var surface);
+        var grid=LedgerColumns(list,surface);grid.Name="FactionChoiceGrid";
+
+        void Change(Banner side)
+        {
+            if(FactionMembershipLock() is {} reason){Notify(reason);return;}
+            if(!j.JoinFaction(side))return;
+            Close();
+            audio.Play(AnimeSfxKind.KidoChime);
+            Progress(side==Banner.None?"Left patrol duty":$"Joined {j.FactionName}   ·   Hunt three enemies");
+        }
+        void Offer(Banner side,string name,string attack,string color,Motif motif)
+        {
+            bool selected=j.Allegiance==side;
+            int renown=j.Reputation(side),bonus=j.FactionBonus(side);
+            string key=side==Banner.Home?"Home":"Lantern";
+            var card=LedgerCard(grid,selected?"YOUR ALLEGIANCE":side==Banner.Home?"HOME FACTION":"LANTERN PACT",
+                color,motif,"Faction"+key);
+            LedgerText(card,name,23,"fff4df");
+            var damage=LedgerText(card,$"+{bonus}% {attack} damage",23,color);
+            damage.Name="FactionBonus"+key;damage.SetMeta("bonus",bonus);
+            LedgerText(card,$"{Journey.FactionRankAt(renown)}   ·   Renown {renown}/6",16,"d8e4ee").Name="FactionRank"+key;
+            LedgerProgress(card,"FactionRenown"+key,renown,6,new Color(color));
+            int next=2*(renown/2+1);
+            string milestone=renown==6?"Warden   ·   Maximum renown":
+                $"Next: {Journey.FactionRankAt(next)}   ·   {next-renown} renown to +{Journey.FactionBonusAt(next)}%";
+            LedgerText(card,milestone,15,"b9c9dc").Name="FactionMilestone"+key;
+            LedgerText(card,side==Banner.Home?"Strengthens your basic attacks.":"Strengthens your damaging arts.",15,"d8e4ee");
+            Button(card,selected?"Pledged":j.Allegiance==Banner.None?$"Pledge to {name}":$"Switch to {name}",()=>Change(side));
+            var button=card.GetChild<Button>(-1);
+            button.Name="FactionPledge"+key;button.Disabled=selected||locked!=null;
+            button.TooltipText=locked??(selected?"This faction is active.":"Renown stays earned; current patrol kills reset if switching.");
+        }
+        Offer(Banner.Home,j.HomeFaction,"basic","f4c574",Motif.Fang);
+        Offer(Banner.Lantern,"Lantern Pact","art","89dfd4",Motif.Star);
+        if(j.Allegiance!=Banner.None)
+        {
+            Button(list,"Leave faction   ·   Keep earned renown",()=>Change(Banner.None));
+            list.GetChild<Button>(-1).Disabled=locked!=null;
+        }
+
+        var rift=LedgerCard(list,"EAST RIFT   /   YOUR NEXT PATROL","c7aaff",Motif.Rift,"FactionRiftCard");
+        string status=j.Invasion!=RiftPhase.Quiet?(!j.LocalRift?$"Rift paused   ·   {j.RiftRealm}":
+            FactionHint().Trim()):j.Allegiance==Banner.None?"Choose a faction to begin":"Defeat regular enemies to open the east rift";
+        if(status.Length==0&&j.Invasion!=RiftPhase.Quiet)
+            status=$"{j.Invasion}   ·   {j.RiftRealm}   ·   {j.RiftSeconds} s";
+        LedgerText(rift,status,18,"fff4df").Name="FactionRiftStatus";
+        if(j.Invasion==RiftPhase.Quiet && j.Allegiance!=Banner.None)
+        {
+            LedgerText(rift,$"Patrol {j.PatrolCount}/{Journey.PatrolGoal}",15,"d8e4ee");
+            LedgerProgress(rift,"FactionPatrol",j.PatrolCount,Journey.PatrolGoal,new Color("c7aaff"));
+        }
+        LedgerText(rift,$"After {Journey.PatrolGoal} regular defeats, defeat the Herald and Ena within {Journey.RiftDuration} seconds. Victory earns 1 renown, escape costs 1 (0–6). Every two renown improve your rank.",15,"d8e4ee");
+        string story=j.RiftWins>0?"I kept the scar you gave me. Try that move again.":
+            j.RiftLosses>0?"You left the crossing to me once. Will you do it again?":
             "Three missing scouts and I'll come looking for you.";
-        string title = j.Allegiance == Banner.None ? "Choose a faction" : j.FactionName + "   /   " + j.Standing;
-        string notice = WarActive || RaidActive ? "Finish the current battle before changing factions." :
-            j.Invasion != RiftPhase.Quiet ? FactionHint().Trim() + "   ·   Membership locked during invasion." :
-            fighting ? "Finish combat before changing factions." :
-            "Changing factions resets patrol kills. Each faction keeps its own renown.";
+        LedgerText(rift,$"{Journey.RivalName}   ·   {j.RiftWins} wins / {j.RiftLosses} escapes\n“{story}”   ·   {j.RivalRead}",15,"d8e4ee");
+        LedgerText(rift,"Ena takes 45% less damage from your previous winning attack. Solo: if she learned basic attacks, a timed parry of Crescent opens one normal-power counter. At 55% HP her Gran Rey Cero can fire without a lock-on. She can rise to match a nearby flying opponent; the beam stays at its committed height. Sidestep, descend, or time a dodge, then strike during recovery.",15,"d8e4ee");
+
+        var aid=LedgerCard(list,"PATROL SUPPORT   /   BOTH FACTIONS","b8cce2",Motif.Wing,"FactionPatrolSupport");
         var standing=j.PatrolIdentity;
         string awareness=standing.Side==Banner.None?"Patrol detection   ·   9 m":
             $"Rival detection   ·   {standing.Radius(standing.Side==Banner.Home?2:1,9)} m";
-        var list = Menu(title, $"Rival   /   {Journey.RivalName}    ·    {j.RiftWins} wins   /   {j.RiftLosses} escapes\n" +
-            $"“{story}”\n{j.RivalRead}\n\n" +
-            $"After joining, defeat {Journey.PatrolGoal} regular enemies to open a rift on the east road. Defeat the Herald and Ena within {Journey.RiftDuration} seconds. " +
-            "Ena takes 45% less damage from your previous winning attack.\n\n" +
-            "Each victory gives 1 renown, each escape costs 1. Every two points change your rank.\n"+
-            awareness+"   ·   Red zones attack everyone.\n"+
-            "Patrols within 24 m come to your aid and block 30% of damage within 4 m. Outrank them for 36 m and 50%. Ctrl+Tab selects an ally. A direct hit provokes them.\n\n" + notice);
-        void Offer(Banner side, string name, string specialty)
-        {
-            bool selected = j.Allegiance == side;
-            var perk = side == Banner.None ? "" : $"   ·   {j.Reputation(side)}/6   ·   +{j.FactionBonus(side)}% {specialty}";
-            Button(list, (selected ? "◆   " : "") + name + perk, () =>
-            {
-                if (locked || !j.JoinFaction(side)) return;
-                Close();
-                audio.Play(AnimeSfxKind.KidoChime);
-                Progress(side == Banner.None ? "Left patrol duty" : $"Joined {j.FactionName}   ·   Hunt three enemies");
-            });
-            var button = list.GetChild<Godot.Button>(-1);
-            button.Disabled = selected || locked;
-            if (selected) button.AddThemeColorOverride("font_disabled_color", cyan);
-        }
+        LedgerText(aid,awareness+"   ·   Red zones attack everyone.",15,"d8e4ee");
+        LedgerText(aid,"Allied patrols within 24 m help and block 30% of damage within 4 m. Outrank them for 36 m and 50%. In solo ordinary hunts, Ctrl+Tab selects an ally; Ctrl+E calls it before the first hit. A direct hit provokes them.",15,"d8e4ee");
+        Button(list,"Faction oaths   ·   Solo mastery trials",OpenFactionOaths);
         Button(list,"West watch   ·   Territory",OpenWar);
-        Offer(Banner.Home, j.HomeFaction, "basic damage");
-        Offer(Banner.Lantern, "Lantern Pact", "art damage");
-        if (j.Allegiance != Banner.None) Offer(Banner.None, "Leave faction", "");
-        Button(list, "Return", Close);
+        Button(list,"Return",Close);
     }
 
     void BuildFactions()
@@ -158,10 +201,12 @@ public partial class Expedition
         breach.GetChild<Node3D>(1).Rotation = new(-sway,.75f,Mathf.Pi/2);
     }
 
-    int FactionDamage(Foe enemy, int slot, int damage)
+    int FactionDamage(Foe enemy, int slot, int damage,bool actualCounter=false)
     {
         if (duel || enemy == practice) return damage;
         bool rival = enemy.InvasionRole == RiftPhase.Rival;
+        if(rival&&slot==0&&damage>0&&actualCounter&&ConsumeRivalCrescentParry(enemy))
+            return j.FactionStrike(slot,damage,false); // normal faction power, no new multiplier
         if (rival && slot == j.RivalResistance)
         {
             Pulse(enemy.A.Pos + Vector3.Up*.82f, .8f, new Color("ba79ff"), .23f);

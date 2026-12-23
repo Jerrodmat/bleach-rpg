@@ -7,26 +7,46 @@ public partial class WorldArt
     private void ArcadeShop(int index)
     {
         string accent = index switch {0=>"c93a36",1=>"308574",2=>"3a65b1",3=>"268683",4=>"de6941",_=>"3f5e8c"};
-        string sign = (index%3) switch {0=>"ラーメン",1=>"カフェ",_=>"ホテル"};
+        string sign = ArcadeFacadeArtEnabled ? index switch
+            {0=>"ラーメン",1=>"カフェ",2=>"ホテル",3=>"パン",4=>"フラワー",_=>"レコード"}
+            : (index%3) switch {0=>"ラーメン",1=>"カフェ",_=>"ホテル"};
         int floors = index switch {0=>3,1=>2,2=>6,3=>4,4=>2,_=>5};
         float h=floors*3.3f+1.5f;
         string wall=Tone("eed8bc","ebbb9a","dedcd7","b2d2d3");
         B(0,h/2,0,13.72f,h,13.56f,wall,true);
+        bool upper=ArcadeUpperArtEnabled;
+        // Keep the original load-bearing roof and penthouse render,
+        // shadow and collider. New roof art is shallow attached pigment/trim.
         B(0,h-.19f,0,14.14f,.38f,14,Rail);
         B(-3,h+1,-3,3,2,4,wall,true);
+        if(upper)QueueArcadeUpperRoof(index,h,wall,accent);
         for(int i=1;i<floors;i++)
         {
             float y=3.3f*i+3.1f;
-            B(0,y,0,13.8f,2.13f,11.45f,Rail);
-            B(0,y,0,12.25f,2.13f,13.69f,Rail);
+            if(!upper)
+            {
+                B(0,y,0,13.8f,2.13f,11.45f,Rail);
+                B(0,y,0,12.25f,2.13f,13.69f,Rail);
+            }
+            string[] palette=upper?new string[5]:Array.Empty<string>();
             for(int j=-2;j<=2;j++)
             {
+                // Same authored RNG sequence for the identical five
+                // original colors, regardless of the upper art setting.
                 string glass=Tone("7197aa","8dc6db","a5ced8","ead4a5");
-                Glazing(0,y,j*2.25f,13.89f,1.9f,2.03f,glass);
-                Glazing(j*2.42f,y,0,2.22f,1.9f,13.78f,glass);
+                if(upper)palette[j+2]=glass;
+                else
+                {
+                    Glazing(0,y,j*2.25f,13.89f,1.9f,2.03f,glass);
+                    Glazing(j*2.42f,y,0,2.22f,1.9f,13.78f,glass);
+                }
             }
-            B(0,y+.46f,0,13.99f,.08f,13.86f,Rail);
-            B(0,y-1.26f,0,14.17f,.25f,14.03f,wall);
+            if(upper)QueueArcadeUpperFloor(index,i,y,wall,accent,palette);
+            else
+            {
+                B(0,y+.46f,0,13.99f,.08f,13.86f,Rail);
+                B(0,y-1.26f,0,14.17f,.25f,14.03f,wall);
+            }
         }
         B(0,1.5f,6.79f,13.14f,3,.12f,Ink);
         for(int j=-4;j<=4;j++)
@@ -83,6 +103,7 @@ public partial class WorldArt
             B(x,.34f,7.39f,1.5f,.68f,.8f,Wood,true);
             Crown(x,.77f,7.39f,1.53f,.87f,.83f,Pine);
         }
+        ArcadeFacade(index,floors,accent);
     }
 
     private void Workshop(bool warehouse)
@@ -333,29 +354,43 @@ public partial class WorldArt
         for(int floor=0;floor<4;floor++)
         {
             float y=1.75f+floor*3.22f;
-            B(0,y,0,40.13f,1.94f,14.2f,Tile);
-            B(0,y,0,39.13f,1.94f,17.12f,Tile);
+            if(!KarakuraSchoolArt.Enabled)
+            {
+                B(0,y,0,40.13f,1.94f,14.2f,Tile);
+                B(0,y,0,39.13f,1.94f,17.12f,Tile);
+            }
             for(int j=-11;j<=11;j++)
                 Glazing(j*1.69f,y,0,1.55f,1.73f,17.24f,"7cb1be");
-            B(0,y+.37f,0,40.29f,.09f,17.32f,Sash);
-            B(0,y-1.26f,0,40.37f,.28f,17.45f,"c6af95");
+            if(!KarakuraSchoolArt.Enabled)
+            {
+                B(0,y+.37f,0,40.29f,.09f,17.32f,Sash);
+                B(0,y-1.26f,0,40.37f,.28f,17.45f,"c6af95");
+            }
         }
-        B(0,12.79f,0,40.57f,.42f,17.6f,Rail);
-        B(0,6.45f,8.76f,5.88f,12.9f,.26f,"ca8f72");
-        B(0,1.4f,9.01f,4.82f,2.8f,.28f,Tile);
-        for(int i=-2;i<=2;i++)B(i*.9f,1.49f,9.21f,.81f,2.41f,.11f,Glass);
-        B(0,3.16f,9.52f,7,.35f,1.91f,Rail);
-        B(0,14,-4,6,2,4,Plaster,true);
-        L(new(0,10,8.9f),new(0,10,9.1f),3.43f,Ink);
-        L(new(0,10,9.1f),new(0,10,9.17f),3.18f,"fff6dc");
-        for(int i=0;i<12;i++)
+        if(KarakuraSchoolArt.Enabled)
+            KarakuraSchoolArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)),WallFinish());
+        else
         {
-            var hand=new Vector3(Mathf.Sin(i*Mathf.Pi/6),Mathf.Cos(i*Mathf.Pi/6),0);
-            var c=new Vector3(0,10,9.19f);
-            L(c+1.26f*hand,c+1.47f*hand,.086f,Ink);
+            B(0,12.79f,0,40.57f,.42f,17.6f,Rail);
+            B(0,6.45f,8.76f,5.88f,12.9f,.26f,"ca8f72");
+            B(0,1.4f,9.01f,4.82f,2.8f,.28f,Tile);
+            for(int i=-2;i<=2;i++)B(i*.9f,1.49f,9.21f,.81f,2.41f,.11f,Glass);
+            B(0,3.16f,9.52f,7,.35f,1.91f,Rail);
         }
-        L(new(0,10,9.22f),new(.52f,10.59f,9.22f),.12f,Ink);
-        L(new(0,10,9.22f),new(-1.02f,10.4f,9.22f),.08f,Ink);
+        B(0,14,-4,6,2,4,Plaster,true);
+        if(!KarakuraSchoolArt.Enabled)
+        {
+            L(new(0,10,8.9f),new(0,10,9.1f),3.43f,Ink);
+            L(new(0,10,9.1f),new(0,10,9.17f),3.18f,"fff6dc");
+            for(int i=0;i<12;i++)
+            {
+                var hand=new Vector3(Mathf.Sin(i*Mathf.Pi/6),Mathf.Cos(i*Mathf.Pi/6),0);
+                var c=new Vector3(0,10,9.19f);
+                L(c+1.26f*hand,c+1.47f*hand,.086f,Ink);
+            }
+            L(new(0,10,9.22f),new(.52f,10.59f,9.22f),.12f,Ink);
+            L(new(0,10,9.22f),new(-1.02f,10.4f,9.22f),.08f,Ink);
+        }
         for(int s=-1;s<=1;s+=2)
         {
             B(0,14.1f,s*8.28f,40,.1f,.1f,Pine);

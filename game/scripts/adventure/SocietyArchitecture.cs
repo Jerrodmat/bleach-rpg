@@ -14,6 +14,8 @@ public partial class WorldArt
         {
             finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/society_finish.gdshader") };
             finish.SetShaderParameter("kind", kind);
+            finish.SetShaderParameter("sokyoku_cliff_art", kind==0);
+            if(kind==0) SocietyStoneDetailAssets.Apply(finish);
             societyFinishes.Add(kind, finish);
         }
         return finish;

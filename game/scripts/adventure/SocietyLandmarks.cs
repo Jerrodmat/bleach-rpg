@@ -18,18 +18,7 @@ public partial class WorldArt
         var origin=_district*new Vector3(lotX+x,y+rise*.5f,lotZ+z);
         _instances[3].Add((new Transform3D(roof,origin),new Color("40516c").SrgbToLinear()));
         B(x,y+rise,z,w*.44f,.22f,d*.44f,Jet);
-        if(!tiledRoofs.TryGetValue((w,d,rise),out var shape))
-        {
-            Vector3[] points=new Vector3[8];
-            for(int i=0;i<8;i++)
-            {
-                float half=i<4?.5f:.21f;
-                points[i]=new((i%2==0?-w:w)*half,i<4?-.14f:rise,((i/2)%2==0?-d:d)*half);
-            }
-            tiledRoofs[(w,d,rise)]=shape=new ConvexPolygonShape3D{Points=points};
-        }
-        _solid.AddChild(new CollisionShape3D{Shape=shape,
-            Transform=new(_district,_district*new Vector3(lotX+x,y,lotZ+z))});
+        RoofCollider(x,y,z,w,d,rise);
         // Paired mortised beams pass through the hall. Each projecting end
         // exposes a square brass pin beneath the outer row of tiles.
         if(formal)
@@ -61,6 +50,24 @@ public partial class WorldArt
             RoundedCorner(tip,horn,new(s,0,0));
             RoundedCorner(tip,horn,new(0,0,t));
         }
+    }
+
+    // Identical original convex roof hull, also used by the sculpted
+    // perimeter gate. All ordinary halls retain the same geometry and order.
+    private void RoofCollider(float x,float y,float z,float w,float d,float rise)
+    {
+        if(!tiledRoofs.TryGetValue((w,d,rise),out var shape))
+        {
+            Vector3[] points=new Vector3[8];
+            for(int i=0;i<8;i++)
+            {
+                float half=i<4?.5f:.21f;
+                points[i]=new((i%2==0?-w:w)*half,i<4?-.14f:rise,((i/2)%2==0?-d:d)*half);
+            }
+            tiledRoofs[(w,d,rise)]=shape=new ConvexPolygonShape3D{Points=points};
+        }
+        _solid.AddChild(new CollisionShape3D{Shape=shape,
+            Transform=new(_district,_district*new Vector3(lotX+x,y,lotZ+z))});
     }
 
     private void RoundedCorner(Vector3 tip,Vector3 horn,Vector3 axis)
@@ -169,15 +176,32 @@ public partial class WorldArt
             }
             if(!gate)continue;
             float x=14.45f*s;
-            B(x,14,edge,8,28,10.5f,Chalk,true);
-            B(x,2.55f,edge,8.55f,5.1f,10.89f,Jet);
-            B(x,26,edge,8.42f,2.78f,10.98f,Vermilion);
-            TileRoof(x,28,edge,11,13,2.8f,true);
+            if(SeireiteiGateArt.Enabled)
+            {
+                // Retain the exact original tower box and roof hull, in
+                // the same order, before the unchanged standards/lantern.
+                Collider(new(lotX+x,14,lotZ+edge),new(8,28,10.5f));
+                RoofCollider(x,28,edge,11,13,2.8f);
+            }
+            else
+            {
+                B(x,14,edge,8,28,10.5f,Chalk,true);
+                B(x,2.55f,edge,8.55f,5.1f,10.89f,Jet);
+                B(x,26,edge,8.42f,2.78f,10.98f,Vermilion);
+                TileRoof(x,28,edge,11,13,2.8f,true);
+            }
             Standard(x,23,edge+5.61f,13.3f,silk);
             Standard(x,23,edge-5.61f,13.3f,silk);
             StoneLamp(x,-52);
         }
         if(!gate)return;
+        if(SeireiteiGateArt.Enabled)
+        {
+            Collider(new(lotX,21.72f,lotZ+edge),new(23,6.71f,7.1f));
+            RoofCollider(0,25.44f,edge,24,10,2.87f);
+            SeireiteiGateArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ+edge)),silk);
+            return;
+        }
         B(0,21.72f,edge,23,6.71f,7.1f,Shale,true);
         B(0,19.13f,edge,23,.66f,8.28f,Vermilion);
         B(0,23.51f,edge,23,.42f,8.51f,Brass);
@@ -230,27 +254,40 @@ public partial class WorldArt
         B(-14.2f,9,-2.04f,4.61f,18,4.12f,"ba9c7d",true);
         L(new(-16.29f,1,28),new(-16.29f,19,0),.14f,Beam);
         for(int i=0;i<11;i++) B(-16.29f,i*1.8f+.5f,28-i*2.8f,.17f,1,.17f,Beam);
+        bool sculpt=SokyokuSummitArt.Enabled;
         for(int s=-1;s<=1;s+=2)
         {
             StoneLamp(5*s,15.7f);
-            B(6*s,31,-5,1.92f,26,2.21f,"776251",true);
-            B(6*s,19,-5,2.55f,2,2.74f,Jet);
-            B(6*s,42.13f,-5,2.01f,1.01f,2.32f,Jet);
-            B(6*s,44,-5,2.07f,.33f,2.36f,Brass);
-            B(6*s,20.19f,-5,2.39f,.41f,2.62f,"ae7847");
-            B(6*s,37.64f,-5,2.49f,.89f,2.74f,Soot);
-            B(6*s,39,-5,2.78f,2.02f,2.61f,Jet);
-            B(6*s,39,-5,2.01f,2.16f,2.76f,"8e4a31");
-            L(new(6*s,39,-6.51f),new(6*s,39,-3.49f),.72f,Brass);
+            if(sculpt)Collider(new(lotX+6*s,31,lotZ-5),new(1.92f,26,2.21f));
+            else
+            {
+                B(6*s,31,-5,1.92f,26,2.21f,"776251",true);
+                B(6*s,19,-5,2.55f,2,2.74f,Jet);
+                B(6*s,42.13f,-5,2.01f,1.01f,2.32f,Jet);
+                B(6*s,44,-5,2.07f,.33f,2.36f,Brass);
+                B(6*s,20.19f,-5,2.39f,.41f,2.62f,"ae7847");
+                B(6*s,37.64f,-5,2.49f,.89f,2.74f,Soot);
+                B(6*s,39,-5,2.78f,2.02f,2.61f,Jet);
+                B(6*s,39,-5,2.01f,2.16f,2.76f,"8e4a31");
+                L(new(6*s,39,-6.51f),new(6*s,39,-3.49f),.72f,Brass);
+            }
             L(new(6*s,34,-5),new(8.92f*s,18.2f,-10),.17f,Jet);
             L(new(6*s,34,-5),new(8.92f*s,18.2f,9),.17f,Jet);
         }
-        B(0,39,-5,18,1.7f,2.3f,"685144",true);
-        B(0,39,-3.8f,15,.21f,.14f,Jet);
-        L(new(0,18,5),new(0,47,5),.49f,Jet);
-        L(new(0,44,5),new(0,47,5),.82f,Brass);
-        Piece(4,new(lotX,49.8f,lotZ+5),new(2.81f,6,1.32f),Chalk,new Basis(Vector3.Right,Mathf.Pi));
-        for(int i=-4;i<=4;i++)
-            B(i*1.6f,38.03f,-3.63f,.41f,1.97f,.078f,Chalk,false,.2f);
+        if(sculpt)
+        {
+            Collider(new(lotX,39,lotZ-5),new(18,1.7f,2.3f));
+            SokyokuSummitArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
+        }
+        else
+        {
+            B(0,39,-5,18,1.7f,2.3f,"685144",true);
+            B(0,39,-3.8f,15,.21f,.14f,Jet);
+            L(new(0,18,5),new(0,47,5),.49f,Jet);
+            L(new(0,44,5),new(0,47,5),.82f,Brass);
+            Piece(4,new(lotX,49.8f,lotZ+5),new(2.81f,6,1.32f),Chalk,new Basis(Vector3.Right,Mathf.Pi));
+            for(int i=-4;i<=4;i++)
+                B(i*1.6f,38.03f,-3.63f,.41f,1.97f,.078f,Chalk,false,.2f);
+        }
     }
 }

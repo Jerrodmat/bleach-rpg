@@ -8,7 +8,7 @@ public partial class TownAmbience : Node3D
 {
     const int Rate = 16000;
     readonly Random calls = new(307);
-    readonly AudioStreamPlayer breeze = new();
+    readonly AudioStreamPlayer breeze = new(), nightAir=new(), rainAir=new();
     AudioStreamPlayer3D water = null!, train = null!, bell = null!, bird = null!, cicada = null!;
     float nextBird = 2, nextCicada = 13, lastTime;
     bool approaching, paused;
@@ -16,12 +16,11 @@ public partial class TownAmbience : Node3D
 
     public override void _Ready()
     {
-        breeze.Stream = Noise(5.3f, .088f, .014f, 71);
-        breeze.VolumeDb = -20;
-        AddChild(breeze);
-        breeze.Play();
-        water = Voice(Noise(3.8f, .52f, .048f, 89), -19, 78);
-        train = Voice(Wheels(), -12, 156);
+        Bed(breeze,"TownAir",RealmAtmosphereSynth.Bed.TownAir);
+        Bed(nightAir,"TownNight",RealmAtmosphereSynth.Bed.TownNight);
+        Bed(rainAir,"TownRain",RealmAtmosphereSynth.Bed.TownRain);
+        water = Voice(Noise(3.8f, .52f, .048f, 89), -23, 78);
+        train = Voice(Wheels(), -16, 156);
         bell = Voice(Bake(2.7f, t => Chime(t, 830) + Chime(t-.45f, 622) +
             Chime(t-1.2f, 830) + Chime(t-1.65f, 622)), -20, 128);
         bird = Voice(Bake(.96f, t => Chirp(t, 1950, 910) + Chirp(t-.2f, 2600, -730) +
@@ -31,6 +30,16 @@ public partial class TownAmbience : Node3D
             float envelope = MathF.Sin(MathF.PI*t/3.2f) * (.6f + .4f*Wave(1.7f, t));
             return envelope * pulse * (.35f*Wave(3720,t) + .3f*Wave(3786,t) + .25f*Wave(3914,t));
         }), -28, 58);
+        lastTick=Engine.GetPhysicsFrames();
+    }
+
+    void Bed(AudioStreamPlayer player,string name,RealmAtmosphereSynth.Bed bed)
+    {
+        player.Name=name;
+        player.Stream=RealmAtmosphereSynth.Stream(bed);
+        player.VolumeDb=-64;
+        AddChild(player);
+        player.Play();
     }
 
     AudioStreamPlayer3D Voice(AudioStreamWav clip, float db, float radius)
@@ -50,7 +59,15 @@ public partial class TownAmbience : Node3D
         if (worldTime < lastTime-1) { nextBird = worldTime+2; nextCicada = worldTime+13; }
         lastTime = worldTime;
         var phase=TownPlan.Sky(localTime);
-        breeze.VolumeDb = -20 + 2*Wave(.095f, worldTime)+phase.Rain*8;
+        float dt=(float)GetPhysicsProcessDeltaTime();
+        // Blend the actual local clock and weather; no synthetic weather
+        // state, and no hard audio jump when the player waits for night.
+        breeze.VolumeDb=RealmAtmosphereSynth.ApproachDb(breeze.VolumeDb,
+            -22-3*phase.Night+phase.Rain+1.1f*Wave(.095f,worldTime),dt);
+        nightAir.VolumeDb=RealmAtmosphereSynth.ApproachDb(nightAir.VolumeDb,
+            Mathf.Lerp(-64,-28,phase.Night)-phase.Rain*5,dt);
+        rainAir.VolumeDb=RealmAtmosphereSynth.ApproachDb(rainAir.VolumeDb,
+            Mathf.Lerp(-64,-22,phase.Rain),dt);
         water.Position = new(WorldLayout.RiverColumn*WorldLayout.BlockSize, -2.8f, listener.Z);
         train.Position = trainPosition;
         if (!water.Playing) water.Play();
@@ -70,7 +87,7 @@ public partial class TownAmbience : Node3D
             Sing(bird, listener);
             nextBird = worldTime + calls.Next(7, 17);
         }
-        if (worldTime >= nextCicada && phase.Rain<.3f)
+        if (worldTime >= nextCicada && phase.Rain<.3f && phase.Night<.3f)
         {
             Sing(cicada, listener);
             nextCicada = worldTime + calls.Next(19, 36);
@@ -94,8 +111,7 @@ public partial class TownAmbience : Node3D
     public override void _ExitTree()
     {
         // Release looping town voices when leaving for another realm or quitting.
-        breeze.Stop();
-        breeze.Stream = null;
+        foreach(var layer in new[]{breeze,nightAir,rainAir}){layer.Stop();layer.Stream=null;}
         foreach (var voice in new[]{water,train,bell,bird,cicada})
         {
             voice.Stop();
@@ -105,7 +121,7 @@ public partial class TownAmbience : Node3D
 
     void Pause(bool value)
     {
-        paused = breeze.StreamPaused = water.StreamPaused = train.StreamPaused =
+        paused = breeze.StreamPaused = nightAir.StreamPaused = rainAir.StreamPaused = water.StreamPaused = train.StreamPaused =
             bell.StreamPaused = bird.StreamPaused = cicada.StreamPaused = value;
     }
 

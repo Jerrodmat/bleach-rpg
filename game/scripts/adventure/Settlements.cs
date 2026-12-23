@@ -61,8 +61,10 @@ public partial class Expedition
                     Facing(body.Position-keeper.Pos),1-Mathf.Exp(-dt*9));
             keeper.Pose(WorldTime,dt,false);
         }
-        if(duel||practice!=null||combatUntil<=time||!j.UseSupply(life))return;
-        var supply=FieldSupply.For(Form);
+        if(duel||practice!=null||combatUntil<=time)return;
+        // Capture the exact packed recipe before use empties the one slot.
+        var supply=j.PackedSupply;
+        if(!j.UseSupply(life))return;
         life=Mathf.Min(MaxLife,life+supply.Heal);
         energy=Mathf.Min(100,energy+supply.Spirit);
         if(supply.Ward>0)ward=Mathf.Max(ward,supply.Ward);
@@ -95,10 +97,10 @@ public partial class Expedition
     void OpenSettlements()
     {
         if(duel)return;
-        string pack=j.Awakened ? (j.SupplyPacked?"Packed":"Empty")+"   /   "+FieldSupply.For(Form).Description :
+        string pack=j.Awakened ? (j.SupplyPacked?"Packed":"Empty")+"   /   "+j.PackedSupply.Description :
             "Awaken to help the residents and carry supplies.";
         var list=Menu($"Settlements   /   {j.SettlementCount} of 5",
-            "Every road welcomes every origin. Help a keeper to reopen their outpost. Any open post can refill your single supply for free. It activates in combat at half HP.\n\n"+
+            "Every road welcomes every origin. Help a keeper to reopen their outpost. Any open post can refill your single supply for free. Restored posts unlock their own recipes; choose one at a keeper. It activates in combat at half HP.\n\n"+
             pack+"\n\n"+string.Join("\n",Settlement.All.Select(s=>
                 $"{(j.Settled(s.Origin)?"◆":"◇")}   {s.Name}   ·   {Journey.RouteName(s.Origin)}   /   {Journey.RealmLabel(s.Realm)}   ·   {s.Road}")));
         foreach(var post in outposts)
@@ -123,14 +125,17 @@ public partial class Expedition
         ShowKeeper(post,false);
     }
 
+    string SupplyChoiceLock()=>ContractActive||Participating||Flying||OnlineBusy?
+        "Land and finish the current activity first.":TownActivityLock();
+
     void ShowKeeper(Outpost post,bool hint)
     {
         var site=post.Site;
         bool open=j.Settled(site.Origin);
         string note=!j.Awakened?"Come back when you’ve awakened. I could use another pair of hands.":
             open?site.After:site.Puzzle+(hint?"\n\n"+site.Hint:"");
-        if(j.Awakened)note+="\n\n"+(open&&j.SupplyPacked?"Packed":open?"Free refill":"Repair reward")+"   /   "+FieldSupply.For(Form).Description+
-            "\nActivates once at half HP in combat. Refill at any open post.";
+        if(j.Awakened)note+="\n\n"+(j.SupplyPacked?"Packed":open?"Free refill":"Repair reward")+"   /   "+j.PackedSupply.Description+
+            "\nOne supply activates at half HP in combat. Restored keepers offer their recipes. Choosing another replaces, never stacks, your packed item.";
         var list=Menu(site.Name+"   /   "+site.Keeper,
             Journey.RouteName(site.Origin)+" settlement   ·   "+site.Road+" road\n\n"+note);
         if(j.Awakened&&!open)
@@ -149,13 +154,35 @@ public partial class Expedition
                 });
             }
         }
-        else if(open&&!j.SupplyPacked)
-            Button(list,"Pack a supply",()=>{
-                Close();
-                if(NearbyPost()!=post)return;
-                if(combatUntil>time){Notify("Finish combat before refilling.");return;}
-                if(j.PackSupply(site))Progress("Packed   ·   "+FieldSupply.For(Form).Name);
-            });
+        else if(open)
+        {
+            if(!j.SupplyPacked)
+                Button(list,"Pack a supply",()=>{
+                    Close();
+                    if(NearbyPost()!=post)return;
+                    if(combatUntil>time){Notify("Finish combat before refilling.");return;}
+                    if(j.PackSupply(site))Progress("Packed   ·   "+j.PackedSupply.Name);
+                });
+            foreach(int origin in Enumerable.Range(1,5))
+            {
+                // The original quick refill remains the native choice when
+                // empty. All other choices are explicit learned alternatives.
+                if(!j.SupplyRecipe(origin)||(j.SupplyPacked?j.SupplyOrigin==origin:origin==j.Route))continue;
+                var recipe=FieldSupply.For(origin);
+                Button(list,(j.SupplyPacked?"Replace with ":"Pack ")+recipe.Description,()=>{
+                    Close();
+                    if(NearbyPost()!=post)return;
+                    if(SupplyChoiceLock() is {Length:>0} reason){Notify(reason);return;}
+                    if(!j.ChooseSupply(site,origin))return;
+                    Progress("Packed   ·   "+j.PackedSupply.Description);
+                    ShowKeeper(post,false);
+                });
+                var option=list.GetChild<Button>(-1);
+                option.Name="SupplyChoice"+origin;
+                string blocked=SupplyChoiceLock();option.Disabled=blocked.Length>0;
+                option.TooltipText=blocked.Length>0?blocked:"One charge · "+recipe.Description;
+            }
+        }
         Button(list,"Return to the field",Close);
     }
 }

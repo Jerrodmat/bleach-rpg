@@ -9,6 +9,17 @@ public partial class WorldArt : Node3D
     private readonly Random _rng = new(127);
     private readonly List<(Transform3D Pose, Color Tint)>[] _instances = [[], [], [], [], [], [], [], [], [], []];
     private ShaderMaterial realmGround=null!;
+    // Experimental scene art, captured per world. No saved or network field;
+    // a later transition never alters the previous world's style.
+    internal static bool MoonlitDepthRequested=OS.GetCmdlineUserArgs().Contains("hueco-moonlit-depth");
+    private bool moonlitDepth;
+    // Optional Karakura scene palette, captured once per ordinary world.
+    // Not saved, networked, or changed by weather/time.
+    internal static bool PaintedTownRequested=OS.GetCmdlineUserArgs().Contains("karakura-painted-town");
+    private bool paintedTown;
+    // Opt-in material experiment; no weather, clock, save, renderer or network change.
+    internal static bool RainAfterglowRequested=OS.GetCmdlineUserArgs().Contains("karakura-rain-afterglow");
+    private bool rainAfterglow;
     private Basis _district = Basis.Identity;
     private StaticBody3D _solid = null!;
     private ShaderMaterial? _leaves;
@@ -19,10 +30,13 @@ public partial class WorldArt : Node3D
     public void Build(int realm, bool duel = false)
     {
         region = realm;
+        moonlitDepth=realm==2&&!duel&&HuecoBoneArt&&MoonlitDepthRequested;
         _solid = new StaticBody3D { Name = "Architecture" };
         AddChild(_solid);
         bool town = realm==0 && !duel;
-        Atmosphere(realm,town);
+        paintedTown=town&&PaintedTownRequested;
+        rainAfterglow=town&&RainAfterglowRequested;
+        Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
         Ground(realm,town);
         if(!duel){
             PaintBlock(Vector2I.Zero);
@@ -41,17 +55,30 @@ public partial class WorldArt : Node3D
         if(!duel) Stream(new(0,0,8),Vector3.Zero);
     }
 
-    private void Atmosphere(int realm,bool town)
+    // Art-only live comparison; no scene, lighting, clock or save state.
+    internal void SetInkAtmosphere(float strength)
+    {
+        if(!float.IsFinite(strength))return;
+        if(GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment?.Sky?.SkyMaterial is ShaderMaterial sky)
+            sky.SetShaderParameter("ink_atmosphere",Mathf.Clamp(strength,0,1));
+    }
+
+    private void Atmosphere(int realm,bool town,bool inkStyle)
     {
         bool dark = realm == 2;
+        bool bone = dark && HuecoBoneArt;
         var sky = realm == 1 ? SocietySky() : new ShaderMaterial { Shader = new Shader { Code = """
             shader_type sky;
             uniform int realm;
             uniform bool town;
+            uniform float ink_atmosphere : hint_range(0.0,1.0) = 1.0;
             uniform float evening;
             uniform float night;
             uniform float rain;
             uniform float morning;
+            uniform sampler2D hueco_vista : source_color, filter_linear_mipmap, repeat_disable;
+            uniform bool hueco_vista_enabled = false;
+            uniform bool hueco_bone_art = false;
             float hash(vec2 p) {
                 vec3 q = fract(p.xyx * vec3(.1031,.103,.0973));
                 q += dot(q, q.yzx + 33.33);
@@ -71,6 +98,19 @@ public partial class WorldArt : Node3D
                     COLOR = mix(vec3(.092,.15,.235),vec3(.003,.003,.012),smoothstep(0.,.66,u));
                     vec2 star = d.xz*390. + d.y*591.;
                     COLOR += smoothstep(.996,1.,hash(floor(star))) * step(length(fract(star)-.5),.16)*.48;
+                    if(hueco_vista_enabled) {
+                        // A distant painted horizon, not a fake terrain surface.
+                        // Fold azimuth like Society's vista to avoid wrap seams.
+                        // Reviewed source silhouette lies in its lower half:
+                        // horizon v=.92, ~6-degree skyline around v=.55.
+                        vec2 az=d.xz/max(.00001,length(d.xz));
+                        float h=asin(clamp(d.y,-1.,1.));
+                        float vista_u=.5+asin(clamp(az.x,-1.,1.))/PI;
+                        float vista_v=.92-3.5*h;
+                        vec4 distant=texture(hueco_vista,clamp(vec2(vista_u,vista_v),vec2(.001),vec2(.999)));
+                        float coverage=smoothstep(-.055,-.01,h)*(1.-smoothstep(.135,.215,h));
+                        COLOR=mix(COLOR,distant.rgb,distant.a*coverage*.65);
+                    }
                     float r = length(d-normalize(vec3(.005,.32,-1.)));
                     COLOR += vec3(.48,.79,1.) * (.16*exp(-18.*abs(r-.085)) + .26*exp(-7.*r));
                     float drift=cloud(vec2(p.x*.8+TIME*.017,p.y*5.3));
@@ -78,6 +118,28 @@ public partial class WorldArt : Node3D
                     if(r < .085) {
                         COLOR = (1.6-.5*cloud(d.xy*37.))*vec3(.68,.89,1.);
                         if(length(d-normalize(vec3(.026,.35,-1.))) < .073) COLOR *= .053;
+                    }
+                    // Hueco ink: bottom horizon violet/blue depth and a thin
+                    // lunar optical rim. Existing crescent disk, texture
+                    // fallback and drift sample are unchanged; sky only.
+                    if(ink_atmosphere > 0.0) {
+                        float low_veil=smoothstep(-.035,.015,d.y)*(1.-smoothstep(.14,.29,d.y));
+                        vec3 tinted=COLOR*vec3(.77,.72,1.20)+vec3(.025,.009,.049);
+                        COLOR=mix(COLOR,tinted,.66*low_veil*ink_atmosphere);
+                        float mist_edge=smoothstep(.50,.585,drift)*(1.-smoothstep(.66,.77,drift));
+                        COLOR+=vec3(.043,.093,.158)*mist_edge*low_veil*ink_atmosphere;
+                        float outer_moon=smoothstep(.085,.113,r);
+                        float rim=exp(-65.*abs(r-.186));
+                        float haze=exp(-19.*abs(r-.228));
+                        COLOR+=vec3(.30,.66,.96)*(.19*rim+.095*haze)*outer_moon*ink_atmosphere;
+                    }
+                    if(hueco_bone_art) {
+                        // Keep the authored crescent and one existing vista
+                        // sample. Rebalance its icy cyan cast toward moon-ash,
+                        // leaving a restrained violet horizon undertone.
+                        float value=dot(COLOR,vec3(.2126,.7152,.0722));
+                        COLOR=mix(COLOR,value*vec3(.99,.955,1.09),.73);
+                        if(r<.085)COLOR=mix(COLOR,value*vec3(1.06,1.035,.94),.64);
                     }
                 } else {
                     vec3 haze = vec3(.93,.96,.91);
@@ -101,12 +163,33 @@ public partial class WorldArt : Node3D
                     }
                     float openness = smoothstep(.04,.33,abs(d.x)+.14*cloud(p*3.));
                     COLOR = mix(COLOR, cloudshade, smoothstep(.49,.56,c)*smoothstep(.02,.16,d.y)*openness);
+                    // Karakura ink: reuse the original moving cloud density
+                    // for its painted contour and silver/warm upper rim.
+                    // Sooty nights and rain suppress, not amplify, the accent.
+                    if(town && ink_atmosphere > 0.0) {
+                        float clear_air=(1.-.80*night)*(1.-.78*rain);
+                        float cloud_zone=smoothstep(.025,.16,d.y)*openness;
+                        float ink_edge=smoothstep(.49,.511,c)*(1.-smoothstep(.535,.555,c));
+                        float rim_edge=smoothstep(.548,.567,c)*(1.-smoothstep(.60,.635,c));
+                        vec3 edge_ink=mix(mix(vec3(.105,.223,.39),vec3(.24,.09,.29),evening),vec3(.024,.04,.10),night);
+                        vec3 rim_color=mix(mix(vec3(.66,.87,1.06),vec3(1.42,.73,.31),evening),vec3(.24,.40,.68),night);
+                        float strength=ink_atmosphere*clear_air*cloud_zone;
+                        COLOR=mix(COLOR,edge_ink,.43*ink_edge*strength);
+                        COLOR+=rim_color*.27*rim_edge*strength;
+                    }
                     float sun = length(d-normalize(vec3(-.31+morning*.87,.33-evening*.22,-1.)));
                     COLOR += (1.-night)*vec3(1.,.73,.41)*(.28*exp(-5.*sun)+1.9*exp(-17.*sun)+step(sun,.043));
                     if(town){
                         float moon=length(d-normalize(vec3(-.24,.345,-1.)));
                         COLOR+=night*vec3(.68,.85,1.)*(.22*exp(-12.*moon)+1.6*(1.-smoothstep(.040,.042,moon)));
                         COLOR=mix(COLOR,vec3(.24,.32,.43)*(.68+c*.42)*(1.-.83*night),rain*.84);
+                    }
+                    if(town && ink_atmosphere > 0.0) {
+                        // Broad atmospheric depth above the town skyline, not
+                        // bright ground fog or a screen-space combat filter.
+                        float horizon=smoothstep(.034,.085,d.y)*(1.-smoothstep(.13,.25,d.y));
+                        vec3 air=mix(mix(vec3(.043,.072,.13),vec3(.17,.045,.027),evening),vec3(.018,.026,.065),night);
+                        COLOR+=air*horizon*(1.-.82*rain)*ink_atmosphere;
                     }
                     float band = d.y+.14*sin(d.x*3.2)-.29;
                     if(!town && realm==0)COLOR += vec3(.04,.36,.44)*exp(-abs(band)*32.)*(.7+.25*sin(d.x*89.));
@@ -125,26 +208,37 @@ public partial class WorldArt : Node3D
                 }
             }
             """ } };
+        sky.SetShaderParameter("ink_atmosphere",inkStyle?1f:0f);
         if(realm!=1){
             sky.SetShaderParameter("realm", realm);
             sky.SetShaderParameter("town",town);
+            sky.SetShaderParameter("hueco_bone_art",bone);
+            if(dark && HuecoVista.Get().Texture is {} vista)
+            {
+                // ShaderMaterial owns a native copy of the parameter.
+                // Release the temporary managed object Variant now, rather
+                // than retaining an extra texture reference until GC.
+                using var parameter=Variant.From(vista);
+                sky.SetShaderParameter("hueco_vista",parameter);
+                sky.SetShaderParameter("hueco_vista_enabled",true);
+            }
         }
         AddChild(new WorldEnvironment { Environment = new Env
         {
             BackgroundMode = Env.BGMode.Sky, Sky = new Sky { SkyMaterial = sky },
             AmbientLightSource = Env.AmbientSource.Color,
-            AmbientLightColor = new Color(dark ? "98a5ea" : "94bddc"),
-            AmbientLightEnergy = dark ? .35f : .62f,
-            FogEnabled = true, FogDensity = dark ? .008f : .006f,
-            FogHeight = 1.2f, FogHeightDensity = .094f,
-            FogLightColor = new Color(dark ? "5476a1" : realm == 1 ? "ffd2b4" : "9dd8e4"),
+            AmbientLightColor = new Color(bone ? "b0adbd" : dark ? "98a5ea" : "94bddc"),
+            AmbientLightEnergy = bone ? .32f : dark ? .35f : .62f,
+            FogEnabled = true, FogDensity = bone ? .0058f : dark ? .008f : .006f,
+            FogHeight = 1.2f, FogHeightDensity = bone ? .047f : .094f,
+            FogLightColor = new Color(bone ? "65616f" : dark ? "5476a1" : realm == 1 ? "ffd2b4" : "9dd8e4"),
             FogSkyAffect = 0f, GlowEnabled = true, GlowIntensity = .78f
         } });
         AddChild(new DirectionalLight3D
         {
             RotationDegrees = new(dark ? -36 : -34, -62, 0),
-            LightColor = new Color(dark ? "b7e5ff" : realm == 1 ? "ffd495" : "ffeed0"),
-            LightEnergy = dark ? 1.26f : 2.23f, ShadowEnabled = true,
+            LightColor = new Color(bone ? "fff1df" : dark ? "b7e5ff" : realm == 1 ? "ffd495" : "ffeed0"),
+            LightEnergy = bone ? 1.15f : dark ? 1.26f : 2.23f, ShadowEnabled = true,
             DirectionalShadowMaxDistance = 67, ShadowBias = .045f
         });
         AddChild(new CpuParticles3D
@@ -157,7 +251,7 @@ public partial class WorldArt : Node3D
             Mesh = new BoxMesh { Size = new(.105f,.024f,.061f), Material = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = new Color(dark ? "acfaff" : "ffbed1")
+                AlbedoColor = new Color(bone ? "d9d5d3" : dark ? "acfaff" : "ffbed1")
             } }
         });
     }
@@ -167,12 +261,17 @@ public partial class WorldArt : Node3D
         if(town) RiverBanks();
         else Collider(new(0,-1,0),new(2*Limit+8,2,2*Limit+8));
         var ground = realm == 1 ? new ShaderMaterial { Shader=GD.Load<Shader>("res://shaders/society_stone.gdshader") }
+            : realm == 2 ? HuecoMoonGround()
             : new ShaderMaterial { Shader = new Shader { Code = """
             shader_type spatial;
             uniform int realm;
             uniform bool town;
             uniform float wet;
             uniform float dark;
+            uniform bool karakura_painted_town = false;
+            uniform bool karakura_rain_afterglow = false;
+            uniform float retained_film = 0.;
+            uniform float retained_puddles = 0.;
             varying vec2 world;
             void vertex(){world = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
             float random2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
@@ -183,43 +282,85 @@ public partial class WorldArt : Node3D
                 float x = min(q.x,q.y), z = max(q.x,q.y);
                 float grain = random2(floor(p*29.))-.5;
                 vec3 col;
+                bool painted_lane=false;
+                float gloss_film=0., gloss_puddles=0.;
+                float spacing=karakura_rain_afterglow ? fwidth(p.x)+fwidth(p.y) : 0.;
                 if(town){
                     vec2 road = abs(mod(p+64.,128.)-64.);
                     float across=min(road.x,road.y), along=max(road.x,road.y);
                     float channel=abs(p.x-256.);
                     if(channel<26. && road.y>8. && abs(p.y)<1088.) discard;
                     if(channel<26.) { across=road.y; along=64.-channel; }
+                    painted_lane=karakura_painted_town&&across<8.;
+                    bool protective_mark=false;
+                    float weather=0.;
+                    if(painted_lane)
+                        weather=(sin(.31*p.x+.17*p.y)+.55*sin(.63*p.x-.49*p.y))/1.55*
+                            (1.-smoothstep(.08,.75,fwidth(p.x)+fwidth(p.y)));
                     vec2 grid=abs(fract(p*1.25)-.5);
                     float gap=smoothstep(.46,.5,max(grid.x,grid.y))*(1.-smoothstep(.01,.17,fwidth(p.x)+fwidth(p.y)));
                     col=vec3(.43,.41,.38)*(.95-.19*gap+.08*grain);
                     if(across<=5.){
                         float wheel=abs(abs(across-2.4)-.78);
-                        col=vec3(.12,.14,.176)*(1.+.16*grain-.09*(1.-smoothstep(.09,.48,wheel)));
-                        col*=.935+.065*random2(floor(p/4.));
+                        col=painted_lane
+                            ?vec3(.118,.135,.151)*(1.+.10*grain-.09*(1.-smoothstep(.09,.48,wheel)))
+                            :vec3(.12,.14,.176)*(1.+.16*grain-.09*(1.-smoothstep(.09,.48,wheel)));
+                        col*=painted_lane?.95+.05*random2(floor(p/4.))+.042*weather:.935+.065*random2(floor(p/4.));
+                        // Exact original white/yellow marking masks. The
+                        // experimental chalk pigment is worn, not erased.
                         if((along>5.8 && along<8.9 && across<4.48 && mod(across+.31,.85)<.55)
                             || (along>=5. && abs(across-4.65)<.08)
-                            || (abs(along-10.)<.14 && across<4.66)) col=vec3(.81,.8,.74)*(.94+.12*grain);
-                        else if(along>10. && across<.072 && mod(along,4.)<2.5) col=vec3(.98,.58,.11);
+                            || (abs(along-10.)<.14 && across<4.66)){
+                            protective_mark=true;
+                            col=painted_lane?vec3(.60,.584,.54)*(.94+.07*grain+.052*weather):vec3(.81,.8,.74)*(.94+.12*grain);
+                        }else if(along>10. && across<.072 && mod(along,4.)<2.5){
+                            protective_mark=true;
+                            col=painted_lane?vec3(.77,.48,.12):vec3(.98,.58,.11);
+                        }
                         vec2 drain=vec2(across-3.7,mod(along+1.,24.)-12.);
                         if(length(drain)<.43){
+                            protective_mark=true;
                             float rib=step(.45,fract((drain.x+drain.y)*11.));
                             col=vec3(.06,.075,.096)*(.7+.35*rib+step(.31,length(drain))*.8);
                         }
-                    }else if(across<5.26)col=vec3(.7,.71,.73);
+                    }else if(across<5.26)col=painted_lane?vec3(.60,.60,.58):vec3(.7,.71,.73);
                     else if(across<8.){
-                        col=vec3(.49,.42,.345)*(1.-.27*gap+.09*grain);
+                        col=painted_lane?vec3(.45,.395,.34)*(1.-.27*gap+.06*grain+.035*weather):
+                            vec3(.49,.42,.345)*(1.-.27*gap+.09*grain);
                         if(p.x < -64.)col*=vec3(.95,.88,.86);
                         if(p.y < -64.)col*=vec3(.89,.96,1.15);
-                        if(abs(across-6.4)<.17 || (along>6.15 && along<6.55 && across<6.4))
-                            col=vec3(.97,.6,.12)*(.91+.09*sin(120.*across));
+                        if(abs(across-6.4)<.17 || (along>6.15 && along<6.55 && across<6.4)){
+                            protective_mark=true;
+                            col=(painted_lane?vec3(.78,.49,.12):vec3(.97,.6,.12))*(.91+.09*sin(120.*across));
+                        }
                     }else if(channel<56.)col=vec3(.32,.49,.17)*(1.+.16*grain);
                     if(across<8.){
-                        float patch=sin(3.7*p.x+.63*sin(5.4*p.y))+cos(p.y*4.2+p.x*.92)+.55*sin(p.x*8.6-p.y*11.);
-                        float shimmer=wet*smoothstep(-1.4,.4,patch+grain);
                         float lights=exp(-.31*abs(across-5.7)-.22*abs(mod(along+4.,16.)-8.));
-                        col*=1.-.33*wet;
-                        EMISSION=vec3(.056,.09,.146)*shimmer*(1.-.63*dark)+
-                            dark*lights*(.09+shimmer*.27)*vec3(1.,.53,.22);
+                        if(karakura_rain_afterglow && retained_film>0.){
+                            // Low-frequency, world-anchored drainage basins. At
+                            // distance merge into the mean coverage, not moving
+                            // noisy sparkle. Only the same original lane pixels.
+                            float field=.47*sin(.78*p.x+.33*p.y)+.31*cos(.92*p.y-.41*p.x)
+                                +.22*sin(1.77*p.x-1.39*p.y);
+                            float gutter=smoothstep(2.8,4.6,across);
+                            float basin=smoothstep(.32,.68,field+.16*gutter);
+                            basin=mix(basin,.17, smoothstep(.25,1.75,spacing));
+                            float absorption=across<=5. ? 1. : .44;
+                            float pigment=protective_mark ? .32 : 1.;
+                            gloss_film=retained_film*absorption*pigment;
+                            gloss_puddles=retained_puddles*basin*(across<=5. ? 1. : 0.)*pigment;
+                            col*=1.-.24*gloss_film-.12*gloss_puddles;
+                            // Dielectric roughness below catches only existing
+                            // sky/light. No invented object reflection or new
+                            // screen sample. Preserve original dry lamp wash.
+                            EMISSION=dark*lights*.09*vec3(1.,.53,.22);
+                        }else{
+                            float patch=sin(3.7*p.x+.63*sin(5.4*p.y))+cos(p.y*4.2+p.x*.92)+.55*sin(p.x*8.6-p.y*11.);
+                            float shimmer=wet*smoothstep(-1.4,.4,patch+grain);
+                            col*=1.-.33*wet;
+                            EMISSION=vec3(.056,.09,.146)*shimmer*(1.-.63*dark)+
+                                dark*lights*(.09+shimmer*.27)*vec3(1.,.53,.22);
+                        }
                     }
                 }else if(realm==2){
                     float wind = p.x + sin(p.y*.62+sin(p.x*.4)) + p.y*.4;
@@ -254,18 +395,129 @@ public partial class WorldArt : Node3D
                     }
                 }
                 float windshade=.5+.19*sin(p.x*.83+cos(p.y*.51))+.23*cos(p.y*.36+p.x*.26);
-                ALBEDO = col*(.84+.24*windshade);
+                ALBEDO = col*(painted_lane?.91+.12*windshade:.84+.24*windshade);
                 ROUGHNESS = realm==2 ? .94 : .47+.45*windshade-.31*wet;
+                if(gloss_film>0.){
+                    // Dry, painted and other realm paths above remain exact.
+                    ROUGHNESS=mix(mix(.47+.45*windshade,.34,gloss_film),.13,gloss_puddles);
+                    SPECULAR=mix(.5,.57,gloss_puddles);
+                }
             }
             """ } };
-        if(realm!=1){
+        if(realm==2)
+        {
+            ground.SetShaderParameter("hueco_moon_art",true);
+            ground.SetShaderParameter("hueco_bone_art",HuecoBoneArt);
+            ground.SetShaderParameter("hueco_moonlit_depth",moonlitDepth);
+        }
+        else if(realm!=1){
             ground.SetShaderParameter("realm",realm);
             ground.SetShaderParameter("town",town);
+            ground.SetShaderParameter("karakura_painted_town",paintedTown);
+            ground.SetShaderParameter("karakura_rain_afterglow",rainAfterglow);
+            ground.SetShaderParameter("retained_film",0f);
+            ground.SetShaderParameter("retained_puddles",0f);
         }
         realmGround=ground;
         if(town)townGround=ground;
         AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(2*Limit+260,2*Limit+260), Material = ground } });
     }
+
+    // Only Hueco instantiates this shader. Keep town/Society source and
+    // render inputs unchanged; the original desert math is the A/B control.
+    private static ShaderMaterial HuecoMoonGround() => new() { Shader = new Shader { Code = """
+        shader_type spatial;
+        uniform bool hueco_moon_art = true;
+        uniform bool hueco_bone_art = false;
+        uniform bool hueco_moonlit_depth = false;
+        varying vec2 world;
+        varying vec3 world_ground_normal;
+        void vertex(){
+            world=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
+            world_ground_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+        }
+        float random2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
+        void fragment(){
+            vec2 p=world;
+            float grain=random2(floor(p*29.))-.5;
+            float wind=p.x+sin(p.y*.62+sin(p.x*.4))+p.y*.4;
+            float ripple=sin(wind*9.+cos(wind*3.))*(1.-smoothstep(.0,.18,fwidth(wind)));
+            float sweep=sin(.19*p.y+sin(p.x*.08)+cos(p.y*.07));
+            // The pre-change shader's exact desert palette.
+            vec3 col=vec3(.8,.84,.94)*(.95+.04*ripple+.05*sin(wind*.61)+grain*.09+.069*sweep);
+            col+=vec3(.075,.14,.16)*smoothstep(.46,.94,sweep);
+            if(abs(p.x)<66. && p.y < -109. && p.y > -244.){
+                // Unchanged existing pale court/terrace tile colors.
+                vec2 seam=abs(fract(p/4.)-.5);
+                col=vec3(.68,.72,.85)*(.89+.09*random2(floor(p/4.))-.27*smoothstep(.49,.5,max(seam.x,seam.y)));
+            }else if(hueco_moon_art){
+                vec3 n=normalize(world_ground_normal);
+                // Same world-space direction as the crescent in Atmosphere.
+                vec3 moon=normalize(vec3(.005,.32,-1.));
+                float relief=dot(n,moon)-moon.y;
+                float face=smoothstep(.018,.26,relief);
+                float lee=smoothstep(.024,.27,-relief);
+                vec3 sand=mix(vec3(.57,.63,.75),vec3(.84,.88,.97),face*.88);
+                sand-=vec3(.078,.084,.094)*lee;
+                float approach=smoothstep(17.,30.,-p.y)*(1.-smoothstep(97.,109.,-p.y));
+                float lane=(1.-smoothstep(3.4,10.1,abs(p.x+.68*sin(p.y*.065))))*
+                    approach*(1.-smoothstep(.025,.16,1.-max(n.y,0.)));
+                sand=mix(sand,vec3(.82,.86,.95),lane*.40);
+                float depth=smoothstep(52.,108.,-p.y)*(1.-lane)*(1.-face);
+                sand=mix(sand,vec3(.49,.57,.73),depth*.16);
+                col=sand*(.96+.025*ripple+.032*sin(wind*.61)+grain*.04+.037*sweep);
+                col+=vec3(.028,.050,.070)*smoothstep(.57,.95,sweep);
+            }
+            bool court=abs(p.x)<66. && p.y < -109. && p.y > -244.;
+            bool quiet_sand=hueco_moonlit_depth && hueco_moon_art && hueco_bone_art && !court;
+            if(hueco_moon_art && hueco_bone_art){
+                if(court){
+                    // The existing court seams stay the same geometry.
+                    float value=dot(col,vec3(.2126,.7152,.0722));
+                    col=mix(col,value*vec3(1.035,1.008,.975),.79);
+                }else{
+                    vec3 n=normalize(world_ground_normal);
+                    vec3 moon=normalize(vec3(.005,.32,-1.));
+                    float relief=dot(n,moon)-moon.y;
+                    float warm=smoothstep(.015,.25,relief);
+                    float lee=smoothstep(.022,.31,-relief);
+                    // Powdered bone, not blue ice. Broad leeward ink and
+                    // ivory crests follow the actual existing dune normal.
+                    vec3 sand=mix(vec3(.615,.595,.56),vec3(.85,.825,.78),warm);
+                    sand=mix(sand,vec3(.37,.355,.39),lee*.52);
+                    float broad=sin(.23*p.x+.16*p.y+1.3*sin(p.y*.093)+.7*cos(p.x*.075));
+                    float field=sin(.079*p.x-.052*p.y+sin(p.y*.034));
+                    // Medium transverse windrows and near asymmetric grains;
+                    // world-space phases are continuous on flat/dune seams.
+                    // Derivative attenuation eliminates distant alias stripes.
+                    float axis=p.x*.92+p.y*.38+1.55*sin(p.y*.105)+.62*sin(p.x*.174);
+                    float phase=axis*7.7+1.35*sin(p.y*.47+p.x*.19);
+                    float width=max(.001,fwidth(phase));
+                    float neargrain=1.-smoothstep(.42,2.55,width);
+                    float dune_ripple=sin(phase)+.20*sin(phase*2.+.6);
+                    float rib=sin(axis*1.95+.83*sin(p.y*.22));
+                    float rib_fade=1.-smoothstep(.35,2.1,fwidth(axis*1.95));
+                    // Preserve the broad landform and navigable lane; let the
+                    // character silhouette outrank the repeating windrows.
+                    // Same existing derivative estimates and world phases.
+                    float bands=quiet_sand
+                        ?.032*neargrain*dune_ripple+.029*rib_fade*rib+.055*broad+.037*field
+                        :.10*neargrain*dune_ripple+.082*rib_fade*rib+.062*broad+.041*field;
+                    float speckle=grain*.045*(1.-smoothstep(.06,.31,fwidth(p.x)+fwidth(p.y)));
+                    if(quiet_sand)speckle*=.78;
+                    col=sand*(.96+bands+speckle);
+                    float approach=smoothstep(17.,30.,-p.y)*(1.-smoothstep(97.,109.,-p.y));
+                    float lane=(1.-smoothstep(3.4,10.1,abs(p.x+.68*sin(p.y*.065))))*
+                        approach*(1.-smoothstep(.025,.16,1.-max(n.y,0.)));
+                    // Quiet navigational value, not a painted road or wall.
+                    col=mix(col,vec3(.76,.74,.70)*(.97+(quiet_sand?.012:.035)*neargrain*dune_ripple),lane*.22);
+                }
+            }
+            float windshade=.5+.19*sin(p.x*.83+cos(p.y*.51))+.23*cos(p.y*.36+p.x*.26);
+            ALBEDO=col*(quiet_sand?.91+.12*windshade:.84+.24*windshade);
+            ROUGHNESS=hueco_bone_art && hueco_moon_art ? .98 : .94;
+        }
+        """ } };
 
     private void Collider(Vector3 center, Vector3 size) => _solid.AddChild(new CollisionShape3D
     {
@@ -335,6 +587,7 @@ public partial class WorldArt : Node3D
                 shape.Material=_leaves;
             }
             else if(region==1 && k is 0 or 1 or 3 or 7) shape.Material=SocietyFinish(k);
+            else if(region==2 && HuecoBoneArt && k is 0 or 1 or 4)shape.Material=HuecoBoneStone();
             else if(k==2 && (water!=null||region==1)) shape.Material=TownFoliage();
             else if(k==9)shape.Material=PaperFinish();
             else if(k==7)shape.Material=LanternFinish();
@@ -598,6 +851,19 @@ public partial class WorldArt : Node3D
             case 'ン': Stroke(-1,.89f,-.25f,.39f); Stroke(-.88f,-.91f,.22f,-.55f); Stroke(.22f,-.55f,1,.58f); break;
             case 'カ': Stroke(-1,.4f,.9f,.4f); Stroke(.9f,.4f,.7f,-1); Stroke(.7f,-1,.32f,-.9f); Stroke(-.1f,1,-.28f,-.31f); Stroke(-.28f,-.31f,-.92f,-1); break;
             case 'フ': Stroke(-1,.8f,.9f,.8f); Stroke(.9f,.8f,.5f,-.2f); Stroke(.5f,-.2f,-.55f,-1); break;
+            case 'パ':
+                Stroke(-.45f,.62f,-.93f,-.79f); Stroke(.20f,.57f,.73f,-.78f);
+                for(int n=0;n<8;n++){
+                    float a=Mathf.Tau*n/8,b=Mathf.Tau*(n+1)/8;
+                    Stroke(.72f+.25f*Mathf.Cos(a),.69f+.25f*Mathf.Sin(a),.72f+.25f*Mathf.Cos(b),.69f+.25f*Mathf.Sin(b));
+                }
+                break;
+            case 'ワ': Stroke(-.92f,.8f,-.92f,.04f); Stroke(-.92f,.84f,.82f,.84f);
+                Stroke(.82f,.84f,.54f,-.27f); Stroke(.54f,-.27f,-.52f,-.93f); break;
+            case 'レ': Stroke(-.72f,.94f,-.72f,-.88f); Stroke(-.72f,-.88f,.29f,-.36f);
+                Stroke(.29f,-.36f,.92f,.25f); break;
+            case 'ド': Stroke(-.66f,.94f,-.66f,-.94f); Stroke(-.64f,.15f,.76f,-.39f);
+                Stroke(.22f,.81f,.45f,.48f); Stroke(.67f,.93f,.9f,.61f); break;
             case 'ェ': Stroke(-.57f,.27f,.57f,.27f); Stroke(0,.27f,0,-.67f); Stroke(-.77f,-.67f,.77f,-.67f); break;
             case 'タ': Stroke(-.27f,1,-.96f,.07f); Stroke(-.43f,.75f,.92f,.75f); Stroke(.92f,.75f,.34f,-.34f); Stroke(.34f,-.34f,-.75f,-1); Stroke(-.35f,.22f,.31f,-.31f); break;
             case 'コ': Stroke(-1,.8f,.85f,.8f); Stroke(.85f,.8f,.85f,-.9f); Stroke(-1,-.73f,.86f,-.73f); break;

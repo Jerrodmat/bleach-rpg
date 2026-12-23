@@ -45,9 +45,11 @@ public sealed partial class Journey
         Banner.Lantern => LanternRenown,
         _ => 0
     }, 0, 6);
+    internal static int FactionBonusAt(int renown)=>6+3*(Math.Clamp(renown,0,6)/2);
     public int FactionBonus(Banner side) => side is Banner.Home or Banner.Lantern
-        ? 6 + 3 * (Reputation(side) / 2) : 0;
-    public string Standing => (Reputation(Allegiance) / 2) switch
+        ? FactionBonusAt(Reputation(side)) : 0;
+    public string Standing => FactionRankAt(Reputation(Allegiance));
+    internal static string FactionRankAt(int renown)=>(Math.Clamp(renown,0,6)/2) switch
     {
         1 => "Scout", 2 => "Sentinel", 3 => "Warden", _ => "Recruit"
     };

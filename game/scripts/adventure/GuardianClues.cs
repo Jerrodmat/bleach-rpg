@@ -18,6 +18,12 @@ public partial class Expedition
         else if(j.BossReady) Button(list,"Mark the north road",()=>SetTownPin("North road",new(0,0,-24)));
     }
 
+    void OfferPatternGuide(VBoxContainer list,Action back)
+    {
+        Button(list,"Study guardian pattern",()=>OpenGuardianPattern(back));
+        list.GetChild<Button>(-1).Name="GuardianPatternButton";
+    }
+
     void ShowGuardianClue()
     {
         if(j.Realm==0)
@@ -27,6 +33,7 @@ public partial class Expedition
                 "Four pieces are missing. Each Bell Thief carries one. Inside the rim, a passenger has scratched a route through the Tollkeeper’s three strikes.\n\n" +
                 "Follow the footprints. Leave the center. Step back in. "+finale);
             lesson.AddChild(new TollChart(ReturningToll));
+            if(GuardianPatternKnown)OfferPatternGuide(lesson,ShowGuardianClue);
             Button(lesson,"Continue",Close);
             return;
         }
@@ -46,6 +53,7 @@ public partial class Expedition
         if(j.TrailAvailable && !j.BossReady)
             Button(list,"Follow   ·   "+j.TrailTitle+"   /   "+RealmVisits.For(j.Realm)[j.RealmVisitStep(j.Realm)].Name,MarkGuardianTrail);
         OfferGuardianPin(list);
+        if(GuardianPatternKnown)OfferPatternGuide(list,ShowGuardianClue);
         Button(list,j.BossReady?"Return":"Hunt on the roads",Close);
     }
 }

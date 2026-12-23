@@ -11,8 +11,21 @@ public partial class Expedition
     Node3D memory=null!;
     Node3D clue=null!;
     Vector3 CluePos=>new(-34-j.Realm*7,0,0);
-    string Courier=>j.Realm switch{0=>"Aya",1=>"Ren",_=>"Sora"};
-    string Relic=>j.Realm switch{0=>"paper crane",1=>"temple seal",_=>"glass feather"};
+    CourierMemory LocalMemory=>CourierMemory.All[j.Realm];
+    string Courier=>LocalMemory.Person;
+    string Relic=>LocalMemory.Relic;
+    bool TrackCourierMemory(Talent perk)
+    {
+        if(duel||CourierMemory.For(perk) is not {} quest)return false;
+        switch(j.CourierRoute(perk))
+        {
+            case CourierMemoryAction.Accept:SetTownPin("Courier · "+quest.Person,courierPos);return true;
+            case CourierMemoryAction.Recover:SetTownPin("Lost "+quest.Relic,memoryPos);return true;
+            case CourierMemoryAction.Return:SetTownPin("Return to "+quest.Person,courierPos);return true;
+            case CourierMemoryAction.RealmGate:SetTownPin("Realm gate · "+Journey.RealmLabel(quest.Realm),gatePos);return true;
+            default:return false;
+        }
+    }
     string Story=>j.Realm switch{
         0=>"The crossing bell used to lead lost souls home. Last night it rang backwards. Now the Hollows wear pieces of it like teeth.",
         1=>"The bell points to a walled city in Soul Society. Its guards stole the clapper to silence the cries coming from the sand.",
@@ -38,9 +51,11 @@ public partial class Expedition
     }
     bool Near(Vector3 p)=>body.Position.DistanceTo(p)<3.6f;
     string Prompt(){
+        if(WritDutyPrompt() is {Length:>0} writ)return writ;
+        if(ScoutEscortPrompt() is {Length:>0} escort)return escort;
         if(j.NeedsClue&&Near(CluePos))return "E Examine the "+j.Clue;
         if(Near(mentorPos))return practice!=null?"E End practice":j.InTraining?"E Resume training with Nao":"E Speak with Nao";
-        if(Near(gatePos))return "E Cross the realm gate";
+        if(Near(gatePos))return PassagePromptSuffix("E Cross the realm gate");
         if(Near(boardPos))return "E Read the job board";
         if(Near(courierPos))return "E Speak with "+Courier;
         if(memory.Visible&&Near(memoryPos))return "E Recover the "+Relic;
@@ -54,12 +69,23 @@ public partial class Expedition
         if(NearbyChime() is >=0 and var site)return ChimePrompt(site);
         if(NearbyStamp() is >=0 and var stamp)return "E "+StampActions[stamp];
         if(NearPitchBench())return "E Inspect the glove   ·   Hold Q for the sightline";
-        if(j.Realm!=0&&RealmVisitPrompt() is {Length:>0} trip)return trip;
+        if(j.Realm!=0&&RealmVisitPrompt() is {Length:>0} trip)return PassagePromptSuffix(trip);
+        if(SkylineRelayPrompt() is {Length:>0} relay)return relay;
         if(NearFieldSite() is int fieldSite)return FieldPrompt(fieldSite);
+        string chronicle=ChroniclePrompt();
+        if(chronicle.Length>0)return chronicle;
+        string quietRoad=QuietRoadPrompt();
+        if(quietRoad.Length>0)return quietRoad;
+        string namePrompt=NameGuestPrompt();
+        if(namePrompt.Length>0)return namePrompt;
         string local=ResidentPrompt();
-        return local.Length>0?local:TownLifePrompt();
+        if(local.Length>0)return local;
+        string traveler=SpiritTravelerPrompt();
+        return traveler.Length>0?traveler:TownLifePrompt();
     }
     void Interact(){
+        if(TryWritDutyGate())return;
+        if(TryScoutEscortInteract())return;
         int r=j.Realm;
         if(j.NeedsClue&&Near(CluePos)){
             Progress(j.Investigate());
@@ -78,7 +104,11 @@ public partial class Expedition
                     if(Online){TravelTogether(dest);return;}
                     Close();if(dest==r)return;
                     string msg=j.Travel(dest);
-                    if(j.Realm==dest){Build();Progress(msg);Guide();}else Notify(msg);
+                    if(j.Realm==dest)
+                    {
+                        Build();Progress(msg);audio.PlayRealmGate(r==2||dest==2);Guide();
+                    }
+                    else Notify(msg);
                 });
             }
             OfferPassage(list);
@@ -93,9 +123,18 @@ public partial class Expedition
             Button(list,"Leave",Close);
         }else if(Near(courierPos)){
             int step=j.Errands[r];
-            var list=Menu(Courier+"  /  Lost in transit",step==3?"I delivered it just in time. Thank you.":$"I dropped a {Relic} on the east road. It’s the only thing a wandering soul remembers from home. Can you find it?   ·   50 XP  /  25 coins");
+            var quest=LocalMemory;var perk=quest.Reward;
+            var list=Menu(Courier+"  /  Lost in transit",step==3?"I delivered it just in time. Thank you.":
+                $"I dropped a {Relic} on the east road. It’s the only thing a wandering soul remembers from home. Can you find it?   ·   50 XP  /  25 coins");
+            var reward=LedgerText(list,(step==3?"MEMORY RETURNED":"OPTIONAL PASSIVE REWARD")+"   /   "+perk.Name,18,"f4c574");
+            reward.Name="CourierPassiveReward";
+            LedgerText(list,perk.Effect+"\n"+(j.Awakened?"One passive slot · Equip explicitly in F1 Schools & perks / Passives.":
+                "Earn this memory now; its passive becomes usable after awakening."),16,"d8e4ee").Name="CourierPassiveEffect";
             if(step==0)Button(list,"Accept request",()=>{Close();memory.Show();j.Errands[r]=1;Progress("Follow the east road past the board.");});
+            if(step==1)Button(list,"Track lost "+Relic,()=>TrackCourierMemory(quest.Perk));
             if(step==2)Button(list,"Return the "+Relic,ReturnRelic);
+            if(step==3&&j.HasTalent(quest.Perk))
+                Button(list,"View "+perk.Name+" in Passives",()=>OpenSkills(false,selectedPassive:quest.Perk));
             if(r==0&&j.HasStub)Button(list,"Ask about the punched stub",PlatformJournal);
             Button(list,"Leave",Close);
         }else if(memory.Visible&&Near(memoryPos)){memory.Hide();j.Errands[r]=2;Progress("Return to "+Courier);if(PartyJoined)ShareDiscovery(true);}
@@ -108,8 +147,13 @@ public partial class Expedition
         else if(NearbyStamp() is >=0 and var stamp)VisitStamp(stamp);
         else if(NearPitchBench())InspectPitchBench();
         else if(j.Realm!=0&&RealmVisitPrompt().Length>0)InteractRealmVisit();
+        else if(InteractSkylineRelay())return;
         else if(NearFieldSite() is int fieldSite)FieldConversation(fieldSite);
+        else if(ChroniclePrompt().Length>0)InteractChronicle();
+        else if(InteractQuietRoad())return;
+        else if(NameGuestPrompt().Length>0)OpenNameGuest();
         else if(ResidentPrompt().Length>0)TalkResident();
+        else if(SpiritTravelerPrompt().Length>0)TalkSpiritTraveler();
         else InteractTownLife();
     }
     Foe? practice;
@@ -229,7 +273,8 @@ public partial class Expedition
         string skills=$"{j.KeyForArt(1)}   {Journey.ArtName(j.Route,0)}      {j.KeyForArt(2)}   {Journey.ArtName(j.Route,1)}   ·   Awakening\n"+
             $"{j.KeyForArt(3)}   {Journey.ArtName(j.Route,2)}   ·   Lv 4      {j.KeyForArt(4)}   {Journey.ArtName(j.Route,3)}   ·   Lv 6";
         var list=Menu(Journey.TrialName(j.Route),Journey.OriginText(j.Route)+"\n\n"+trial+"\n\n"+skills);
-        Button(list,$"V   /   {j.TechniqueName(12)}   ·   {j.ReleaseStat}",OpenIdentity);
+        Button(list,j.ReleaseBuildStages().Split?"V   /   Resurrección & Segunda · build stats":
+            $"V   /   {j.TechniqueName(12)}   ·   {j.ReleaseStat}",OpenIdentity);
         Button(list,"Skills & hotbar   ·   F1",OpenSkills);
         Button(list,"Back",back);
     }
@@ -291,6 +336,8 @@ public partial class Expedition
         if(duel)Button(list,"Quit game",()=>GetTree().Quit());
     }
     void Close(){
+        // Opening/closing a menu should not replay a buffered technique.
+        flow.DropTechnique();
         panel?.QueueFree();panel=null;Input.MouseMode=Input.MouseModeEnum.Captured;
     }
     readonly Font menuHeading=new SystemFont{FontNames=["Georgia","Times New Roman"],FontWeight=700};

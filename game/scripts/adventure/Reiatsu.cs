@@ -55,7 +55,7 @@ public partial class Expedition
             case ReiatsuProgress.Action.Suppress:
                 energy -= ReiatsuProgress.SuppressCost;
                 RefreshReiatsu();
-                audio.Play(AnimeSfxKind.ShunpoZip, .68f, -12);
+                if(!audio.PlayReiatsu(false))audio.Play(AnimeSfxKind.ShunpoZip, .68f, -12);
                 Pulse(body.Position, 1.25f, SpiritTone.Darkened(.45f), .24f);
                 Notify(!Calm&&body.Position.DistanceTo(Center(District.Danger))<24?
                     "Suppressed   ·   Red-zone guards can still see you":"Suppressed   ·   Strike an unaware foe for +35% or press R to burst");
@@ -65,7 +65,7 @@ public partial class Expedition
         energy -= ReiatsuProgress.BurstCost;
         RefreshReiatsu();
         spirit.Burst(intentional:true,power:Released ? player.RegaliaFx?.Visual.BurstPower??0 : 0);
-        audio.Play(AnimeSfxKind.BankaiBurst, 1.36f, -10);
+        if(!audio.PlayReiatsu(true))audio.Play(AnimeSfxKind.BankaiBurst, 1.36f, -10);
         int staggered = 0;
         foreach (var foe in foes)
         {
@@ -78,6 +78,7 @@ public partial class Expedition
             foe.Shove = delta.Normalized() * 12;
             foe.Stun = Mathf.Max(foe.Stun, ReiatsuProgress.Stagger);
             foe.Brace = Mathf.Max(foe.Brace, foe.Stun);
+            QuietRoadBurst(foe);
             staggered++;
         }
         Notify($"Reiatsu burst   ·   {staggered} staggered   /   Drawing foes within 16 m");

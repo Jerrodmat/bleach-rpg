@@ -27,10 +27,11 @@ public partial class Expedition
         if(ContractActive){tier=contractTier;detour=contractDetour;}
         var hunt=Contracts.Get(tier);
         int step=ContractActive?contractStep:j.ContractStep(tier);
-        int total=j.ContractXp(tier);
-        int remaining=total-step*((total+2)/5);
+        int remaining=j.ContractRemainingXp(tier,step);
         string city=Journey.RealmLabel(hunt.Realm);
         string state=ContractActive?"In the field":j.ContractCleared(tier)?"Rematch":j.ContractUnlocked(tier)?"First clear":"Locked";
+        if(tier==Contracts.Last&&j.ContractLadderComplete)
+            state+=$"   ·   Ladder complete ({Contracts.Count}/{Contracts.Count})";
         string prize=remaining>0?$"{remaining} XP remaining   ·   ":"";
         string waves=string.Join("\n",Enumerable.Range(0,3).Select(i=>
             (i<step?"✓":i==step?"◆":"◇")+"   "+(i+1)+"     "+string.Join("   +   ",hunt.Pack(i,PartyMembers.Count,detour).Select(kind=>Contracts.Enemy(tier,kind).Name))));
@@ -41,6 +42,12 @@ public partial class Expedition
             note+="\nChampion recovery time drops by 30% below half HP. Start at wave one solo for a timed run.";
             if(j.ChampionBestMs>0)note+=$"   Best   {j.ChampionBestMs/1000f:0.00} s";
         }
+        if(tier==WritDutyProgress.Tier)
+            note+="\nSolo courtyard duty: clear the outer watch, protect the three-seal archive warrant, then break the Empty Standard. Same checkpoint receipts and token.";
+        if(writDuty!=null)note+="\n"+WritDutyStatus();
+        if(tier==ScoutEscortProgress.Tier&&step<=1)
+            note+="\nOptional solo scout escort on the Pale Regent detour: guide a scout through a chosen shelter lane. Keep close on the ground, use the Crown's real broken-spire gap or lure it away. Same saved checkpoint and existing detour bounty.";
+        if(scoutEscort!=null)note+="\n"+ScoutEscortStatus();
         if(detour&&step<=1)note+="\nWave 2   ·   "+hunt.DetourName+(tier>=60&&!j.BountyPaid(tier)?"   ·   Bounty +1 token":"");
         var list=Menu($"Lv {tier}   /   {hunt.Name}",
             $"{city}   ·   {state}     /     Your level   {j.Level}\n{hunt.Objective}\n\n{waves}\n\n"+
@@ -51,15 +58,32 @@ public partial class Expedition
             if(!Guest)Button(list,"Leave hunt   ·   Keep cleared waves",()=>{
                 Close();
                 if(!ContractActive||Guest)return;
+                bool checkpoint=j.ContractStep(contractTier)>0;
                 SetContractWave(0,0,false);
-                Notify("Contract paused   ·   F2 to resume");
+                Notify(checkpoint?"Checkpoint kept   ·   F2   Saved checkpoints":
+                    "Hunt left   ·   No new wave saved");
             });
         }else if(reason==null){
-            string action=step==0?"Deploy":"Resume at wave "+(step+1);
+            string action=step==0
+                ? tier==Contracts.Last&&!Online&&j.ContractLadderComplete?"Start solo time trial":"Deploy"
+                : "Resume at wave "+(step+1);
             Button(list,action+"   /   "+city,()=>StartContract(tier,detour));
+            if(tier==ScoutEscortProgress.Tier&&step<=1&&!Online&&!OnlineBusy&&!PartyJoined)
+                Button(list,(step==0?"Deploy":"Resume")+" scout escort   /   Pale Regent",()=>StartContract(tier,true,false,true));
+            if(tier==WritDutyProgress.Tier&&!Online&&!OnlineBusy)
+                Button(list,(step==0?"Enter":"Resume")+" courtyard duty · A flag without wind",()=>StartContract(tier,false,true));
         }
         if(!ContractActive&&hunt.HasDetour&&step<=1&&!Guest)
             Button(list,detour?"Take the direct route":"Take the detour   /   "+hunt.DetourName,()=>ContractPage(tier,!detour));
+        if(!ContractActive&&!Guest)
+        {
+            int saved=j.SavedContractCheckpoints().Length;
+            if(saved>0)
+            {
+                Button(list,$"Saved checkpoints   ·   {saved}",()=>OpenContractCheckpoints(tier,detour));
+                list.GetChild<Button>(-1).Name="ContractSavedCheckpoints";
+            }
+        }
         Button(list,"Enemy stats and tactics",()=>ContractDossier(tier,detour));
         if(!ContractActive&&j.Cleared==3){
             string sync=syncContracts?"On":"Off";
@@ -72,6 +96,38 @@ public partial class Expedition
         if(!ContractActive)Button(list,"Browse contracts   ·   Levels 8–100",()=>ContractIndex(tier));
         Button(list,"Hunt rewards   /   "+j.ContractTokens(hunt.Realm)+" tokens here",()=>ContractRewards(tier,detour));
         if(!ContractActive)Button(list,"Back to the field",Close);
+    }
+
+    void OpenContractCheckpoints(int fromTier,bool fromDetour)
+    {
+        if(duel||Guest||ContractActive)return;
+        var list=LedgerShell("ContractCheckpoints","Saved checkpoints","F2   /   Resume after your last clear",out var surface);
+        LedgerText(list,"Your cleared waves stay earned. Select a hunt to review and deploy at its next wave. Unfinished enemy HP, route choices and the champion timer are not saved.",16,"d8e4ee");
+        var grid=LedgerColumns(list,surface);
+        grid.Name="ContractCheckpointGrid";
+        var saved=j.SavedContractCheckpoints();
+        if(saved.Length==0)LedgerText(list,"No partial hunts. Finish a wave to save a checkpoint.",16,"b9c9dc");
+        foreach(int tier in saved)
+        {
+            var hunt=Contracts.Get(tier);
+            int step=j.ContractStep(tier), remaining=j.ContractRemainingXp(tier,step);
+            bool first=!j.ContractCleared(tier);
+            string color=first?"f4c574":"89dfd4";
+            var card=LedgerCard(grid,$"LV {tier}   /   {(first?"FIRST CLEAR":"REMATCH")}",
+                color,hunt.Realm switch{0=>Motif.Bell,1=>Motif.Petal,_=>Motif.Bone},"Checkpoint"+tier);
+            LedgerText(card,hunt.Name,21,"fff4df").Name="CheckpointName"+tier;
+            LedgerText(card,$"{Journey.RealmLabel(hunt.Realm)}   ·   Wave {step+1} of 3",16,"d8e4ee").Name="CheckpointWave"+tier;
+            LedgerProgress(card,"CheckpointProgress"+tier,step,3,new Color(color));
+            LedgerText(card,$"{remaining} XP remaining at current level   ·   1 token on finish",15,"d8e4ee").Name="CheckpointReward"+tier;
+            if(tier==WritDutyProgress.Tier)LedgerText(card,"Choose the direct route or courtyard duty again before deploying.",14,"b9c9dc");
+            if(hunt.HasDetour&&step==1)LedgerText(card,"Wave 2: direct route or detour available on the hunt page.",14,"b9c9dc");
+            if(tier==Contracts.Last)LedgerText(card,"Resuming a partial champion hunt is not a timed run.",14,"b9c9dc");
+            string? reason=ContractLock(tier);
+            if(reason!=null)LedgerText(card,reason,14,"f4c574").Name="CheckpointLock"+tier;
+            Button(card,reason==null?$"Review & resume wave {step+1}":"Review requirements",()=>ContractPage(tier));
+            card.GetChild<Button>(-1).Name="CheckpointReview"+tier;
+        }
+        Button(list,"Back to contract",()=>ContractPage(fromTier,fromDetour));
     }
 
     void ContractIndex(int selected)

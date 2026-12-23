@@ -11,6 +11,7 @@ public partial class WorldArt
         // one short-range trim batch. Only the two steam wisps use alpha.
         if(index%3==2)
         {
+            bool records=ArcadeFacadeArtEnabled&&index==5;
             B(0,2.95f,8.2f,5,.29f,3.4f,Rail);
             LitPanel(0,2.76f,8.36f,4.6f,.094f,2.7f,"ffcf86");
             B(0,.032f,8.17f,3.96f,.04f,2.19f,"af2845");
@@ -20,15 +21,24 @@ public partial class WorldArt
                 for(int i=0;i<3;i++)
                 {
                     float x=side*(2.97f+i*.42f), h=.57f+i*.13f;
-                    Detail(x,h*.5f,7.71f,.39f,h,.64f,i==1?Gold:Wood);
-                    Detail(x,h+.13f,7.71f,.044f,.29f,.11f,Ink);
-                    Detail(x,h+.29f,7.71f,.12f,.054f,.24f,Ink);
+                    Detail(x,h*.5f,7.71f,.39f,h,.64f,records?"384157":i==1?Gold:Wood);
+                    if(records)
+                    {
+                        Detail(x,h+.22f,7.71f,.33f,.41f,.27f,i==1?"df795f":"d8c7a4",-.23f);
+                        Detail(x,h+.22f,7.87f,.22f,.22f,.024f,Ink,-.23f);
+                    }
+                    else
+                    {
+                        Detail(x,h+.13f,7.71f,.044f,.29f,.11f,Ink);
+                        Detail(x,h+.29f,7.71f,.12f,.054f,.24f,Ink);
+                    }
                 }
             }
             return;
         }
         if(index%3==1)
         {
+            bool flowers=ArcadeFacadeArtEnabled&&index==4;
             for(int side=-1;side<=1;side+=2)
             {
                 float x=side*2.84f;
@@ -39,8 +49,18 @@ public partial class WorldArt
                     float seat=x+j*.97f;
                     L(new(seat,.04f,8.36f),new(seat,.45f,8.36f),.11f,Rail);
                     L(new(seat,.45f,8.36f),new(seat,.54f,8.36f),.58f,accent);
-                    L(new(x+j*.33f,.77f,8.27f),new(x+j*.33f,.98f,8.27f),.155f,Plaster);
-                    Detail(x+j*.33f,.99f,8.27f,.115f,.012f,.115f,Wood);
+                    if(flowers)
+                    {
+                        float u=x+j*.33f;
+                        L(new(u,.77f,8.27f),new(u,.99f,8.27f),.20f,"ae7c66");
+                        DetailRod(new(u,.97f,8.27f),new(u+.04f,1.23f,8.31f),.035f,Pine);
+                        Detail(u+.04f,1.24f,8.31f,.21f,.15f,.19f,j<0?"f09aaf":"ffdc73",.23f);
+                    }
+                    else
+                    {
+                        L(new(x+j*.33f,.77f,8.27f),new(x+j*.33f,.98f,8.27f),.155f,Plaster);
+                        Detail(x+j*.33f,.99f,8.27f,.115f,.012f,.115f,Wood);
+                    }
                 }
             }
             // Chalkboard silhouette with illustrated menu card.
@@ -49,6 +69,7 @@ public partial class WorldArt
             for(int n=0;n<5;n++)Detail(3.61f,.97f-n*.14f,9.76f+n*.025f,n%2==0?.42f:.26f,.03f,.024f,Plaster);
             return;
         }
+        bool bread=ArcadeFacadeArtEnabled&&index==3;
         // Short noren over the entrance and a serving ledge with bowls,
         // seaweed, chopsticks and a pot whose steam curls into the awning.
         for(int n=-3;n<=3;n++)
@@ -65,6 +86,14 @@ public partial class WorldArt
             {
                 float u=x+n*.78f;
                 if(side<0 && n==0)continue;
+                if(bread)
+                {
+                    Detail(u,1.09f,7.76f,.58f,.13f,.53f,"936742");
+                    for(int p=-1;p<=1;p++)
+                        Detail(u+p*.14f,1.22f,7.76f,.19f,.16f,.27f,"d8a15c",.12f);
+                    Detail(u,1.31f,7.73f,.45f,.022f,.03f,"fbdfaa");
+                    continue;
+                }
                 L(new(u,1.06f,7.75f),new(u,1.26f,7.75f),.44f,Plaster);
                 L(new(u,1.26f,7.75f),new(u,1.28f,7.75f),.38f,"d79c39");
                 Detail(u+.11f,1.32f,7.66f,.106f,.175f,.024f,Pine,-.24f);
@@ -74,6 +103,7 @@ public partial class WorldArt
                     DetailRod(new(u+.085f,1.26f,7.79f),new(u+.22f+j*.056f,1.66f,7.79f),.022f,Wood);
             }
         }
+        if(bread)return; // existing solid counter remains; no ramen steam in the bakery.
         L(new(-2.98f,1.07f,7.7f),new(-2.98f,1.46f,7.7f),.72f,Rail);
         L(new(-2.98f,1.46f,7.7f),new(-2.98f,1.5f,7.7f),.79f,"b9cccf");
         brothSteam??=new ShaderMaterial{Shader=new Shader{Code="""

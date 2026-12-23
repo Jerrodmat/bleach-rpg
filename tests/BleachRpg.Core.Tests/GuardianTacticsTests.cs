@@ -153,4 +153,24 @@ public class GuardianTacticsTests
         }
     }
 
+    [Fact]
+    public void FarArcherUsesOnlyExistingLaneRangeAndPreviewNeverSpendsTurn()
+    {
+        var mind=new GuardianMind();
+        Assert.True(mind.CanCommitAt(0,19.5f,false));
+        Assert.False(mind.CanCommitAt(0,19.51f,false));
+        Assert.False(mind.CanCommitAt(1,18f,false));
+        Assert.False(mind.CanCommitAt(2,18f,false));
+        Assert.Equal(0,mind.Turns);
+        Assert.Null(mind.Last);
+        Assert.False(mind.Answered);
+        mind.Observe(true,false,.6f);
+        Assert.False(mind.CanCommitAt(0,18f,false)); // Rain: no extended disc.
+        Assert.True(mind.CanCommitAt(0,18f,true)); // Existing release answer Volley.
+        Assert.Equal(0,mind.Turns);
+        Assert.False(mind.Answered);
+        Assert.Equal(GuardianMove.Volley,mind.Commit(0,18f,true).Move);
+        Assert.Equal(1,mind.Turns);
+        Assert.True(mind.Answered);
+    }
 }

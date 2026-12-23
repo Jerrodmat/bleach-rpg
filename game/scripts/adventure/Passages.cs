@@ -8,16 +8,32 @@ public partial class Expedition
     Destination? PassageStop()
     {
         if (duel || Online || PartyJoined || OnlineBusy) return null;
-        return j.LocalPassage switch
-        {
+        return PassageDestination(j.LocalPassage);
+    }
+
+    static Destination? PassageDestination(Passage passage) => passage switch
+    {
             Passage.Ballpark => new("Team bus   /   Left field",PitchBench.Point),
             Passage.NorthGate => new("Relief watch   /   North gate",RealmVisits.For(1)[2].Point),
             Passage.Approach => new("Courier   /   Sōkyoku approach",RealmVisits.For(1)[1].Point),
             Passage.Moonwell => new("Echo cairns   /   Moonwell",MoonTrail.Point),
             Passage.Ribs => new("Scout escort   /   Leviathan Ribs",RealmVisits.For(2)[1].Point),
             _ => null
-        };
+    };
+
+    // These aftermath sites, unlike the ballpark, have two irreversible
+    // destination choices. Preview their actual existing reward before choice.
+    string PassageChoiceReward(Passage first,Passage second)
+    {
+        string availability=j.Cleared>j.Realm?"Available now":"Available after defeating "+j.BossName;
+        return "\n\nYour choice is permanent. "+availability+" in solo play: a free return ride between the realm gate and one destination.\n"+
+            "First choice: "+PassageDestination(first)?.Name+"\nSecond choice: "+PassageDestination(second)?.Name;
     }
+
+    Destination? AftermathPassageStop()=>j.Realm is 1 or 2?PassageStop():null;
+
+    string PassagePromptSuffix(string normal) => AftermathPassageStop() is {} stop && (Near(gatePos)||Near(stop.Point))
+        ? normal+"   /   Free ride" : normal;
 
     void OfferPassage(VBoxContainer list)
     {

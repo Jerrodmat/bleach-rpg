@@ -36,6 +36,64 @@ public partial class Expedition
         syncWorldAt=0;
     }
 
+    // A player may call the selected allied patrol before the first hit.
+    // The actual escort, grade, cover and renewal rules below stay authoritative.
+    string? PatrolRallyLock(Foe ally,out Foe? threat)
+    {
+        threat=null;
+        var pos=body.Position;
+        if(duel||Online||OnlineBusy||PartyJoined||j.OpeningActive||practice!=null||inDojo||
+            Participating||WarActive||RaidActive||ContractActive||j.Invasion!=RiftPhase.Quiet||
+            courseGate!=null||InDanger(pos)||InsideRaid(pos)||foes.Exists(f=>f.Hp>0&&f.Heavyweight&&Engaged(f)))
+            return "Rally in solo ordinary hunts";
+        if(!body.IsOnFloor()||Flying||AirWalking||body.Velocity.Y>0)
+            return "Land to rally";
+        var standing=j.PatrolIdentity;
+        if(ally.Hp<=0||!Friendly(ally)||!OnWatch(ally)||!ally.Duty.Available(1,standing.Rank,time))
+            return "Patrol unavailable";
+        if(foes.Exists(f=>f.Duty.Escort==1&&f.Duty.Until>time))
+            return "An allied patrol is already responding";
+        int range=standing.CallRange(ally.WorldId);
+        if(range<=0||ally.Stun>0||Mathf.Abs(ally.A.Pos.Y-pos.Y)>1.2f||
+            ally.A.Pos.DistanceSquaredTo(pos)>range*range||!ClearTownPath(ally.A.Pos,pos))
+            return "Approach an available allied patrol";
+        // Only existing opposing ordinary patrols may trigger a prepared escort.
+        // Neither provoked friends nor a guardian, even one outside its arena,
+        // is a valid reason to begin this optional field support.
+        float best=float.MaxValue;
+        foreach(var f in foes)
+        {
+            if(f.Hp<=0||f.Heavyweight||f.FieldGuard||!OnWatch(f)||
+                standing.Attitude(f.WorldId)<=0||!Engaged(f)||!ClearTownPath(f.A.Pos,pos))continue;
+            float gap=f.A.Pos.DistanceSquaredTo(pos);
+            if(gap>=best)continue;
+            threat=f;best=gap;
+        }
+        return threat==null?"Engage a rival patrol first":null;
+    }
+
+    string PatrolRallyHint()
+    {
+        if(focus is not {} ally||ally!=allyFocus||!Friendly(ally))return "";
+        return PatrolRallyLock(ally,out _)??
+            $"Ctrl+E Rally · {j.PatrolIdentity.CoverPercent(ally.WorldId)}% cover within 4 m";
+    }
+
+    void RallySelectedPatrol()
+    {
+        if(focus is not {} ally||ally!=allyFocus||!Friendly(ally))return;
+        if(PatrolRallyLock(ally,out var threat) is {} reason){Notify(reason);return;}
+        if(threat==null)return;
+        ClearWarning(ally);
+        ally.Duty.Assign(1,j.PatrolIdentity.Rank,time);
+        ally.Assailant=threat.WorldId;
+        // Return immediately to enemy attack selection. Tab still explicitly
+        // locks a target; neither this command nor a passive ally fires an art.
+        focus=allyFocus=null;reticle?.Hide();
+        Pulse(ally.A.Pos+Vector3.Up,1.1f,cyan,.35f);
+        Notify($"Allied patrol rallying · {j.PatrolIdentity.CoverPercent(ally.WorldId)}% cover within 4 m");
+    }
+
     // The host decides both who responds and how much of a blow is intercepted.
     // Guests get the reduced damage in the usual hit RPC. Never modify the
     // attacker's HP here, so aid can't skip a boss phase or award a free kill.

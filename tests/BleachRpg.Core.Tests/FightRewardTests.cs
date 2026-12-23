@@ -53,6 +53,11 @@ public sealed class FightRewardTests
         Assert.Contains("+60 XP", boss);
         Assert.Contains("+40 coins", boss);
         Assert.Contains("Seireitei unlocked", boss);
+        Assert.Contains("Cracked Clapper 1/5",boss);
+        Assert.Contains("+6% finisher damage",boss);
+        Assert.Contains("J · Boss trophies",boss);
+        Assert.Equal(new[]{new BossTrophy(1,1)},j.OwnedTrophies());
+        Assert.Equal(default,j.Trophy); // earned, not silently equipped
     }
 
     [Fact]

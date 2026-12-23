@@ -43,6 +43,7 @@ public partial class Expedition
             float t=time-e.Start;
             if(t>=LaunchProgress.Smash)return "Ground smash";
             if(!e.PlayerAttacks)return t<LaunchProgress.StepStart ? "Launched" :
+                AirReverseAvailable(e)?"Shift Escape   /   Time RMB · Counter opportunity":
                 "Shift  Escape   /   RMB  Guard";
             return t<LaunchProgress.StepStart ? "Launch" : t<LaunchProgress.First ?
                 "Flash step" : $"Air combo   ·   {e.Contacts} / 3";
@@ -197,7 +198,10 @@ public partial class Expedition
         {
             e.Stepped=true;
             Pulse(e.Striker,.78f,GuardianAccent,.17f);
-            audio.Play(AnimeSfxKind.ShunpoZip,1.26f,-5);
+            // One accepted cinematic pursuit. Only the local attacking
+            // player owns this identity; hostile/spectator cues stay fixed.
+            if(e.PlayerAttacks&&Participating)audio.PlayTraversalAccent(Form,1.26f,-5);
+            else audio.Play(AnimeSfxKind.ShunpoZip,1.26f,-5);
         }
         int windup=t>=.88f?3:t>=.62f?2:t>=.35f?1:0;
         if(windup>e.Windups)
@@ -209,7 +213,9 @@ public partial class Expedition
                 flow.Strike(time,Form,true,swordStyle);
                 player.BeginStrike(windup,true);
             }
-            audio.Play(AnimeSfxKind.SwordSlash,windup==3?.78f:1.2f,-8);
+            if(e.PlayerAttacks&&Participating)
+                audio.PlayAirExchangeWindup(Form,windup,PanteraBasicClaw);
+            else audio.Play(AnimeSfxKind.SwordSlash,windup==3?.78f:1.2f,-8);
         }
         a.Tag.Text=e.PlayerAttacks ? "LAUNCHED" : t<LaunchProgress.StepEnd ? "FLASH STEP" : "AIR COMBO";
         a.Pose(time,dt,false);
@@ -251,10 +257,25 @@ public partial class Expedition
                 }
                 else
                 {
-                    float before=life;
+                    float before=life,priorPerfect=perfectUntil;
                     Hurt((beat==3?10:5)+j.Realm,f);
                     if(exchange!=e)return;
-                    if(guard || life>=before){EndExchange(true);return;}
+                    if(guard || life>=before)
+                    {
+                        // The actual new precision-parry timestamp and same
+                        // attacker are required. Early guard, dodge and old
+                        // immunity only end the exchange as before.
+                        bool reverse=AirReverseAvailable(e)&&guard&&dodge<=0&&life>=before&&
+                            counterTarget==f&&precision=="Perfect parry"&&perfectUntil>priorPerfect&&
+                            flow.CounterUntil>time;
+                        EndExchange(true);
+                        if(reverse&&f.Hp>0&&foes.Contains(f))
+                        {
+                            f.ParriedUntil=Mathf.Max(f.ParriedUntil,perfectUntil);
+                            Notify("Aerial parry · Counter, then Space to reverse");
+                        }
+                        return;
+                    }
                     player.React(beat==2?-1:1,beat==3);
                 }
             }

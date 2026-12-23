@@ -20,7 +20,7 @@ internal readonly record struct ContractAttack(
         7 => new(1.9f, 5, 9, 1.7f, "BREAK THE BANNER"),
         8 => new(1.45f, 3.5f, 6, 1.25f, "HOWL"),
         9 => new(3.3f, 0, 13, 1.7f, "LEAVE THE SAND"),
-        10 => new(3.6f, 0, 10, 2.2f, "JUMP THE BREACH"),
+        10 => new(3.6f, 0, 10, 2.2f, "LEAVE / JUMP / PARRY"),
         11 => new(8, 0, 7, 1.85f, "JUMP THE WAVE"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
@@ -30,9 +30,15 @@ internal readonly record struct ContractAttack(
         if (MathF.Abs(height) > (kind is 10 or 11 ? .8f : 2.25f)) return false;
         if (Lane) return MathF.Abs(side) <= Width && MathF.Abs(forward) <= Depth;
         // A shattered spire opens a 60 degree wedge centred on the attacker.
-        if (kind == 11 && broken && forward > 0 && MathF.Abs(side) <= forward * .57735f) return false;
+        if (kind == 11 && CrownGap(side,forward,height,broken)) return false;
         return side * side + forward * forward <= Width * Width;
     }
+
+    // The intentional counter is the safe wedge itself, NOT merely standing
+    // beyond the radius or floating above the ground wave. Same shape as Hits.
+    public bool CrownGap(float side,float forward,float height,bool broken) =>
+        broken && MathF.Abs(height)<=.8f && forward>0 &&
+        MathF.Abs(side)<=forward*.57735f && side*side+forward*forward<=Width*Width;
 
     // The two guardian impacts share one primary damage budget. Breaking the
     // tell prevents the second impact, rather than concentrating both into one.

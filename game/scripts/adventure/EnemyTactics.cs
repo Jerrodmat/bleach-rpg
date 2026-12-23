@@ -87,6 +87,12 @@ public partial class Expedition
         if(EnemyProgress.Role(foe.WorldId)==EnemyRole.None)return false;
         var actor=foe.A;
         actor.LocalMotion=Vector3.Zero;
+        bool lunger=!retreat && HuecoHunter(foe);
+        if(lunger && foe.HunterLunge && foe.Windup>0){
+            TickHunterLunge(foe,aggro,dt);
+            return true;
+        }
+        if(TickHunterRest(foe,lunger && aggro,dt))return true;
         bool lesson=!retreat && EnemyProgress.TeachesToll(foe.WorldId,j.Realm,j.OpeningActive,Online,duel);
         if(lesson && foe.Windup>0){
             TickSentrySweep(foe,aggro,dt);
@@ -101,14 +107,15 @@ public partial class Expedition
         var forward=gap>.01f ? Flat(delta)/gap : Vector3.Forward.Rotated(Vector3.Up,foe.WorldId);
         if(recovering)forward=-actor.Root.Basis.Z.Normalized();
         var side=forward.Cross(Vector3.Up);
-        bool giveSpace=false;
+        bool giveSpace=MawPairReserved(foe);
         float separate=0;
         foreach(var other in foes)
         {
             if(other==foe || other.Hp<=0 || other==practice)continue;
             var offset=actor.Pos-other.A.Pos;
+            var warningOffset=actor.Pos-(other.HunterLunge?other.HunterLanding:other.A.Pos);
             if(other.Windup>0 && EnemyProgress.Overlap(EnemyRadius(foe),Radius(other),
-                Flat(offset).LengthSquared(),offset.Y))giveSpace=true;
+                Flat(warningOffset).LengthSquared(),warningOffset.Y))giveSpace=true;
             if(other.Echo!=null && other.Echo.Position.DistanceTo(sensed)<other.EchoRadius+1)giveSpace=true;
             if(other.CastUntil>time && sensed.DistanceSquaredTo(body.Position)<25)giveSpace=true;
             // Slide apart without reversing the approach. Break exact ties by
@@ -121,6 +128,8 @@ public partial class Expedition
 
         foe.Delay=recovering ? foe.SentryUntil-time : foe.Delay-dt;
         bool veteran=VeteranHunt(foe);
+        if(lunger && aggro && !giveSpace && foe.Delay<=0 &&
+            TryHunterLunge(foe,sensed,gap,delta.Y,forward,dt))return true;
         var order=retreat ? new EnemyOrder(gap<13?-2.9f:0,0) :
             EnemyProgress.Decide(foe.WorldId,gap,delta.Y,foe.Delay,giveSpace,veteran,foe.SentryRest);
         if(order.Strike)Warn(foe);

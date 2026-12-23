@@ -45,6 +45,7 @@ public sealed class ArrancarQuestTests
         Assert.NotEmpty(j.CrossOpening());
         j.ReadStory(1);
         Assert.False(j.ResurreccionUnlocked);
+        Assert.Equal("Resurrección",j.PendingReleaseQuest);
         return j;
     }
 
@@ -74,6 +75,7 @@ public sealed class ArrancarQuestTests
         }
         Assert.True(j.ClaimArrancarQuest());
         Assert.True(j.SegundaEtapa);
+        Assert.Empty(j.PendingReleaseQuest);
     }
 
     static void ClearGuardians(Journey j)
@@ -96,6 +98,7 @@ public sealed class ArrancarQuestTests
         Assert.False(j.RecordArrancarHit(1,false,false,false,9,new()));
         Assert.False(j.ClaimArrancarQuest());
         Assert.True(j.BeginArrancarQuest());
+        Assert.Empty(j.PendingReleaseQuest);
         Assert.False(j.BeginArrancarQuest());
         Assert.False(j.RecordArrancarHit(0,false,true,false,2,new()));
         Assert.False(j.RecordArrancarHit(1,false,false,false,float.PositiveInfinity,new()));
@@ -116,6 +119,7 @@ public sealed class ArrancarQuestTests
         Assert.False(j.ClaimArrancarQuest());
         Assert.True(j.ResurreccionUnlocked);
         Assert.False(j.SegundaEtapa);
+        Assert.Equal("Segunda Etapa",j.PendingReleaseQuest);
         Assert.True(Reload(j).EquipAspect(ArrancarAspect.Toro));
     }
 

@@ -96,43 +96,70 @@ public partial class WorldArt
 
         // One enormous collapsed mask. The slit and broken cheek plates
         // carry the same fault line as the embers under the jaw.
-        Form(At(0,13,19),new(27,23,11),bone);
-        Form(At(0,10.25f,17.2f),new(19,15,8.7f),HmVoid);
-        Form(At(0,2.3f,16.6f),new(17,6,4.4f),HmVoid);
-        Form(At(0,.14f,14.83f),new(18,2.4f,3.24f),rust);
+        using var sculpture=MawMaskArt.Enabled?new MawMaskArt.Builder():null;
+        if(sculpture==null)
+        {
+            Form(At(0,13,19),new(27,23,11),bone);
+            Form(At(0,10.25f,17.2f),new(19,15,8.7f),HmVoid);
+            Form(At(0,2.3f,16.6f),new(17,6,4.4f),HmVoid);
+            Form(At(0,.14f,14.83f),new(18,2.4f,3.24f),rust);
+        }
+        else sculpture.Face(bone,rust,HmVoid);
         // Keep the chase camera in front of the lower teeth at the edge of combat.
         Collider(At(0,1.57f,15),new(15,3.14f,3.92f));
         Collider(At(0,12,19),new(18,19,7));
         for(int s=-1;s<=1;s+=2)
         {
             var cheek=At(s*11,8,17);
-            Form(cheek,new(7,20,8),bone,s*.24f);
+            if(sculpture==null)Form(cheek,new(7,20,8),bone,s*.24f);
             Collider(cheek,new(5,16,5));
-            Form(At(s*5,16,14.3f),new(13,6,5.4f),HmVoid,s*.37f);
-            Form(At(s*6,18.9f,14.25f),new(14.6f,2.84f,5.3f),bone,s*.39f);
+            if(sculpture==null)
+            {
+                Form(At(s*5,16,14.3f),new(13,6,5.4f),HmVoid,s*.37f);
+                Form(At(s*6,18.9f,14.25f),new(14.6f,2.84f,5.3f),bone,s*.39f);
+            }
+            else sculpture.Cheek(s,bone,rust,HmVoid);
             Piece(7,At(s*5.3f,15.97f,11.47f),new(6.6f,.34f,.14f),"ff3c23",new Basis(Vector3.Back,s*.37f));
-            Crystal(At(s*3,21.2f,14.6f),At(s*1.6f,10,10.64f),4.4f,bone);
-            Crystal(At(s*9,12.5f,14.3f),At(s*5.7f,3,12),3.9f,bone);
+            int tooth=0;
+            void Tooth(Vector3 root,Vector3 tip,float width,string tone)
+            {
+                if(sculpture==null)Crystal(root,tip,width,tone);
+                else sculpture.Spike(root-center,tip-center,width,tone,new Vector2(3,(s<0?0:10)+tooth));
+                tooth++;
+            }
+            Tooth(At(s*3,21.2f,14.6f),At(s*1.6f,10,10.64f),4.4f,bone);
+            Tooth(At(s*9,12.5f,14.3f),At(s*5.7f,3,12),3.9f,bone);
             for(int j=0;j<4;j++)
             {
                 float x=(1.02f+j*1.91f)*s;
-                Crystal(At(x,12.1f,13.3f),At(x*.92f,9.2f-j*.81f,12.5f),2.19f,bone);
-                Crystal(At(x,.5f,14.6f),At(x*.94f,2.8f+j*.48f,13.85f),2.11f,rust);
+                Tooth(At(x,12.1f,13.3f),At(x*.92f,9.2f-j*.81f,12.5f),2.19f,bone);
+                Tooth(At(x,.5f,14.6f),At(x*.94f,2.8f+j*.48f,13.85f),2.11f,rust);
             }
             // The surviving horn curls farther than the shattered one.
             Vector3 Horn(float t) => At(s*(9+12*Mathf.Sin(t*2.34f)),18+18*t*t,19-7*t);
             int end=s<0 ? 10 : 7;
-            for(int j=0;j<end;j++)
+            if(sculpture==null)
             {
-                var a=Horn(j*.1f);
-                var b=Horn((j+1)*.1f);
-                var d=(b-a).Normalized();
-                float width=5.95f-.46f*j;
-                Line(a-d*.36f,b+d*.39f,width,j%3==0?rust:bone);
-                Line(a-d*.05f,a+d*.29f,width+.2f,HmDusk);
+                for(int j=0;j<end;j++)
+                {
+                    var a=Horn(j*.1f);
+                    var b=Horn((j+1)*.1f);
+                    var d=(b-a).Normalized();
+                    float width=5.95f-.46f*j;
+                    Line(a-d*.36f,b+d*.39f,width,j%3==0?rust:bone);
+                    Line(a-d*.05f,a+d*.29f,width+.2f,HmDusk);
+                }
+                if(s<0) Crystal(Horn(1),At(-11,40,10),1.86f,bone);
+                else Crystal(Horn(.7f),At(20,29,14),2.48f,rust);
             }
-            if(s<0) Crystal(Horn(1),At(-11,40,10),1.86f,bone);
-            else Crystal(Horn(.7f),At(20,29,14),2.48f,rust);
+            else
+            {
+                // Same continuous centerline, exact old asymmetric tip
+                // roots and endpoints; render-only, no new collision.
+                sculpture.Horn(s,end,t=>Horn(t)-center,bone,rust,HmDusk);
+                if(s<0) sculpture.Spike(Horn(1)-center,new(-11,40,10),1.86f,bone,new(5,s));
+                else sculpture.Spike(Horn(.7f)-center,new(20,29,14),2.48f,rust,new(5,s));
+            }
             for(int j=0;j<6;j++)
             {
                 float x=s*(18.7f+2.3f*Mathf.Cos(j*1.2f));
@@ -151,6 +178,7 @@ public partial class WorldArt
             Piece(7,At(x,.023f,12+Mathf.Sin(i)),new(4,.032f,.19f),"ff5425",
                 new Basis(Vector3.Up,.44f*Mathf.Sin(i*3.4f)));
         }
+        sculpture?.Mount(_solid,center,HuecoBoneArt?HuecoBoneStone():null);
         HuecoDrift(At(14,1.7f,9),new(6,1.5f,8),new(-9,.43f,.26f),"ff6542");
         HuecoLamp(At(0,6.5f,11),"ff3d25",16);
         BoneKites(At(0,23,6));

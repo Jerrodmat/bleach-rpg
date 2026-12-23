@@ -163,28 +163,10 @@ internal sealed partial class ReleaseRegalia
 
         void Panther(bool darts)
         {
-            MaskHorns(2,.17f,.19f,.04f,branch:false);
+            PanteraHead();
             WhipTail(.63f,1.43f,bone);
-            Talons(darts?4:5,.08f,darts?.39f:.60f,.22f,.08f);
+            PanteraHands(darts);
             if(!darts)PantherArmor();
-            if(!darts)return;
-            // The ranged path grows racks of elbow darts behind both arms.
-            for(int side=-1;side<=1;side+=2)
-            {
-                var rack=new Forge();
-                for(int n=0;n<3;n++)
-                {
-                    var joint=new Vector3(side*(.12f+.09f*n),.08f-.14f*n,.08f);
-                    rack.Stroke(default,joint,.07f,.092f,ink,bone);
-                    rack.Stroke(joint,new(side*(.83f+.1f*n),.36f-.27f*n,.22f),.092f,0,bone,tone);
-                }
-                Attach(rack,new(.31f*side,1.37f,.18f),MotionKind.Shield,side);
-            }
-            for(int i=-1;i<=1;i++)
-            {
-                var root=H(.12f*i,-.06f);
-                hand.Stroke(root,H(.23f*i,-.52f),.058f,0,bone,edge);
-            }
         }
 
         void WhipTail(float drift,float reach,Color hue)
@@ -199,8 +181,12 @@ internal sealed partial class ReleaseRegalia
         void BatLance(bool second)
         {
             BatMembranes(second);
-            if(second)BatHide();
-            MaskHorns(2,.19f,second?.88f:.42f,second?.43f:.11f,branch:false);
+            if(second)
+            {
+                BatHide();
+                SegundaAnatomy();
+            }
+            else MaskHorns(2,.19f,.42f,.11f,branch:false);
             if(second)WhipTail(-.49f,1.70f,ink);
             var jade=new Color("37f9aa");
             for(int s=-1;s<=1;s+=2)
@@ -224,26 +210,7 @@ internal sealed partial class ReleaseRegalia
             MaskPauldron(2,.42f,.13f,.27f);
             if(!rain)SharkArmor();
             Grip(.24f,.11f);
-            var heel=H(.04f,.28f);
-            var point=H(-.13f,rain?1.24f:1.51f);
-            hand.Stroke(H(0,-.20f),heel,.09f,.21f,ink,bone);
-            hand.Stroke(heel,point,.21f,0,bone,Colors.White);
-            for(int i=0;i<3;i++)
-                hand.Stroke(H(-.11f,.29f+.087f*i,.085f),H(.12f,.36f+.087f*i,.085f),.021f,0,ink,tone);
-            if(rain)
-                for(int i=-2;i<=2;i++)
-                    hand.Stroke(H(i*.16f,.60f,.18f),H(i*.22f,.94f-.08f*Mathf.Abs(i),.18f),.052f,0,new Color("4acfff"),edge);
-        }
-
-        void Pistol(Forge gun)
-        {
-            gun.Stroke(H(-.21f,-.12f),H(.095f,.04f),.057f,.086f,ink,bone);
-            gun.Stroke(H(.11f,-.15f),H(.11f,.52f),.104f,.085f,bone,ink);
-            gun.Stroke(H(.11f,.52f),H(.11f,.79f),.072f,.065f,ink,edge);
-            gun.Arc(H(.11f,.79f),H(.069f,0),H(0,0,.069f),.018f,bone,count:12);
-            gun.Arc(H(-.025f,.15f),H(.105f,0),H(0,.11f),.017f,gold,count:12);
-            for(int i=0;i<3;i++)
-                gun.Stroke(H(.02f,.26f+.08f*i),H(-.08f,.19f+.08f*i),.039f,0,bone,edge);
+            TiburonBlade(rain,growth);
         }
 
         switch(name)
@@ -335,7 +302,7 @@ internal sealed partial class ReleaseRegalia
 
             // Arrancar change the carried weapon as well as the mask remnants.
             case "Blue Prowler":
-                Panther(false); break;
+                Panther(false); return;
             case "Steel Skin":
                 MaskPauldron(4,.71f,.17f,.60f); MaskRibs(5,.45f,.10f,.19f);
                 Axe(.74f,.35f,.31f,true); Head(0,.70f,.25f,.20f,8); break;
@@ -349,7 +316,7 @@ internal sealed partial class ReleaseRegalia
                 MaskLegs(4,1.61f,.87f,.47f);
                 Links(8,1.19f,.42f); ArcBlade(.71f,.27f,.48f,-1.05f,2.7f,.073f); break;
             case "Jade Lancer":
-                MaskLegs(2,.56f,-.48f,1.11f); MaskHorns(2,.21f,.49f,-.58f);
+                GamuzaCentaur();
                 Cut(0,-.11f,0,-.91f,.12f,-.04f);
                 Grip(1.02f); Cut(0,.78f,.03f,1.58f,.14f,.07f); Yoke(.88f,.21f,-.11f); break;
             case "Windmill":
@@ -393,13 +360,12 @@ internal sealed partial class ReleaseRegalia
                 // the thunder lance grows barbs on the shaft.
                 BatLance(Peak); MaskCape(4,.52f,1.31f,.13f); break;
             case "Mantid Guard":
-                MaskLegs(2,1.51f,.59f,.64f); MaskRibs(3,.50f,-.33f,.23f);
-                ArcBlade(.69f,.39f,.41f,-.48f,3.12f,.09f); Jaws(.34f,.50f,.29f,3); break;
+                SantaTeresa();return;
             case "Many Eyes":
                 MaskPods(9,.84f,1.89f,.18f); MaskWreath(4,.69f,1.40f,.19f,5.80f);
                 Lattice(.76f,.25f,.42f,6,true); Head(.35f,.74f,.12f,.19f,4); Head(-.35f,.74f,.12f,.19f,4); break;
             case "Pink Marionette":
-                MaskLegs(3,.99f,.79f,.43f); MaskCape(3,.49f,1.31f,-.41f);
+                FornicarasCanon();
                 Grip(.80f); Yoke(.85f,.39f,.02f); Yoke(.94f,.30f,-.07f); Links(4,.58f,-.26f); break;
             case "Glass Hunger":
                 MaskWreath(8,.70f,1.31f,.32f,4.8f); MaskRibs(5,.63f,-.19f,.29f);
@@ -452,21 +418,10 @@ internal sealed partial class ReleaseRegalia
                 Talons(3,.23f,.83f,.34f,-.10f); Axe(.72f,.42f,.21f,false); break;
             case "Wolf Arsenal":
                 MaskPauldron(5,.48f,.26f,.11f);
-                Pistol(hand);
-                var companion=new Forge();
-                Pistol(companion);
-                Attach(companion,new(-.78f,1.04f,-.13f),MotionKind.Float,-1); break;
+                StarrkPairedRegalia(growth);return;
             case "Grey Breath":
                 MaskCape(6,.84f,1.44f,-.17f,true);
-                var crown=new Forge();
-                crown.Arc(default,Vector3.Right*.28f,Vector3.Back*.28f,.045f,gold,count:16);
-                for(int i=0;i<8;i++)
-                {
-                    var p=new Vector3(Mathf.Cos(i*Mathf.Tau/8),0,Mathf.Sin(i*Mathf.Tau/8));
-                    crown.Stroke(p*.28f,p*.37f+Vector3.Up*(i%2==0?.33f:.19f),.078f,0,gold,bone,p);
-                }
-                Attach(crown,new(0,2.12f,0),MotionKind.Crown);
-                Axe(1.39f,.61f,.71f); Links(5,-.81f,-.31f); break;
+                BarraganCanon(growth);return;
             case "Royal Scar":
                 MaskWreath(3,.82f,1.74f,.35f,4.25f); MaskCape(3,.56f,1.34f,.72f);
                 Grip(1.07f); Cut(0,.13f,.18f,1.54f,.16f,-.18f); Yoke(.40f,.38f,-.14f); break;
@@ -487,7 +442,7 @@ internal sealed partial class ReleaseRegalia
             case "Rain Shark":
                 SharkTooth(true); break;
             case "Sky Panther":
-                Panther(true); break;
+                Panther(true); return;
             default: throw new ArgumentOutOfRangeException(nameof(name),name,"Missing Hollow or Arrancar model");
         }
 

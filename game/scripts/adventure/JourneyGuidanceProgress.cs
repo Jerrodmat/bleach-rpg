@@ -23,6 +23,17 @@ public sealed partial class Journey
         _ => ""
     };
 
+    // Presentation only: show the next commission when accepting it is possible.
+    // No claim, quest start, credit or save is performed here.
+    internal string PendingReleaseQuest => OpeningActive ? "" : Route switch
+    {
+        1 when ShikaiUnlocked && !BankaiUnlocked && !BankaiQuestStarted => "Bankai",
+        2 when CanSurvey && !VollstandigUnlocked && !SurveyActive => SurveyForm,
+        5 when OriginComplete && !SegundaEtapa && !ArrancarQuestStarted =>
+            ResurreccionUnlocked ? "Segunda Etapa" : "Resurrección",
+        _ => ""
+    };
+
     internal JourneyUnlock NextUnlock()
     {
         if (Route == 0) return new("Origin", "Talk to Nao to choose your path.");
@@ -63,6 +74,8 @@ public sealed partial class Journey
                 $"Defeat {region.Boss} in {RealmLabel(Cleared)}.\nClue   {(Examined[Cleared]?1:0)}/1      Hunts   {Progress[Cleared]}/{Goal}" +
                 (Cleared is 1 or 2 ? $"   or   {(Cleared==1?"Letter":"Song")}   {RealmVisitStep(Cleared)}/3" : ""));
         }
+        if(ContractLadderComplete)
+            return new("Contract ladder complete",$"{Contracts.Count}/{Contracts.Count} first clears.\n"+ContractChampionGoal,Complete:true);
         var contract=Contracts.Get(ContractTier);
         return new("All realms open",$"F2   ·   {contract.Name}   /   Lv {contract.Tier}\n{contract.Objective}",Complete:true);
     }

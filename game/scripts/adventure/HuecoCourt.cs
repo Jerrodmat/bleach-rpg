@@ -4,6 +4,18 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    ShaderMaterial? paleRainSky,paleRainPool;
+    internal void PaintPaleRain(float intensity,float elapsed)
+    {
+        static void Set(ShaderMaterial? material,float value,float age)
+        {
+            if(!GodotObject.IsInstanceValid(material))return;
+            material!.SetShaderParameter("rain_memory_strength",value);
+            material.SetShaderParameter("rain_memory_clock",age);
+        }
+        Set(paleRainSky,intensity,elapsed);Set(paleRainPool,intensity,elapsed);
+    }
+
     private void LeviathanRibs()
     {
         var vertices=new List<Vector3>();
@@ -93,35 +105,57 @@ public partial class WorldArt
     private void PaleCourt()
     {
         const float altar=-170;
+        bool sculpt=PaleCourtArt.Enabled;
         // Concentrate the suspended reliquary in the upper air. The song
         // interaction, central passage and running lanes all stay at grade.
         for(int s=-1; s<=1; s+=2)
         {
-            Box(19*s,14.2f,-163,3.31f,28.4f,48,HmIvory,true);
-            Box(19*s,24.5f,-163,3.55f,2.5f,48,HmDusk);
-            Box(19*s,18,-163,3.56f,.22f,48,HmIce);
+            if(sculpt)Collider(new(19*s,14.2f,-163),new(3.31f,28.4f,48));
+            else
+            {
+                Box(19*s,14.2f,-163,3.31f,28.4f,48,HmIvory,true);
+                Box(19*s,24.5f,-163,3.55f,2.5f,48,HmDusk);
+                Box(19*s,18,-163,3.56f,.22f,48,HmIce);
+            }
             for(int i=0;i<5;i++)
             {
                 float z=-144-9.3f*i;
-                Box(16*s,13,z,3,26,2.4f,HmIvory,true);
-                Box(16*s,1.38f,z,4.24f,2.76f,3.7f,HmIce,true);
-                Box(16*s,22.59f,z,4.28f,4.59f,3.3f,HmIce);
-                Box(16*s,22.59f,z,4.5f,.54f,3.55f,HmVoid);
-                GlowBox(14.47f*s,11.5f,z,.14f,11.9f,.26f,HmLight);
+                if(sculpt)
+                {
+                    Collider(new(16*s,13,z),new(3,26,2.4f));
+                    Collider(new(16*s,1.38f,z),new(4.24f,2.76f,3.7f));
+                }
+                else
+                {
+                    Box(16*s,13,z,3,26,2.4f,HmIvory,true);
+                    Box(16*s,1.38f,z,4.24f,2.76f,3.7f,HmIce,true);
+                    Box(16*s,22.59f,z,4.28f,4.59f,3.3f,HmIce);
+                    Box(16*s,22.59f,z,4.5f,.54f,3.55f,HmVoid);
+                    GlowBox(14.47f*s,11.5f,z,.14f,11.9f,.26f,HmLight);
+                }
             }
             // Twin broken spires frame the pool.
             float h=s<0 ? 14.1f : 17.87f;
-            Box(11.8f*s,h/2,altar,2.62f,h,3.14f,HmDusk,true);
-            Box(11.8f*s,h/2,altar+1.62f,1.47f,h,.22f,HmIce);
-            GlowBox(11.8f*s,h/2,altar+1.75f,.19f,h,.14f,HmLight);
-            Crystal(new(11.8f*s,h,altar),new(10.4f*s,h+4,altar),2.66f,HmIvory);
+            if(sculpt)Collider(new(11.8f*s,h/2,altar),new(2.62f,h,3.14f));
+            else
+            {
+                Box(11.8f*s,h/2,altar,2.62f,h,3.14f,HmDusk,true);
+                Box(11.8f*s,h/2,altar+1.62f,1.47f,h,.22f,HmIce);
+                GlowBox(11.8f*s,h/2,altar+1.75f,.19f,h,.14f,HmLight);
+                Crystal(new(11.8f*s,h,altar),new(10.4f*s,h+4,altar),2.66f,HmIvory);
+            }
             Line(new(11.8f*s,h-.78f,altar),new(0,12,altar),.068f,HmLight);
             Box(8*s,.036f,-135,.27f,.055f,49,HmDusk);
             GlowBox(7.66f*s,.036f,-135,.087f,.055f,49,HmLight);
             Box(15*s,26.3f,-162,5,2.23f,47,HmIvory,true);
         }
-        Crystal(new(0,11.7f,altar),new(0,7.3f,altar),3.08f,HmLight);
-        Crystal(new(0,11.7f,altar),new(0,13.5f,altar),3.08f,HmIce);
+        if(sculpt)PaleCourtArt.Mount(_solid,HuecoBoneArt?HuecoBoneStone():new StandardMaterial3D{
+            VertexColorUseAsAlbedo=true,Roughness=.89f},HmIvory,HmIce,HmBone,HmDusk,HmVoid,HmLight);
+        else
+        {
+            Crystal(new(0,11.7f,altar),new(0,7.3f,altar),3.08f,HmLight);
+            Crystal(new(0,11.7f,altar),new(0,13.5f,altar),3.08f,HmIce);
+        }
         for(int i=0; i<48; i++)
         {
             float a=i*Mathf.Tau/48;
@@ -137,21 +171,34 @@ public partial class WorldArt
         var canopy=new ShaderMaterial{Shader=new Shader{Code="""
             shader_type spatial;
             render_mode unshaded;
+            uniform float rain_memory_strength=0.;
+            uniform float rain_memory_clock=0.;
             void fragment(){
                 vec2 p=(UV-.5)*vec2(1.,1.7);
                 float beam=length(p-vec2(.18,.23));
                 float haze=sin(p.y*21.+sin(p.x*18.+TIME*.08)*.8)+.37*sin(p.x*22.+p.y*33.);
                 vec3 sky=mix(vec3(.057,.27,.65),vec3(.29,.71,.96),length(p));
                 sky=mix(sky,vec3(.75,.86,.99),.42*smoothstep(.45,1.25,haze));
-                ALBEDO=sky+vec3(1.,.94,.77)*(.82*exp(-beam*7.)+1.25*(1.-smoothstep(.069,.076,beam)));
+                vec3 original=sky+vec3(1.,.94,.77)*(.82*exp(-beam*7.)+1.25*(1.-smoothstep(.069,.076,beam)));
+                if(rain_memory_strength>0.){
+                    float wash=length(p-vec2(0.,.29));
+                    float ring=abs(sin(wash*18.-rain_memory_clock*6.));
+                    float glint=1.-smoothstep(.04,.32,ring);
+                    vec3 silver=mix(original,vec3(.32,.56,.76),.35)+vec3(.36,.52,.62)*glint*.26;
+                    original=mix(original,silver,rain_memory_strength);
+                }
+                ALBEDO=original;
             }
             """}};
+        paleRainSky=canopy;
         _solid.AddChild(new MeshInstance3D{
             Mesh=new PlaneMesh{Size=new(26,46.9f)},MaterialOverride=canopy,
             Position=new(0,27.86f,-162),Rotation=new(Mathf.Pi,0,0)});
         var pool=new ShaderMaterial{Shader=new Shader{Code="""
             shader_type spatial;
             render_mode specular_disabled;
+            uniform float rain_memory_strength=0.;
+            uniform float rain_memory_clock=0.;
             varying vec2 local;
             void vertex(){local=VERTEX.xz;}
             void fragment(){
@@ -160,9 +207,22 @@ public partial class WorldArt
                 float crest=smoothstep(.77,1.,wave);
                 float glint=exp(-abs(local.x+.24*sin(local.y*6.+TIME))*.78);
                 ALBEDO=vec3(.033,.13,.23);
-                EMISSION=vec3(.17,.56,.84)*(.16+.31*glint+.13*crest+.62*crest*glint);
+                vec3 original=vec3(.17,.56,.84)*(.16+.31*glint+.13*crest+.62*crest*glint);
+                if(rain_memory_strength>0.){
+                    float circles=0.;
+                    for(int i=0;i<4;i++){
+                        float k=float(i);
+                        vec2 center=vec2(cos(k*2.4),sin(k*2.4))*2.35;
+                        float age=fract(rain_memory_clock*.95+k*.23);
+                        float ripple=abs(length(local-center)-age*3.6);
+                        circles+=exp(-ripple*15.)*(1.-age);
+                    }
+                    original+=vec3(.43,.72,.89)*min(1.,circles)*.54*rain_memory_strength;
+                }
+                EMISSION=original;
             }
             """}};
+        paleRainPool=pool;
         _solid.AddChild(new MeshInstance3D{
             Mesh=new CylinderMesh{TopRadius=7.98f,BottomRadius=7.98f,RadialSegments=48,Height=.04f},
             MaterialOverride=pool,Position=new(0,.03f,altar)});

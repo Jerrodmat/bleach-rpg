@@ -9,6 +9,8 @@ public partial class AdventureHud : CanvasLayer
     public string PlayerName = "", Race = "", Zone = "", QuestTitle = "", Objective = "";
     internal StoryGuide? Tracked;
     internal string Bearing = "";
+    internal string PendingReleaseQuest = "";
+    internal int NewTechniqueCount;
     internal bool OpeningScene, AcademyArrival, Fighting, Rehearsing;
     internal string Stakes="",Reward="";
     internal void Track(StoryGuide step,string bearing)
@@ -23,6 +25,7 @@ public partial class AdventureHud : CanvasLayer
     public int ArtRoute;
     internal Motif? SchoolIcon, DisciplineIcon;
     internal string RecastName="";
+    internal bool SchoolLinkReady;
     public float StepCharge;
     public bool TravelStep;
     public float Stamina;
@@ -33,8 +36,9 @@ public partial class AdventureHud : CanvasLayer
     public string FieldNotice = "";
     public bool FieldAlert;
     public string GuardianHint = "";
+    public string GuardianSealHint = "";
     public bool GuardianEncounter;
-    public int SealedSlot;
+    public int SealedSlot,PrimedSealSlot;
     public float ReleaseFraction, ReleaseSeconds;
     public int StepCost;
     readonly SoulIcon portrait=new();
@@ -87,17 +91,24 @@ public partial class AdventureHud : CanvasLayer
         hash.Add(viewport);
         hash.Add(HashCode.Combine(PlayerName, Race, Zone, QuestTitle, Objective, Prompt, TargetName, Message));
         hash.Add(HashCode.Combine(Tracked,Bearing,OpeningScene,Fighting,Rehearsing,Stakes,Reward,AcademyArrival));
+        hash.Add(PendingReleaseQuest);
+        hash.Add(NewTechniqueCount);
         hash.Add(HashCode.Combine(Hp, MaxHp, Energy, MaxEnergy, Xp, NextXp, TargetHp, TargetMaxHp));
         hash.Add(TargetDistance);
+        hash.Add(LockMark);
         hash.Add(Level);
         hash.Add(ArtTint);
         hash.Add(ArtRoute);
         hash.Add(SchoolIcon);
         hash.Add(RecastName);
+        hash.Add(SchoolLinkReady);
         hash.Add(DisciplineIcon);
         hash.Add(StepCharge);
         hash.Add(TravelStep);
         hash.Add(MovementLine);
+        hash.Add(MovementCue);
+        hash.Add(FlightFuel);
+        hash.Add(AirWalkTime);
         hash.Add(Mathf.RoundToInt(Stamina));
         hash.Add(ReleaseFraction);
         hash.Add(ReleaseLabel);
@@ -106,12 +117,18 @@ public partial class AdventureHud : CanvasLayer
         hash.Add(FieldNotice);
         hash.Add(FieldAlert);
         hash.Add(GuardianHint);
+        hash.Add(GuardianSealHint);
         hash.Add(GuardianEncounter);
         hash.Add(IdentityLine);
         hash.Add(SealedSlot);
+        hash.Add(PrimedSealSlot);
         hash.Add(ReleaseSeconds);
         hash.Add(Sensing);
-        if (Sensing) foreach (var point in Signals) hash.Add(point);
+        if (Sensing)
+        {
+            hash.Add(NearestRoost);
+            foreach (var point in Signals) hash.Add(point);
+        }
         hash.Add(StepCost);
         hash.Add(CombatHint);
         hash.Add(BuildHint);
@@ -124,8 +141,7 @@ public partial class AdventureHud : CanvasLayer
         int next = hash.ToHashCode();
         if (next == _lastHash && _width > 0) return;
         _lastHash = next;
-        float scale = Mathf.Min(viewport.X / 1120, viewport.Y / 610);
-        scale = Mathf.Min(scale, Mathf.Max(1, Mathf.Min(viewport.X / 1440, viewport.Y / 900)));
+        float scale = HudScale(viewport);
         _canvas.Scale = Vector2.One * scale;
         _width = viewport.X / scale;
         _height = viewport.Y / scale;
@@ -179,23 +195,32 @@ public partial class AdventureHud : CanvasLayer
 
     // The active direction takes precedence over flavor and generic advice.
     // Keep the resolved objective untouched for the journal and party credit.
-    private bool Directing => GuardianEncounter && GuardianHint.Length>0 && !OpeningScene;
+    private bool Directing => GuardianEncounter &&
+        (GuardianHint.Length>0||GuardianSealHint.Length>0) && !OpeningScene;
 
     private void Paint()
     {
         // The first character load can reveal the layer before it has a viewport size.
         if (_width <= 0 || _height <= 0) return;
         Origin(0,0);
-        Fade(0,0,_width,AcademyArrival?134:168,new Color(Ink,AcademyArrival?.53f:.69f),new Color(Ink,0),true);
-        if(!AcademyArrival) Fade(0,_height-150,_width,150,new Color(Ink,0),new Color(Ink,.7f),true);
+        _compactLayout=CompactField?BuildCompactField(GetViewport().GetVisibleRect().Size):null;
+        float top=_compactLayout!=null?96:AcademyArrival?134:168;
+        float bottomWash=_compactLayout!=null?116:150;
+        Fade(0,0,_width,top,new Color(Ink,AcademyArrival?.53f:.69f),new Color(Ink,0),true);
+        if(!AcademyArrival) Fade(0,_height-bottomWash,_width,bottomWash,new Color(Ink,0),new Color(Ink,.7f),true);
+        DrawFocusLockMark();
         DrawPlayer();
-        if(!Directing) DrawIdentity();
+        if(!Directing && _compactLayout==null) DrawIdentity();
         DrawQuest();
         DrawLocation();
         if (!OpeningScene || Fighting) DrawSkills();
         DrawControls();
         if (Sensing) DrawSense();
-        if (GuardianHint.Length > 0) Notice(GuardianHint, FieldNotice.Length>0?136:113, new("efcaff"), 16);
+        float guardianY=FieldNotice.Length>0?136:113;
+        if(GuardianHint.Length>0)Notice(GuardianHint,guardianY,new("efcaff"),16);
+        if(GuardianSealHint.Length>0)
+            Notice(GuardianSealHint,guardianY+(GuardianHint.Length>0?35:0),
+                PrimedSealSlot>0?Gold:new Color("efcaff"),15);
         // Anchor timing cues above the skills. Other notices stack upward.
         float bottom = _height - 112;
         if (CombatHint.Length > 0 && !Directing)
@@ -229,7 +254,7 @@ public partial class AdventureHud : CanvasLayer
     private void DrawPlayer()
     {
         Origin(24, 23);
-        if(!Directing && !Sensing && (BuildHint.Length>0 || TrainingHint.Length>0))
+        if(_compactLayout==null && !Directing && !Sensing && (BuildHint.Length>0 || TrainingHint.Length>0))
         {
             int height=ReleaseLabel.Length>0?79:AcademyArrival && TrainingHint.Length==0?24:48;
             Fade(54,81,28,height,new Color(Ink,0),new Color(Ink,.67f));
@@ -254,6 +279,7 @@ public partial class AdventureHud : CanvasLayer
         Diamond(28,71,3,Gold);
         Box(-1,62,58,19,Ink);
         Text("LV "+Level, -1,76,13,Gold,58,HorizontalAlignment.Center,true);
+        if(_compactLayout is {} compact){DrawCompactPlayerDetails(compact);return;}
         if(!Directing)Text(BuildHint, 79, 98, 14, Gold, 240, heading:true);
         if (!Sensing) Text(PressureHint, 79, 193, 14, Spirit, 293, heading:true);
         if(!Directing)Text(TrainingHint, 79, 120, 14, Spirit, 270, heading:true);
@@ -312,6 +338,7 @@ public partial class AdventureHud : CanvasLayer
         var lines=Wrap(Objective,Tracked!=null?316:266,15);
         if (Tracked is {} step)
         {
+            if(_compactLayout is {} compact){DrawCompactQuest(compact,step);return;}
             if(AcademyArrival)
             {
                 // Keep both standards and the blossom bough visible before the first fight.
@@ -350,8 +377,11 @@ public partial class AdventureHud : CanvasLayer
             for(int i=0;i<lines.Count;i++)Text(lines[i],2,78+extra+i*22,15,story?Spirit:Muted,316);
             if(story)Text(Reward,2,footer-19,14,Gold,316,heading:true);
             Line(2,footer-8,318,footer-8,new Color(Paper,.23f));
-            if(Bearing.Length>0) Text(Bearing,2,footer+15,16,Spirit,174,heading:true);
-            Text(Rehearsing?"Esc   Return":"J   Journey",183,footer+15,14,Gold,135,HorizontalAlignment.Right,true);
+            DrawTrackedBearing(_width-362,22,2,footer+15,174,16);
+            bool offer = !Rehearsing && !OpeningScene && !Fighting && !Sensing && PendingReleaseQuest.Length>0;
+            string journal = Rehearsing?"Esc   Return":
+                offer ? $"J  →  {PendingReleaseQuest}" : "J   Journey";
+            Text(journal,183,footer+15,14,offer?Spirit:Gold,135,HorizontalAlignment.Right,true);
             return;
         }
         float h = 41 + lines.Count * 21;
@@ -393,11 +423,12 @@ public partial class AdventureHud : CanvasLayer
     private void DrawSkills()
     {
         int count = SkillNames.Length;
-        float pitch = Mathf.Min(96,(_width-360)/Math.Max(1,count));
+        var bar=BuildSkillBar(GetViewport().GetVisibleRect().Size);
+        float pitch=bar.Pitch;
         bool field=count==Journey.BarSize;
         for (int i = 0; i < count; i++)
         {
-            Vector2 center = new(Mathf.Round(_width / 2 + (i - (count - 1) / 2f) * pitch), Mathf.Round(_height - 66));
+            Vector2 center = bar.Center(i,count);
             Origin(center.X,center.Y);
             string name = SkillNames[i] ?? "";
             int id = field ? SkillIds[i] : i+1;
@@ -443,8 +474,19 @@ public partial class AdventureHud : CanvasLayer
                 float remaining = Mathf.Ceil(timer * 10) / 10;
                 Text($"{remaining:0.0}", -32, 10, 24, Paper, 64, HorizontalAlignment.Center);
             }
+            if(!locked&&PrimedSealSlot==id)
+            {
+                // Priming highlights the actual still-usable core art, not
+                // a lock. Keep any real cooldown number visible underneath.
+                _canvas.DrawArc(Vector2.Zero,33,0,Mathf.Tau,48,Gold,2,true);
+                Text("Primed",-29,25,12,Gold,58,HorizontalAlignment.Center);
+            }
             if (id==12)
             {
+                // Confirmation ring comes from the live accepted-link preview,
+                // not simply from an active school mark or an unlocked skill.
+                if(SchoolLinkReady && timer<=0 && SealedSlot!=id)
+                    _canvas.DrawArc(Vector2.Zero,35,0,Mathf.Tau,48,Gold,2,true);
                 if (ReleaseSeconds<=0) _canvas.DrawCircle(Vector2.Zero,29,new Color(Ink,.48f),true,-1,true);
                 _canvas.DrawCircle(new(23,-20),10,ReleaseSeconds>0?Gold:Ink,true,-1,true);
                 Text("V",13,-15,13,ReleaseSeconds>0?Ink:Gold,20,HorizontalAlignment.Center);
@@ -452,20 +494,61 @@ public partial class AdventureHud : CanvasLayer
             _canvas.DrawCircle(new(-24,-20), 11, Ink, true, -1, true);
             _canvas.DrawCircle(new(-24,-20), 11, tint, false, 1, true);
             Text(Journey.KeyLabel(i), -34,-15,14,Paper,20,HorizontalAlignment.Center);
-            Text(locked?name.Replace("Locked · ",""):name, -pitch/2+1,49,14,locked ? Muted : Paper,pitch-2,HorizontalAlignment.Center);
+            string caption=locked?name.Replace("Locked · ",""):name;
+            if(bar.Wrapped)
+            {
+                var label=CompactSkillCaption(caption,pitch-2);
+                // Only captions are horizontally condensed when necessary.
+                // The local center, vertical size and outer cell bounds stay
+                // exactly the same as the native measured layout.
+                _canvas.DrawSetTransform(center,0,new Vector2(label.XScale,1));
+                for(int row=0;row<label.Lines.Length;row++)
+                    Text(label.Lines[row],(-pitch/2+1)/label.XScale,47+row*16,label.Size,
+                        locked?Muted:Paper,(pitch-2)/label.XScale,HorizontalAlignment.Center);
+            }
+            else Text(caption,-pitch/2+1,49,14,locked?Muted:Paper,pitch-2,HorizontalAlignment.Center);
         }
     }
 
     private void DrawControls()
     {
         if (OpeningScene && !Fighting) return;
+        DrawMovementCards();
         if (MovementLine.Length > 0 && !Sensing)
         {
             Origin(24,_height-178);
             Ribbon(-12,-4,298,30);
             KeyCap("N",36);
-            Text(MovementLine,46,16,14,Spirit,238);
-            Meter(46,21,219,3,Stamina,100,Stamina < 20 ? Red : Spirit);
+            string statusGlyph=MovementStatusGlyph();
+            float left=46;
+            if(statusGlyph.Length>0)
+            {
+                MovementIcon(statusGlyph,new Rect2(43,-1,23,23),AirWalkTime.Active&&AirWalkTime.Low?Red:Colors.White);
+                left=69;
+            }
+            if(FlightFuel.Flying)
+            {
+                // Same ribbon, two reserved non-overlapping columns.
+                // Height is actual clearance below, not world altitude.
+                Text(MovementLine,left,16,14,Spirit,204-left);
+                Color fuelTint=FlightFuel.Low?Red:FlightFuel.CombatDrain?Gold:Spirit;
+                Text(FlightFuel.Label,206,16,14,fuelTint,78,HorizontalAlignment.Right,true);
+                Meter(46,21,219,3,FlightFuel.Amount,100,fuelTint);
+            }
+            else if(AirWalkTime.Active)
+            {
+                // Same compact ribbon, now displaying actual support time
+                // rather than the unrelated exertion reserve in combat.
+                Text(MovementLine,left,16,14,Spirit,204-left);
+                Color timeTint=AirWalkTime.Low?Red:Gold;
+                Text(AirWalkTime.Label,206,16,14,timeTint,78,HorizontalAlignment.Right,true);
+                Meter(46,21,219,3,AirWalkTime.Remaining,AirWalkTime.Duration,timeTint);
+            }
+            else
+            {
+                Text(MovementLine,left,16,14,Spirit,284-left);
+                Meter(46,21,219,3,Stamina,100,Stamina < 20 ? Red : Spirit);
+            }
         }
         if (MasteryLabel.Length > 0 && !Sensing && !Directing)
         {
@@ -477,7 +560,8 @@ public partial class AdventureHud : CanvasLayer
         {
             Origin(_width-166,_height-148);
             KeyCap("F1",49);
-            Text("Skills",59,16,14,Gold,100);
+            string label=NewTechniqueCount>0?$"{NewTechniqueCount} new {(NewTechniqueCount==1?"art":"arts")}":"Skills";
+            Text(label,59,16,14,NewTechniqueCount>0?Spirit:Gold,100,heading:NewTechniqueCount>0);
         }
         if (BuildHint.Length > 0 && !OpeningScene && !Rehearsing && !Directing)
         {
@@ -494,8 +578,9 @@ public partial class AdventureHud : CanvasLayer
             int row = (right ? count : Math.Min(count, 3)) - i;
             Origin(right ? _width - 166 : 24, _height - 18 - row * 26);
             float keyWidth = right ? 49 : parts[0].Length > 2 ? 54 : 36;
-            KeyCap(parts[0], keyWidth);
             bool step = parts[0] == "Shift";
+            if(step && MovementCue.Show && !Sensing && !OpeningScene && !Directing)continue;
+            KeyCap(parts[0], keyWidth);
             bool low = step && (TravelStep ? Stamina : Energy) < StepCost;
             if (step) Box(0, 20, keyWidth * StepCharge, 2, low ? Red : Spirit);
             if (parts.Length > 1)

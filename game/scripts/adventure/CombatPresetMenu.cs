@@ -1,0 +1,139 @@
+using System;
+using System.Linq;
+using Godot;
+
+namespace Adventure;
+
+public partial class Expedition
+{
+    string? BattleSetLock()
+    {
+        if(!j.CanManageBattleSets)return "Finish your first release and cross into Karakura to record a set.";
+        if(Online||OnlineBusy)return "Leave the online party before equipping or changing battle sets.";
+        if(life<=0||PathBusy()||HasFieldActivity||Participating||recovery>0||dodge>0||Flying||AirWalking)
+            return "Return to safety and finish the current activity before changing your set.";
+        return null;
+    }
+
+    string SetSummary(BattleSet set)
+    {
+        var school=j.SetSchool(set);
+        var technique=j.SetTechnique(set);
+        var trophy=set.Trophy==0?default:new BossTrophy(set.Trophy,j.TrophyRank(set.Trophy-1));
+        var plan=j.CombatLevel<j.Level?set.Training.AtLevel(j.CombatLevel):set.Training;
+        var stats=j.Stats with{Points=set.Focus,Training=plan.Points};
+        string skillKeys=string.Join("     /     ",new[]{11,12,14}.Select(id=>{
+            int index=Array.IndexOf(set.Bar,id);
+            string name=id switch{11=>school?.Starter.Name??"Opener",12=>school?.Finale.Name??"Release art",_=>technique?.Name??"Race technique"};
+            return (index<0?"—":Journey.KeyLabel(index))+" "+name;
+        }));
+        return $"{school?.Title??"Origin path"}   ·   {school?.Stat.ToString()??"Origin scaling"}\n"+
+            $"{technique?.Name??"No race technique"}   /   {Passive.Book[(int)set.Talent].Name}\n"+
+            $"{trophy.Name}{(trophy.Id>0?" · "+trophy.Effect:"")}   /   {plan.Signature}\n"+
+            $"Ground +{stats.Bonus(Discipline.Zanjutsu)}%   ·   Air +{stats.Bonus(Discipline.Hoho)}%   ·   Counter +{stats.Bonus(Discipline.Hakuda)}%   ·   Art +{stats.Bonus(Discipline.Arts)}%\n"+
+            $"HP {j.BaseHp+stats.Health}   ·   Dodge {stats.DodgeCost} SP"+
+            (j.CombatLevel<j.Level?$"   ·   Synced Lv {j.CombatLevel}":"")+"\n"+skillKeys;
+    }
+
+    string SharedMasteryCaption()=>j.Route switch
+    {
+        1=>$"Bellflower bond {j.SpiritBond}/3   ·   {Kendo.Styles[swordStyle].Name} stance. Release variant preferences stay in G.",
+        2=>SchriftBook.Title(j.CurrentSchrift),
+        3=>j.HollowTitle+"   ·   Mutations: "+(j.EquippedMutations==0?"None":
+            string.Join(", ",Enum.GetValues<HollowMutation>().Where(j.HasMutation))),
+        4=>$"{Journey.KeepsakeName(j.Treasure)}   ·   Attunement {j.Attunement(j.Treasure)}/{Journey.AttunementGoal}",
+        5=>Journey.AspectName(j.Aspect),
+        _=>""
+    };
+
+    void OpenBattleSets()
+    {
+        if(duel||j.Route==0||inDojo)return;
+        string? locked=BattleSetLock();
+        var list=LedgerShell("BattleSets","Battle sets   /   Soul ledger",
+            "Record up to three combat kits. Equip into A or B without changing the other training draft. Focus, training, school, race technique, passive, trophy choice and hotbar travel together. No cooldowns reset.\n"+
+            (locked??"Choose a fighting style and keep it ready for your next hunt."),out var surface);
+        var grid=LedgerColumns(list,surface);
+        static Label Line(VBoxContainer box,string text,int size,string tone)
+        {
+            var label=new Label{Text=text,Modulate=new Color(tone),AutowrapMode=TextServer.AutowrapMode.WordSmart};
+            label.AddThemeFontSizeOverride("font_size",size);
+            label.AddThemeConstantOverride("line_spacing",3);
+            box.AddChild(label);return label;
+        }
+        VBoxContainer Card(string caption,string color,string name,BattleSet? set)
+            =>LedgerCard(grid,caption,color,set==null?Motif.Bell:j.SetSchool(set)?.Motif??Motif.Star,name);
+        if(j.CanManageBattleSets)
+        {
+            var active=j.CurrentBattleSet();
+            var current=Card($"EQUIPPED   /   BUILD {(j.UsingB?"B":"A")}","f4c574","ActiveBattleSet",active);
+            Line(current,SetSummary(active),15,"fff0d2");
+            LedgerHotbar(current,active.Bar,"ActiveSetHotbar",active);
+            Line(current,"SHARED MASTERY   /   NOT RECORDED IN SET",13,"f4c574");
+            Line(current,SharedMasteryCaption(),16,"fff0d2").Name="BattleSetSharedMastery";
+            Line(current,"Your mastery choice and earned ranks stay with the journey when equipping a kit.",14,"becfe0");
+            Button(current,"Origin mastery   /   M",OpenMastery);
+            current.GetChild<Button>(-1).Name="BattleSetMasteryButton";
+            if(j.Route==1)Button(current,"Sword stance   /   K",OpenKendo);
+            for(int i=0;i<Journey.BattleSetCount;i++)
+            {
+                int slot=i;
+                var saved=j.SavedBattleSet(slot);
+                var group=Card($"INSCRIPTION {slot+1:00}","89dfd4",$"BattleSetCard{slot+1}",saved);
+                if(saved==null||!j.BattleSetAvailable(slot))
+                    Line(group,"Unrecorded   ·   Save your currently equipped kit here.",15,"becfe0");
+                else
+                {
+                    var changes=Journey.BattleSetChanges(active,saved);
+                    var badge=Line(group,changes.Length==0?"MATCHES CURRENT KIT":
+                        $"{changes.Length} {(changes.Length==1?"CHANGE":"CHANGES")} IF EQUIPPED",14,
+                        changes.Length==0?"89dfd4":"f4c574");
+                    badge.Name=$"BattleSetMatch{slot+1}";
+                    badge.SetMeta("changes",changes.Length);
+                    if(changes.Length>0)
+                        Line(group,string.Join("   ·   ",changes),14,"becfe0").Name=$"BattleSetChanges{slot+1}";
+                    Line(group,SetSummary(saved),15,"d8e4ee");
+                    LedgerHotbar(group,saved.Bar,$"SetHotbar{slot+1}",saved);
+                    var row=new HBoxContainer();row.AddThemeConstantOverride("separation",7);group.AddChild(row);
+                    for(int b=0;b<2;b++)
+                    {
+                        bool useB=b==1;
+                        var equip=new Godot.Button{Name=$"EquipBattleSet{slot+1}{(useB?"B":"A")}",Text=$"Equip into {(useB?"B":"A")}",Disabled=locked!=null,
+                            SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,CustomMinimumSize=new(0,42)};
+                        row.AddChild(equip);
+                        equip.Pressed+=()=>{
+                            if(BattleSetLock() is {} reason){Notify(reason);return;}
+                            if(!j.EquipBattleSet(slot,useB))return;
+                            Close();ClearSetup();life=Math.Min(life,MaxLife);
+                            Progress($"Battle set {slot+1}   ·   Build {(useB?"B":"A")}   /   {j.ActiveSchool?.Title??"Origin path"}");
+                        };
+                    }
+                }
+                Button(group,saved==null?"Record current kit": "Replace with current kit",()=>{
+                    if(BattleSetLock() is {} reason){Notify(reason);return;}
+                    if(saved!=null)
+                    {
+                        var confirm=Menu($"Replace inscription {slot+1}?","The recorded set will be replaced with your currently equipped kit. Your other inscriptions and training draft stay unchanged.");
+                        Button(confirm,"Replace set",()=>RecordBattleSet(slot));
+                        Button(confirm,"Keep existing set",OpenBattleSets);
+                    }
+                    else RecordBattleSet(slot);
+                });
+                var record=group.GetChild<Godot.Button>(-1);
+                record.Name=$"RecordBattleSet{slot+1}";record.Disabled=locked!=null;
+            }
+        }
+        Button(list,"Skills & hotbar   /   F1",OpenSkills);
+        Button(list,"Training & builds   /   B",OpenTraining);
+        Button(list,"Back to Journey",JourneyOverview);
+        Button(list,"Return to field",Close);
+    }
+
+    void RecordBattleSet(int slot)
+    {
+        if(BattleSetLock() is {} reason){Notify(reason);return;}
+        if(!j.StoreBattleSet(slot))return;
+        SaveJourney();
+        OpenBattleSets();
+    }
+}

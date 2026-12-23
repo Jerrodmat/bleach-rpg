@@ -64,16 +64,7 @@ public sealed partial class Journey
     };
     internal static string GuardianAt(int index) => Hunts[index].Boss;
     internal int SchoolsAt(int gate) => Schools.Count(s=>s.Gate==gate && s.Name is not ("Broken Glove" or "Black Antlers"));
-    internal string SchoolRequirement(School s)
-    {
-        if(!Awakened)return OpeningActive ? "Awaken at the "+OpeningRelic : "Complete three drills and hunt three Bell Thieves";
-        if(!ReleaseUnlocked) return Route==5 && OriginComplete ? "J   ·   Earn Resurrección from Vela" :
-            Route==1 && TrialMovesComplete ? "After the ambush, meet Nao and guard three strikes." :
-            $"{FirstRelease}   {OriginStep}/3   ·   {OriginHint}";
-        if(Cleared<s.Gate)return $"Defeat {GuardianAt(s.Gate-1)}   ·   {Cleared}/{s.Gate} guardians";
-        if(!CanStudy(s))return s.Name=="Broken Glove" ? "J   ·   Earn Final Form from Iori" : "J   ·   Earn Segunda Etapa from Vela";
-        return OpeningActive ? "Cross into Karakura to equip" : "Ready to equip";
-    }
+    internal string SchoolRequirement(School s)=>GoalPlan(s).Compact;
 
     // Compare unaccented names, attack names and alternate titles, including macrons.
     static string SearchKey(string text)

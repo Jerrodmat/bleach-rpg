@@ -55,6 +55,8 @@ public partial class TrainingMenu : Control
     readonly Button[] tabs = new Button[2], minus = new Button[4], plus = new Button[4];
     readonly Button[] refund = new Button[4], invest = new Button[4], signature = new Button[4];
     Button reset = null!, apply = null!;
+    readonly Label[] trialStatus = new Label[4];
+    Label releaseComparison=null!, survivalComparison=null!;
     Journey journey = null!;
     string previewName = "";
     int previewHp, style;
@@ -68,6 +70,8 @@ public partial class TrainingMenu : Control
     bool Advanced => journey.TrainingBudget > 0;
     int Unspent => journey.Focus - Selected.Spent;
     int Remaining => journey.TrainingBudget - Plan.Points.Spent;
+    TrainingStats DraftStats => journey.Stats with { Points=Selected,
+        Training=(journey.CombatLevel<journey.Level?Plan.AtLevel(journey.CombatLevel):Plan).Points };
 
     public void Open(Journey state, bool combat, int swordStyle, string target, int hp, Action cancel,
         Action<Build,Build,bool,TrainingPlan,TrainingPlan> save)
@@ -85,8 +89,14 @@ public partial class TrainingMenu : Control
         sheet.Draw += Paint;
         Resized += Fit;
         Fit();
+        releaseComparison=ComparisonLabel("BuildReleaseComparison",40,94,760,22,14,Gold);
+        survivalComparison=ComparisonLabel("BuildSurvivalComparison",492,73,308,24,16,Muted);
         tabs[0] = Btn("Build A",824,36,142,()=>SelectBuild(false));
         tabs[1] = Btn("Build B",978,36,142,()=>SelectBuild(true));
+        compareDamage=Btn("Compare damage",824,84,296,OpenDamageComparison);
+        compareDamage.Name="BuildDamageButton";compareDamage.Size=new(296,30);
+        compareDamage.AddThemeFontSizeOverride("font_size",14);
+        compareDamage.TooltipText="Compare current equipped and draft skill damage. Tab switches draft A/B.";
         for (int i=0;i<4;i++)
         {
             var d = (Discipline)i;
@@ -97,6 +107,8 @@ public partial class TrainingMenu : Control
             refund[i] = Btn("−",852,y,36,()=>SetPlan(Plan.Adjust(d,-1,journey.TrainingBudget)));
             invest[i] = Btn("+",932,y,36,()=>SetPlan(Plan.Adjust(d,1,journey.TrainingBudget)));
             signature[i] = Btn("",988,y-7,132,()=>SetPlan(Plan.Cycle(d,journey.AlternateUnlocked(d))));
+            trialStatus[i] = ComparisonLabel("SignatureTrial"+d,992,y+41,132,21,13,Tints[i]);
+            trialStatus[i].MouseFilter=MouseFilterEnum.Pass;
         }
         reset = Btn("Refund all",38,626,148,()=>{SetDraft(default); SetPlan(default);});
         Btn("Esc    Cancel",711,626,176,close);
@@ -109,6 +121,16 @@ public partial class TrainingMenu : Control
         float scale = Mathf.Min(Size.X/1200,Size.Y/744);
         sheet.Position = (Size-sheet.Size*scale)/2;
         sheet.Scale = Vector2.One*scale;
+    }
+
+    Label ComparisonLabel(string name,int x,int y,int w,int h,int size,Color tone)
+    {
+        var label=new Label{Name=name,Position=new(x,y),Size=new(w,h),MouseFilter=MouseFilterEnum.Ignore,
+            VerticalAlignment=VerticalAlignment.Center,Modulate=tone,ClipText=true,
+            TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
+        label.AddThemeFontSizeOverride("font_size",size);
+        sheet.AddChild(label);
+        return label;
     }
 
     static StyleBoxFlat Box(Color fill, Color edge)
@@ -167,11 +189,30 @@ public partial class TrainingMenu : Control
                 (d==Discipline.Hakuda ? " Gain half this percentage as additional base HP." : "");
             signature[i].Disabled = n < TrainingPlan.Required;
             signature[i].Text = Plan.Uses(d) ? Plan.Signature.ToString() : signature[i].Disabled ? "Needs 8" : "Select";
+            string trial = $"{TrainingPlan.Alternate(d)} trial · Lv {Journey.TrialLevel} · {journey.SignatureCount(d)}/{Journey.SignatureGoal} live {Trials[i].ToLowerInvariant()}.\n" +
+                $"Equipped training: {journey.ActiveTraining[d]}/{TrainingPlan.Required} required. Draft changes count only after Equip. Trial progress survives refunds.";
+            if(journey.CombatLevel<journey.Level)
+                trial+="\nTrials use your full saved build even when your signature is suppressed by level sync.";
             signature[i].TooltipText = $"{TrainingPlan.First(d)}   ·   {Effect(TrainingPlan.First(d))}\n" +
                 $"{TrainingPlan.Alternate(d)}   ·   {Effect(TrainingPlan.Alternate(d))}\n" +
-                $"Level 60 trial   ·   Invest 8 here and land 5 {Trials[i].ToLowerInvariant()} in battle.\nClick to cycle available options.";
+                trial+"\nClick to cycle available options.";
+            trialStatus[i].TooltipText=trial;
+            trialStatus[i].Modulate=journey.AlternateUnlocked(d)?Mint:
+                journey.CanTrainSignature(d)?Tints[i]:Muted;
+            Compare(trialStatus[i],journey.SignatureTrialCaption(d,Plan),13);
             Highlight(signature[i],Plan.Uses(d));
         }
+        var draft=DraftStats;
+        var active=journey.Stats;
+        void Compare(Label label,string text,int size)
+        {
+            label.Text=text;
+            while(size>12 && ThemeDB.FallbackFont.GetStringSize(text,fontSize:size).X>label.Size.X)size--;
+            label.AddThemeFontSizeOverride("font_size",size);
+        }
+        Compare(releaseComparison,"V · "+journey.ReleaseBuildCaption(draft,active),14);
+        Compare(survivalComparison,$"HP {journey.BaseHp+active.Health} → {journey.BaseHp+draft.Health}  ·  Dodge {active.DodgeCost} → {draft.DodgeCost} SP",16);
+        compareDamage.Text=$"{(journey.UsingB?"B":"A")} equipped   ·   Compare damage";
         Highlight(tabs[0],!useB);
         Highlight(tabs[1],useB);
         Highlight(apply,true);
@@ -187,6 +228,13 @@ public partial class TrainingMenu : Control
     public override void _Input(InputEvent input)
     {
         if (input is not InputEventKey { Pressed:true, Echo:false } key || IsQueuedForDeletion()) return;
+        // A read-only comparison has no hidden Enter-to-equip action.
+        if(damagePage!=null)
+        {
+            if(key.Keycode is Key.Escape or Key.B)CloseDamageComparison();
+            else if(key.Keycode is not (Key.Enter or Key.Tab))return;
+            GetViewport().SetInputAsHandled();return;
+        }
         if (key.Keycode == Key.Enter) Confirm();
         else if (key.Keycode is Key.Escape or Key.B) close();
         else if (key.Keycode == Key.Tab) SelectBuild(!useB);
@@ -205,19 +253,20 @@ public partial class TrainingMenu : Control
     {
         bool synced = journey.CombatLevel < journey.Level;
         var projection = synced ? Plan.AtLevel(journey.CombatLevel) : Plan;
-        var stats = journey.Stats with { Points = Selected, Training = projection.Points };
+        var stats = DraftStats;
+        var equipped=journey.Stats;
+        var stages=journey.ReleaseBuildStages();
         Fill(0,0,1160,704,Ink);
         Fill(0,0,1160,4,Gold);
         Text("Training & builds",38,57,35,Paper,410,true);
-        Text($"LEVEL {journey.Level}    /    {journey.Race.ToUpperInvariant()}    /    {(journey.Awakened?$"V   {journey.ReleaseStat}  +{stats.Bonus(journey.ReleaseStat)}%":"ADVENTURE")}",40,88,14,Gold,440);
+        Text($"LEVEL {journey.Level}    /    {journey.Race.ToUpperInvariant()}    /    EQUIPPED → DRAFT",40,88,14,Gold,440);
         Text(Advanced ? $"{Unspent} focus   ·   {Remaining} training left" : $"{Unspent} / {journey.Focus} focus available",492,56,23,Gold,308,true);
-        Text($"{journey.BaseHp+stats.Health} HP     ·     {stats.DodgeCost} SP per dodge",492,86,16,Muted,308);
-        Text($"Equipped   {(journey.UsingB ? "B" : "A")}       ·       Tab to compare",828,104,14,Muted,300);
+        // The native read-only compare button occupies the former static A/B caption.
         Fill(38,120,1082,1,Edge);
         Text("DISCIPLINE",40,153,14,Gold,215);
         int masteryX=Advanced?232:272, bonusX=Advanced?420:532, bonusWidth=Advanced?285:374;
         Text(Advanced?"MASTERY":"MASTERY   /   LIVE COMBAT",masteryX,153,14,Gold,226);
-        Text("BONUS   /   TECHNIQUE AT 2 FOCUS",bonusX,153,14,Gold,bonusWidth);
+        Text("OUTSIDE V   /   TECHNIQUE AT 2 FOCUS",bonusX,153,14,Gold,bonusWidth);
         Text("FOCUS",Advanced?750:996,153,14,Gold,102);
         if (Advanced)
         {
@@ -234,21 +283,21 @@ public partial class TrainingMenu : Control
             sheet.DrawCircle(new(80,y+47),30,Ink);
             ArtIcons.Draw(sheet,new(80,y+47),24,1,i,tint);
             Text(d.ToString(),126,y+43,23,Paper,Advanced?98:139,true);
-            bool release=journey.Awakened&&d==journey.ReleaseStat;
-            Text($"Rank {journey.Rank(d)}"+(release?"   ·   V":""),127,y+68,15,release?Gold:tint,Advanced?98:130);
+            bool first=journey.ReleaseUnlocked&&d==stages.First;
+            bool second=journey.ReleaseUnlocked&&stages.Split&&d==stages.Second;
+            Text($"Rank {journey.Rank(d)}"+(first?"   ·   V":second?"   ·   II":""),127,y+68,15,first||second?Gold:tint,Advanced?98:130);
             int count=journey.Count(d), goal=journey.NextRank(d);
             int bar = Advanced?102:142;
             Text(Lessons[i],masteryX,y+34,16,Paper,Advanced?176:236);
             Fill(masteryX,y+59,bar,5,Edge);
             if(count>0)Fill(masteryX,y+59,bar*count/goal,5,tint);
             Text(count==goal?"MAX":$"{count} / {goal}",masteryX+bar+13,y+67,14,tint,70);
-            string bonus = d switch
+            string damageKind=d switch
             {
-                Discipline.Zanjutsu => $"+{stats.Bonus(d)}% ground damage",
-                Discipline.Hoho => $"+{stats.Bonus(d)}% air damage   ·   −{15-stats.DodgeCost} SP per dodge",
-                Discipline.Hakuda => $"+{stats.Bonus(d)}% counter damage   ·   +{stats.Health} HP",
-                _ => $"+{stats.Bonus(d)}% art damage"
+                Discipline.Zanjutsu=>"Ground",Discipline.Hoho=>"Air",
+                Discipline.Hakuda=>"Counter",_=>"Art"
             };
+            string bonus=$"{damageKind}: +{equipped.Bonus(d)}% → +{stats.Bonus(d)}%";
             Text(bonus,bonusX,y+37,18,Paper,bonusWidth);
             bool active=stats.Technique(d);
             string effect = d == Discipline.Hakuda ? $"Counters heal {stats.CounterHealAmount} HP in battle" : d==Discipline.Zanjutsu?$"Finishers refresh {journey.Skill(1)}":Techniques[i];
@@ -260,9 +309,8 @@ public partial class TrainingMenu : Control
             }
             Text($"{Selected[d]}",768,y+54,19,Gold,28);
             Text($"{Plan.Points[d]}",Plan.Points[d]>9?898:904,y+54,19,tint,30);
-            string trial = journey.AlternateUnlocked(d) ? $"{TrainingPlan.Alternate(d)} ready" :
-                journey.Level < Journey.TrialLevel ? "Trial at Lv 60" : $"{Trials[i]}  {journey.SignatureCount(d)}/{Journey.SignatureGoal}";
-            Text(trial,992,y+82,13,tint,128);
+            // The native trial label in Refresh describes the actually equipped
+            // plan's eligibility and distinguishes it from uncommitted drafts.
         }
         string tip = journey.Focus==0?"Speak with Nao at the crossing to choose a path and earn your first focus.":
             fighting?"Finish the fight or return to Nao to equip a build. You can still preview changes.":
@@ -273,7 +321,8 @@ public partial class TrainingMenu : Control
         if (Advanced)
         {
             var preview = TrainingPlan.Preview(stats,previewHp,journey.Power,journey.Route,style);
-            Text($"{previewName}   ·   {preview.Hits} ground hits before buffs or guards",209,642,16,Paper,482);
+            var prior=TrainingPlan.Preview(equipped,previewHp,journey.Power,journey.Route,style);
+            Text($"{previewName}   ·   {prior.Hits} → {preview.Hits} base ground hits",209,642,16,Paper,482);
             string hint = synced ? "Bonuses use synced points. Edits affect your saved build." :
                 preview.Spare > 0 ? $"Refund up to {preview.Spare} Zanjutsu training without adding a hit." :
                 Plan.Points.Zanjutsu > 0 ? "Refunding 1 Zanjutsu training adds a hit." :

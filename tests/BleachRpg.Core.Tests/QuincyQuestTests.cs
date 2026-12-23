@@ -17,6 +17,7 @@ public sealed class QuincyQuestTests
         j.OriginHit(0,2,true,false,3);
         j.OriginHit(2,3,false,false,3);
         Assert.True(j.CanSurvey);
+        Assert.Equal("Final Form",j.PendingReleaseQuest);
         return j;
     }
 
@@ -117,6 +118,7 @@ public sealed class QuincyQuestTests
         var j=Ready();
         var r=Bow();
         Assert.True(j.BeginSurvey());
+        Assert.Empty(j.PendingReleaseQuest);
         Assert.False(j.RecordSurveyHit(1,false,10,new()));
         Assert.False(j.RecordSurveyHit(1,false,9.99f,r));
         Assert.False(j.RecordSurveyHit(1,false,float.NaN,r));
@@ -137,6 +139,7 @@ public sealed class QuincyQuestTests
         j=Reload(j);
         Assert.True(j.FinalFormUnlocked);
         Assert.False(j.VollstandigUnlocked);
+        Assert.Equal("Vollständig",j.PendingReleaseQuest);
         Assert.True(r.Advance(j));
         Assert.False(r.Advance(j));
     }
@@ -152,7 +155,9 @@ public sealed class QuincyQuestTests
         Clear(j);
         for(int n=0;n<3;n++)j.RecordSchriftHit(2,false,4);
         Assert.True(j.FinishSurvey(Chart(false)));
+        Assert.Equal("Vollständig",j.PendingReleaseQuest);
         Assert.True(j.BeginSurvey());
+        Assert.Empty(j.PendingReleaseQuest);
         Assert.Equal(0,j.SurveyCount);
         j.Travel(1);
         Assert.False(j.RecordSurveyHit(0,true,4,r));
@@ -172,6 +177,7 @@ public sealed class QuincyQuestTests
         Assert.True(j.FinishSurvey(Chart(true)));
         j=Reload(j);
         Assert.True(j.VollstandigUnlocked);
+        Assert.Empty(j.PendingReleaseQuest);
         Assert.False(j.BeginSurvey());
         r=Bow();
         r.Tick(9);

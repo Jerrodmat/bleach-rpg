@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Adventure;
 
 // Explicit save values. Only one optional talent can be active beside the racial and V perks.
-internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10 }
+internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10, StillThread=11, WindThread=12 }
 internal sealed record Passive(string Name,string Source,string Effect,Func<Journey,bool> Learned)
 {
     internal static readonly Passive[] Book =
@@ -19,12 +19,60 @@ internal sealed record Passive(string Name,string Source,string Effect,Func<Jour
         new("Temple seal","Return the temple seal to Ren","Landing a release technique heals 4% of base HP.",j=>j.Errands[1]==3),
         new("Glass feather","Return the glass feather to Sora","Land an unwarded technique from 8 m or farther to refresh your step.",j=>j.Errands[2]==3),
         new("Familiar","Find a spirit roost","With a companion equipped, landing a roost technique restores 8 SP.",j=>j.HasCompanion(1)||j.HasCompanion(2)||j.HasCompanion(3)),
-        new("Calling","Complete your race mastery goal in the story","A release technique restores 12 SP.",j=>j.StoryMastery)
+        new("Calling","Complete your race mastery goal in the story","A release technique restores 12 SP.",j=>j.StoryMastery),
+        new("Still Thread","Suzu · Indigo forms","A confirmed counter grants a 1.5 s ward.",j=>j.IndigoThread(IndigoLesson.Still)),
+        new("Wind Thread","Suzu · Indigo forms","An aerial combo finisher restores 6 SP.",j=>j.IndigoThread(IndigoLesson.Wind))
     ];
+}
+
+// One existing memory quest in each realm. Routing is a projection of
+// its saved Errands stage, not a second journal, reward, or quest flag.
+internal enum CourierMemoryAction { None, Opening, Awaken, Sealed, RealmGate, Accept, Recover, Return }
+internal sealed record CourierMemory(int Realm,string Person,string Relic,Talent Perk)
+{
+    internal static readonly CourierMemory[] All=[
+        new(0,"Aya","paper crane",Talent.Crane),
+        new(1,"Ren","temple seal",Talent.Seal),
+        new(2,"Sora","glass feather",Talent.Feather)];
+    internal static CourierMemory? For(Talent perk)=>perk switch {
+        Talent.Crane=>All[0],Talent.Seal=>All[1],Talent.Feather=>All[2],_=>null};
+    internal Passive Reward=>Passive.Book[(int)Perk];
+    internal string TrackLabel(CourierMemoryAction action)=>action switch {
+        CourierMemoryAction.Accept=>"Track "+Person,
+        CourierMemoryAction.Recover=>"Track lost "+Relic,
+        CourierMemoryAction.Return=>"Track "+Person+" · Return memory",
+        CourierMemoryAction.RealmGate=>"Track realm gate",
+        CourierMemoryAction.Sealed=>"Realm sealed",
+        CourierMemoryAction.Opening=>"Finish opening",
+        CourierMemoryAction.Awaken=>"Awaken to equip",
+        _=>"Locked"};
+    internal string Hint(CourierMemoryAction action)=>action switch {
+        CourierMemoryAction.Accept=>"Speak with "+Person+" by the western crossing. E accepts the request.",
+        CourierMemoryAction.Recover=>"Find the lost "+Relic+" on the east road; E recovers it.",
+        CourierMemoryAction.Return=>"Return the "+Relic+" to "+Person+" with E to earn this passive.",
+        CourierMemoryAction.RealmGate=>"Use E at the realm gate to enter "+Journey.RealmLabel(Realm)+", then track the memory here.",
+        CourierMemoryAction.Sealed=>Journey.RealmLabel(Realm)+" is sealed. Defeat the preceding guardian to open the crossing.",
+        CourierMemoryAction.Opening=>"Finish the opening before exploring realm memory quests.",
+        CourierMemoryAction.Awaken=>"Memory returned. Awaken to use the passive you have already earned.",
+        _=>"Memory returned. Choose this passive when you want its effect."};
+    internal static bool CanTrack(CourierMemoryAction action)=>action is CourierMemoryAction.Accept or
+        CourierMemoryAction.Recover or CourierMemoryAction.Return or CourierMemoryAction.RealmGate;
 }
 
 public sealed partial class Journey
 {
+    internal CourierMemoryAction CourierRoute(Talent perk)
+    {
+        if(Route==0||CourierMemory.For(perk) is not {} memory)return CourierMemoryAction.None;
+        if(OpeningActive)return CourierMemoryAction.Opening;
+        int stage=Errands[memory.Realm];
+        if(stage==3)return Awakened?CourierMemoryAction.None:CourierMemoryAction.Awaken;
+        if(!CanTravel(memory.Realm))return CourierMemoryAction.Sealed;
+        if(Realm!=memory.Realm)return CourierMemoryAction.RealmGate;
+        return stage switch {0=>CourierMemoryAction.Accept,1=>CourierMemoryAction.Recover,
+            2=>CourierMemoryAction.Return,_=>CourierMemoryAction.None};
+    }
+
     [JsonInclude] private Talent ChosenTalent { get; set; }
     internal Talent ActiveTalent => HasTalent(ChosenTalent) ? ChosenTalent : Talent.None;
     internal bool HasTalent(Talent id) => (uint)id<Passive.Book.Length && (id==Talent.None || Awakened && Passive.Book[(int)id].Learned(this));
@@ -55,6 +103,8 @@ internal sealed class PassiveTracker
             Talent.Feather when hit.Slot>=5 && !hit.Guarded && hit.Range>=8 => new(Step:true),
             Talent.Companion when hit.Slot is >=5 and <=10 && j.Companion!=0 => new(Spirit:8),
             Talent.Calling when hit.Slot==12 => new(Spirit:12),
+            Talent.StillThread when hit.Basic && hit.Counter => new(Ward:1.5f),
+            Talent.WindThread when hit.Air && hit.Finish && !hit.Counter => new(Spirit:6),
             _ => default
         };
         if(perk!=default)ready=now+Delay;

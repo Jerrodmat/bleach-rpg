@@ -67,7 +67,8 @@ public partial class Expedition
         bool boost = Traveling && !combat && !traversal.Winded;
         var local = dir.Rotated(Vector3.Up,-yaw);
         float? height = focus == null ? null : focus.A.Pos.Y-body.Position.Y;
-        var aim = FlightProgress.Goal(local.X,-local.Z,lift,pitch,pace,vertical,height,boost);
+        float? gap = focus==null?null:Flat(focus.A.Pos-body.Position).Length();
+        var aim = FlightProgress.Goal(local.X,-local.Z,lift,pitch,pace,vertical,height,boost,gap);
         var goal = new Vector3(aim.X,aim.Y,aim.Z).Rotated(Vector3.Up,yaw);
         if (traversal.TakingOff && lift==0) goal.Y=9;
 

@@ -57,8 +57,7 @@ public partial class Expedition
             park = DressPitchPark(block);
         }
         park.Root.Show();
-        park.Number.Visible = j.SevenLit;
-        park.Unlit.Visible = !j.SevenLit;
+        SetPitchNumber(park,j.SevenLit);
         park.Thread.Visible = quiet && j.VisitedTownSite(2) && (!j.SevenLit || time<replayThreadUntil) && time>=threadAt;
         park.Sight.Visible = quiet && panel==null && Input.IsKeyPressed(Key.Q);
         var sky = TownPlan.Sky(TownClock);
@@ -69,6 +68,12 @@ public partial class Expedition
             float fall = Mathf.Max(0,1-Mathf.PosMod(TownClock,8)*.3f);
             park.Petal.Position = Mitt + new Vector3(.17f*Mathf.Sin(fall*9),.09f+fall*2,0);
         }
+    }
+
+    static void SetPitchNumber(PitchPark park,bool earned)
+    {
+        park.Number.Visible=earned;
+        park.Unlit.Visible=!earned;
     }
 
     static MeshInstance3D PitchProp(Node3D root, Mesh mesh, Material finish, Vector3 at)
@@ -90,7 +95,7 @@ public partial class Expedition
     {
         var root = new Node3D{Name="OneMorePitch"};
         block.AddChild(root);
-        Node3D thread = new(), sight = new(), number = new(), unlit = new();
+        Node3D thread = new(), sight = new(), number = new(){Name="EarnedSeven"}, unlit = new(){Name="UnlitSeven"};
         root.AddChild(thread);
         root.AddChild(sight);
         root.AddChild(number);
@@ -104,8 +109,12 @@ public partial class Expedition
             new StandardMaterial3D{AlbedoColor=new Color("e3a06f")},new(151,.632f,-53));
         var petal = PitchProp(root,new BoxMesh{Size=new(.125f,.022f,.065f)},Glow(new("ff9bbf")),Mitt);
         // A folded uniform, the palm of the glove and five curled fingers.
-        PitchProp(root,new BoxMesh{Size=new(.72f,.046f,.51f)},cotton,Mitt-Vector3.Up*.06f);
-        PitchProp(root,new BoxMesh{Size=new(.71f,.38f,.04f)},cotton,new(151,.98f,-52.91f));
+        if(RiversidePitchArt.Enabled)RiversidePitchArt.MountKeepsake(root,Mitt);
+        else
+        {
+            PitchProp(root,new BoxMesh{Size=new(.72f,.046f,.51f)},cotton,Mitt-Vector3.Up*.06f);
+            PitchProp(root,new BoxMesh{Size=new(.71f,.38f,.04f)},cotton,new(151,.98f,-52.91f));
+        }
         void Digit(Node3D parent, Vector3 center, float height, Material paint)
         {
             var corner = center + new Vector3(.28f,.46f,0)*height;
@@ -113,14 +122,23 @@ public partial class Expedition
             StitchLine(parent,corner,center+new Vector3(-.14f,-.46f,0)*height,height*.11f,paint);
         }
         Digit(root,new(151,.99f,-52.875f),.31f,coral);
-        Digit(unlit,Seven,1.97f,cotton);
-        Digit(number,Seven,1.97f,amber);
-        var palm = PitchProp(root,new SphereMesh{Radius=.16f,Height=.32f},leather,Mitt);
-        palm.Scale = new(1,.5f,.84f);
+        if(RiversidePitchArt.Enabled)
+        {
+            RiversidePitchArt.MountSeven(unlit,Seven,cotton);
+            RiversidePitchArt.MountSeven(number,Seven,amber);
+        }
+        else
+        {
+            Digit(unlit,Seven,1.97f,cotton);
+            Digit(number,Seven,1.97f,amber);
+            var palm = PitchProp(root,new SphereMesh{Radius=.16f,Height=.32f},leather,Mitt);
+            palm.Scale = new(1,.5f,.84f);
+        }
         for (int i=-2;i<=2;i++)
         {
             var finger = Mitt+new Vector3(.067f*i,.044f,.05f);
-            StitchLine(root,finger,finger+new Vector3(.026f*i,.02f,.17f-.033f*Math.Abs(i)),.063f,leather);
+            if(!RiversidePitchArt.Enabled)
+                StitchLine(root,finger,finger+new Vector3(.026f*i,.02f,.17f-.033f*Math.Abs(i)),.063f,leather);
             var tip = Mitt+new Vector3(.1f*i,.89f-.057f*i*i,.1f);
             StitchLine(sight,Mitt+new Vector3(.059f*i,.52f,.1f),tip,.047f,mint);
         }

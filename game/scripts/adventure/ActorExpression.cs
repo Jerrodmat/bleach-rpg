@@ -6,7 +6,7 @@ internal sealed partial class Actor
     // Each key is a complete drawing projected onto the Blender sculpt.
     // Keep the eye whites, irises and lashes on the same lid arc at every key.
     enum StrokePart { Fixed, Brow, Fold, Eye, Iris, Lash, Lip, LowerLip, Bite }
-    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0)
+    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0,bool mangaEyes=false,bool portraitV3=false)
     {
         readonly List<Vector3> rest=[],focus=[],blink=[],voice=[],hurt=[],smile=[];
         readonly List<Vector3> left=[],right=[];
@@ -53,6 +53,9 @@ internal sealed partial class Actor
                         p.X+=side*.006f*(1-inner);
                         p.Y+=.009f*(1-inner)-.003f*inner;
                     }else if(race==2)p.Y=.036f+.87f*(p.Y-.036f);
+                    // These cuts previously adjusted a temporary point only.
+                    // Commit the distinct brow geometry to all of its keys.
+                    if(mangaEyes)neutral=intent=closed=open=wince=amused=p;
                 }
                 float root=race switch{0=>female?.014f:.009f,1=>.004f,2=>.009f,4=>.012f,_=>.006f};
                 float arch=race switch{0=>.002f,2=>-.008f,4=>-.002f,5=>.002f,_=>-.004f};
@@ -71,16 +74,14 @@ internal sealed partial class Actor
                 float slant=x-.073f;
                 // Five apertures share the same blink and gaze keys. The
                 // inside corner stays close to the nose even at full focus.
-                float rise=race switch{0=>female?-.118f:-.082f,1=>.143f,2=>-.106f,4=>-.024f,_=>.146f};
-                float height=race switch{0=>1.13f,1=>female?.85f:.78f,2=>.86f,4=>1.16f,_=>.91f};
-                float width=race switch{0=>.936f,1=>1.085f,2=>1.056f,4=>.938f,_=>1.03f};
+                var metrics=EyeMetrics.For(female,race,portraitV3);
+                float rise=metrics.Rise,height=metrics.Height,width=metrics.Width,taper=metrics.Taper;
                 float corner=Mathf.SmoothStep(.085f,.135f,x);
-                float taper=race switch{0=>-.0035f,1=>.001f,2=>-.003f,4=>-.002f,_=>.004f};
                 p.X+=side*slant*(width-1);
                 if(iris){
                     // The iris disappears behind the upper lash. Avoid letting
                     // the dark limbal ring draw over the crease above the eye.
-                    p.Y=Mathf.Clamp(p.Y,female?-.022f:-.0175f,(female?.010f:.006f)+.24f*slant);
+                    p.Y=Mathf.Clamp(p.Y,portraitV3?-.022f:female?-.022f:-.0175f,(portraitV3?.009f:female?.010f:.006f)+.24f*slant);
                 }
                 p.Y=(p.Y+.004f)*height-.004f+rise*slant+taper*corner;
                 neutral=new(p.X,p.Y+.001f+.06f*(p.Y+.005f)-.04f*slant);
@@ -100,7 +101,7 @@ internal sealed partial class Actor
                 wince=side<0?pinch:pinch.Lerp(intent,.49f);
                 amused=neutral.Lerp(intent,side>0?.64f:.23f);
             }else if(part is StrokePart.Lip or StrokePart.LowerLip or StrokePart.Bite){
-                float center=female?-.121f:-.133f;
+                float center=portraitV3?-.123f:female?-.121f:-.133f;
                 float corner=Mathf.SmoothStep(.009f,female?.042f:.051f,x);
                 if(part==StrokePart.Bite){
                     // The coloured mouth interior collapses under the resting lip.
@@ -123,6 +124,20 @@ internal sealed partial class Actor
                     }
                 }
             }
+            // Project the actual iris into the aperture painted for this
+            // exact facial key, including the old gaze offset and the
+            // smaller/shifted iris of the exert frame. Hollow mask slits
+            // use their own closed shell and never enter this branch.
+            bool crop=mangaEyes&&socketSide==0&&part==StrokePart.Iris;
+            if(crop)
+            {
+                neutral=ClipEye(female,race,side,neutral,EyeKey.Rest,portraitV3);
+                intent=ClipEye(female,race,side,intent,EyeKey.Focus,portraitV3);
+                closed=ClipEye(female,race,side,closed,EyeKey.Blink,portraitV3);
+                open=ClipEye(female,race,side,open,EyeKey.Exert,portraitV3);
+                wince=ClipEye(female,race,side,wince,EyeKey.Wince,portraitV3);
+                amused=ClipEye(female,race,side,amused,EyeKey.Smirk,portraitV3);
+            }
             var basePoint=project(neutral,lift);
             Vector3 Draw(Vector2 pos)=>pos==neutral?basePoint:project(pos,lift);
             rest.Add(basePoint);
@@ -134,8 +149,14 @@ internal sealed partial class Actor
             if(socketSide!=0){tint.Add(color);return;}
             if(part==StrokePart.Iris){
                 var step=new Vector2(.0105f,side*.0018f);
-                left.Add(project(neutral-step,lift));
-                right.Add(project(neutral+step,lift));
+                Vector2 towardLeft=neutral-step,towardRight=neutral+step;
+                if(crop)
+                {
+                    towardLeft=ClipEye(female,race,side,towardLeft,EyeKey.Rest,portraitV3);
+                    towardRight=ClipEye(female,race,side,towardRight,EyeKey.Rest,portraitV3);
+                }
+                left.Add(project(towardLeft,lift));
+                right.Add(project(towardRight,lift));
             }else{
                 left.Add(basePoint);
                 right.Add(basePoint);
@@ -280,5 +301,6 @@ internal sealed partial class Actor
         }
         Apply(expression);
         if(secondEye!=null)Apply(secondEye);
+        if(RegaliaFx?.AlmightyEyes is {} iris&&GodotObject.IsInstanceValid(iris))Apply(iris);
     }
 }

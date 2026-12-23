@@ -40,10 +40,14 @@ public partial class WorldArt
 
     // A different warm interior behind each bay. The hash is anchored to the
     // instance origin so the choice is stable after unloading, even on corners.
-    ShaderMaterial WindowFinish() => window ??= new ShaderMaterial{Shader=new Shader{Code="""
+    ShaderMaterial WindowFinish()
+    {
+        if(window!=null)return window;
+        window=new ShaderMaterial{Shader=new Shader{Code="""
         shader_type spatial;
         render_mode specular_disabled;
         uniform float dark;
+        uniform bool karakura_painted_town = false;
         varying vec3 point;
         varying flat float room;
         void vertex(){
@@ -58,15 +62,26 @@ public partial class WorldArt
             float warm=smoothstep(room*.94+.07,room*.94+.23,dark)*step(room,.72);
             float blind=mix(.61,1.,step(.29,fract(rake*.69)));
             vec3 light=mix(vec3(1.,.38,.14),vec3(1.,.83,.48),room);
-            vec3 glass=mix(COLOR.rgb,vec3(.15,.44,.63),.53)*(.68+.29*horizon+.17*glare);
+            // Retain each authored pane color and unchanged warm night rooms.
+            // Reduce uniform icy glare in the optional street palette.
+            vec3 glass=karakura_painted_town
+                ?mix(COLOR.rgb,vec3(.18,.34,.43),.34)*(.72+.24*horizon+.12*glare)
+                :mix(COLOR.rgb,vec3(.15,.44,.63),.53)*(.68+.29*horizon+.17*glare);
             ALBEDO=glass*(1.-.43*dark);
             EMISSION=mix(vec3(.026,.06,.09)*(1.-dark),light*blind*(.64+.61*room),warm);
         }
         """}};
+        window.SetShaderParameter("karakura_painted_town",paintedTown);
+        return window;
+    }
 
-    ShaderMaterial WallFinish() => wall ??= new ShaderMaterial{Shader=new Shader{Code="""
+    ShaderMaterial WallFinish()
+    {
+        if(wall!=null)return wall;
+        wall=new ShaderMaterial{Shader=new Shader{Code="""
         shader_type spatial;
         render_mode world_vertex_coords, specular_disabled;
+        uniform bool karakura_painted_town = false;
         varying vec3 point;
         varying vec3 norm;
         void vertex(){ point=VERTEX; norm=NORMAL; }
@@ -79,10 +94,24 @@ public partial class WorldArt
             // instead of scattering bright, noisy speckles over every wall.
             float grad=(.81+.19*height)*(.91+.09*norm.x);
             vec3 tone=mix(vec3(dot(COLOR.rgb,vec3(.2126,.7152,.0722))),COLOR.rgb,.86);
+            if(karakura_painted_town) {
+                grad=(.77+.23*height)*(.90+.10*norm.x);
+                tone=mix(vec3(dot(COLOR.rgb,vec3(.2126,.7152,.0722))),COLOR.rgb,.82)*vec3(1.035,1.02,.975);
+            }
             ALBEDO=tone*mix(.97,grad,face)+(.005*fleck-.0025)*face;
+            if(karakura_painted_town) {
+                // Only broad, slowly varying painted plaster, fade against
+                // distance derivatives rather than inventing noisy texture.
+                float weather=(.021*sin(point.x*.33+point.z*.24+point.y*.19)+.012*cos(point.y*.91+point.z*.41))*
+                    (1.-smoothstep(.35,1.7,length(fwidth(point))));
+                ALBEDO*=1.+weather*face;
+            }
             ROUGHNESS=.97;
         }
         """}};
+        wall.SetShaderParameter("karakura_painted_town",paintedTown);
+        return wall;
+    }
 
     void SetupTownLight()
     {
@@ -178,8 +207,14 @@ public partial class WorldArt
         lantern?.SetShaderParameter("dark",lights);
         lampPaper?.SetShaderParameter("dark",lights);
         window?.SetShaderParameter("dark",lights);
+        arcadeUpperWindows?.SetShaderParameter("dark",lights);
         townGround!.SetShaderParameter("dark",lights);
         townGround.SetShaderParameter("wet",rain);
+        if(rainAfterglow){
+            var surface=TownPlan.SurfaceWetness(seconds);
+            townGround.SetShaderParameter("retained_film",surface.Film);
+            townGround.SetShaderParameter("retained_puddles",surface.Puddles);
+        }
         water!.SetShaderParameter("night",night);
         water.SetShaderParameter("evening",dusk);
         sun.RotationDegrees=new(-52+dusk*35-night*6,-48-dusk*28,0);

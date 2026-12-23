@@ -69,32 +69,53 @@ internal sealed partial class Actor
             5=>i==0&&Skill is 1 or 4,
             _=>false
         };
-        float palm=casting&&openPalm?currentMix:0;
+        bool twinLeft=i==0 && RegaliaFx?.TwinVisible==true && TwinBladeSocket!=null;
+        bool pantera=race==5&&RegaliaFx?.PanteraClawsActive==true;
+        bool wolfHeld=race==5&&RegaliaFx?.StarrkHeld==true;
+        bool wolfNamed=wolfHeld&&WolfPairedCast;
+        bool ginjoNamed=race==4&&i==1&&GinjoNamedCast;
+        bool forniNamed=race==5&&i==0&&ForniNamedCast;
+        float palm=casting&&openPalm&&!twinLeft&&!wolfNamed&&!ginjoNamed&&!forniNamed?currentMix:0;
         if(race==0 && i==1 && !casting && (countering || StrikeStep==3 && !AirStrike)){
             // Turn the closed guard into a heel-of-the-hand strike.
             float offset=attackAge-attackBeat.Contact;
             palm=currentMix*Ramp(offset,-.098f,-.022f)*(1-Ramp(offset,.046f,.15f));
         }
         float close=race switch{
-            1=>i==1?1:gripBlend,
+            1=>i==1||twinLeft?1:gripBlend,
             2=>i==1?1:currentMix,
             4=>Mathf.Max(.73f,Mathf.Max(currentMix,block)),
-            5=>i==1?1:Mathf.Max(currentMix,block),
+            5=>i==1||RegaliaFx?.SantaTeresaVisible==true||wolfHeld?1:Mathf.Max(currentMix,block),
             _=>Mathf.Max(currentMix,block)
         };
+        if(pantera)
+        {
+            // Existing contact drives the cosmetic claw flex rather than a
+            // clenched, weapon-aligned sword hand. No other pose changes.
+            float offset=attackAge-(casting?.095f:attackBeat.Contact);
+            float spread=currentMix*(1-Ramp(offset,-.025f,.065f));
+            close=Mathf.Clamp(.34f+.28f*currentMix-.28f*spread+.52f*block,0,1);
+        }
         if(release){
             // Let the fingers leave the string ahead of the elbow's recoil.
             float loose=casting?Skill==1?.062f:Skill==2?.093f:0:attackBeat.Contact;
             close*=1-Ramp(attackAge,loose-.018f,loose+.038f);
         }
+        if(ginjoNamed||forniNamed)close=1;
         close*=1-palm;
         limb.Grip=posed&&dt>0?Mathf.Lerp(limb.Grip,close,Ease(dt,35)):close;
         float curl=limb.Grip;
         var tilt=Quaternion.FromEuler(new(.23f+.09f*wind+.75f*palm,s*(.14f+.94f*palm),-s*.10f));
-        if((race==1||race==5&&i==1)&&curl>.01f){
-            var local=elbows[i].GlobalBasis.Inverse()*Rig.WeaponSocket.GlobalBasis.Y.Normalized();
+        if((race==1||race==5&&i==1&&!pantera)&&curl>.01f){
+            var axis=twinLeft?TwinBladeSocket!.GlobalBasis.Y:Rig.WeaponSocket.GlobalBasis.Y;
+            var local=elbows[i].GlobalBasis.Inverse()*axis.Normalized();
             if(local.Z>0)local=-local;
             tilt=tilt.Slerp(new Quaternion(Vector3.Forward,local.Normalized()),.64f*curl);
+        }
+        if(wolfNamed&&i==0&&currentMix>0)
+        {
+            var local=(elbows[i].GlobalBasis.Inverse()*StarrkAimDirection).Normalized();
+            if(local.LengthSquared()>.01f)tilt=tilt.Slerp(new Quaternion(Vector3.Forward,local),currentMix);
         }
         bones.SetBonePoseRotation(limb.Hand,tilt);
         for(int f=0;f<5;f++){

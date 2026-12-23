@@ -37,9 +37,15 @@ public partial class Expedition
             RaidPhase.Exposed=>"Shield down   ·   Attack",
             _=>"Step into the gold circle"
         };
+        if(raid.ReplyFirst)action="Beat 1/2 · Close in first · Reply follows";
+        else if(raid.ReplyActive)action=raidView.Phase==RaidPhase.Retreat?
+            "Beat 2/2 · Move out beyond 5m":"Beat 2/2 · Close in within 2.35m";
         if(raid.Dread&&raidView.Phase is RaidPhase.Retreat or RaidPhase.Gather or RaidPhase.Echo){
-            var delta=body.Position-RaidSite;
-            if(!RaidProgress.Threat(j.Realm,raidView.Phase,RaidBeat,delta.X,delta.Z))action="Safe";
+            bool threatened=DreadThreat(raidView.Phase,RaidBeat,body.Position);
+            if(!threatened)action=HymnNextCue() is {} next?"Hold now · After echo "+BearingTo(next):"Safe";
+            else if(OnlineHost&&PartyMembers.Count>1&&j.ActiveSignature==TrainingSignature.Shelter&&
+                life>0&&energy>0&&ShelterCandidate(m=>DreadThreat(raidView.Phase,RaidBeat,m.Position))!=0)
+                action+=" · Time RMB · Shelter";
             string wave=raidView.Phase==RaidPhase.Echo?$"Echo {raidView.Echo+1}/{(raidView.Second?2:1)}":"Wave";
             action=wave+"   ·   "+action;
         }
@@ -79,12 +85,58 @@ public partial class Expedition
         raidArena.AddChild(raidWave);
         raidEcho=raid.Dread?CreateSigil(raidArena):null;
         if(raidEcho!=null)raidEcho.Visible=false;
+        BuildHymnRoutePreview();
+    }
+
+    // A reliable state snapshot may be a late observer's first view.
+    // Only a known, consecutive prior commitment owns a Dread impact.
+    static bool DreadImpactDue(RaidView previous,RaidView next)
+    {
+        if(previous.Second!=next.Second||previous.Round!=next.Round)return false;
+        return previous.Phase switch
+        {
+            RaidPhase.Seals=>next.Phase==RaidPhase.Seals&&next.Until>previous.Until,
+            RaidPhase.Retreat or RaidPhase.Gather=>next.Phase==RaidPhase.Echo&&next.Echo==0,
+            RaidPhase.Echo=>next.Phase==RaidPhase.Echo&&previous.Second&&previous.Echo==0&&next.Echo==1 ||
+                next.Phase==RaidPhase.Exposed&&previous.Echo==(previous.Second?1:0),
+            _=>false
+        };
     }
 
     void SetRaidView(RaidView view)
     {
         if(view==raidView)return;
-        if(view.Phase is RaidPhase.Exposed or RaidPhase.Echo){
+        if(raid.Dread)
+        {
+            if(DreadImpactDue(raidView,view))
+            {
+                var previous=raidView;
+                int beat=previous.Phase==RaidPhase.Echo?RaidProgress.EchoBeat(j.Realm,previous.Round,previous.Echo):0;
+                // Dread damage is a full-height column. Paint just like
+                // its existing warning, at this viewer's current elevation.
+                DreadRaidImpactArt.Draw(raidArena,RaidSite+Vector3.Up*body.Position.Y,j.Realm,previous.Phase,beat);
+                if(previous.Phase==RaidPhase.Seals)
+                {
+                    if(InRaid(body.Position))Notify("Seal pulse   ·   One player can link both now");
+                }
+                else
+                {
+                    audio.Play(AnimeSfxKind.HitImpact,.76f,-8);
+                    raidBoss!.A.Swing=.33f;
+                }
+            }
+            else if(InRaid(body.Position))audio.Play(AnimeSfxKind.KidoChime,view.Lights==0?.82f:1.18f,-10);
+        }
+        else if(raid.Responsive&&raidView.Second&&view.Second&&
+            (raidView.Phase is RaidPhase.Retreat or RaidPhase.Gather)&&
+            (raidView.Echo==0&&view.Echo==1&&(view.Phase is RaidPhase.Retreat or RaidPhase.Gather)||
+             raidView.Echo==1&&view.Echo==0&&view.Phase==RaidPhase.Exposed))
+        {
+            BellEaterReplyArt.Draw(raidArena,raidBoss!.A.Pos,raidView.Phase,raidView.Echo==1);
+            audio.Play(AnimeSfxKind.HitImpact,raidView.Echo==1?.67f:.89f,-8);
+            raidBoss.A.Swing=.33f;
+        }
+        else if(view.Phase is RaidPhase.Exposed or RaidPhase.Echo){
             Pulse(raidBoss!.A.Pos,raidView.Phase==RaidPhase.Retreat?5:RaidRadius,ember);
             audio.Play(AnimeSfxKind.HitImpact,.76f,-8);
             raidBoss!.A.Swing=.33f;
@@ -104,6 +156,7 @@ public partial class Expedition
         bool gather=view.Phase==RaidPhase.Gather;
         raidWave.Scale=Vector3.One*(gather?RaidRadius:5);
         wavePaint.SetShaderParameter("inner",gather?2.35f/RaidRadius:0);
+        wavePaint.SetShaderParameter("echo_mark",raid.Responsive&&view.Echo==1);
         for(int i=0;i<2;i++){
             var seal=raidSeals[i];
             seal.Visible=view.Phase==RaidPhase.Seals;
@@ -128,7 +181,9 @@ public partial class Expedition
                 Mathf.Clamp(1-(raidView.Until-WorldTime)/RaidProgress.EchoTime(j.Realm),0,1));
         }
         raidCrown.Rotation=Vector3.Up*WorldTime;
+        DrawHymnRoutePreview();
         if(raidWave.Visible)
-            wavePaint.SetShaderParameter("progress",Mathf.Clamp(1-(raidView.Until-WorldTime)/RaidProgress.Warning,0,1));
+            wavePaint.SetShaderParameter("progress",Mathf.Clamp(1-(raidView.Until-WorldTime)/
+                (raid.Responsive&&raidView.Echo==1?RaidProgress.ReplyWarning:RaidProgress.Warning),0,1));
     }
 }

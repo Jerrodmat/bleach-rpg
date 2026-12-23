@@ -42,10 +42,12 @@ public partial class Expedition
 
     string HollowReleaseHelp => j.OriginComplete ? j.ReleasePreview(j.HollowStage) : "Release trial   /   " + j.OriginHint;
 
+    bool HollowMasteryBusy()=>Released || foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f));
+
     void OpenHollowEvolution()
     {
         if (duel || Form != 3 || j.OpeningActive) return;
-        bool fighting = Released || foes.Exists(f => f != practice && f.Hp > 0 && Engaged(f));
+        bool fighting = HollowMasteryBusy();
         int stage = j.HollowEvolutionStage;
         string tale = stage switch
         {
@@ -72,10 +74,12 @@ public partial class Expedition
             {
                 string completed=j.HollowQuestName;
                 int previousSlots = j.MutationSlots;
-                if (!j.EvolveHollow()) return;
+                if (HollowMasteryBusy() || !j.EvolveHollow()) return;
                 ApplyHollowForm();
                 spirit.Burst();
-                audio.Play(AnimeSfxKind.BankaiBurst, .74f, -8);
+                HollowInkEffects.Reveal(worldActors, body.Position, j.HollowEvolutionStage, SpiritTone);
+                if(!audio.PlayHollowEvolution(j.HollowEvolutionStage))
+                    audio.Play(AnimeSfxKind.BankaiBurst, .74f, -8);
                 Pulse(body.Position, 3.7f, SpiritTone, .42f);
                 string message = j.HollowTitle + (j.MutationSlots > previousSlots ? "   /   One mutation slot gained" : "   /   Form evolved");
                 Close();
@@ -88,42 +92,85 @@ public partial class Expedition
                     3 => "The chorus breaks. You call for the pack in your own voice. A small howl answers from beyond the dunes.",
                     _ => "You lay the last meal beside the bowl. A line of little paw prints circles back to you. For the first time, your hunger falls silent."
                 };
+                bool gainedSlot=j.MutationSlots>previousSlots;
                 var result=Menu(j.HollowTitle,$"QUEST COMPLETE   /   {completed}\n\n{memory}\n\n"+
                     j.HollowFormEffect(stage+1)+"\n"+HollowReleaseHelp+
+                    (gainedSlot?$"\nNew mutation slot   ·   {j.EquippedMutations}/{j.MutationSlots} filled. Choose one now or keep hunting.":"")+
                     (j.HollowEvolutionComplete ? "\n\nAll five evolutions complete." :
                      $"\n\nNEXT QUEST   /   {j.HollowQuestName}\n{j.HollowQuestHint}"));
+                if(gainedSlot)
+                {
+                    Button(result,"Choose a mutation",OpenHollowMutations);
+                    result.GetChild<Button>(-1).Name="HollowMutationReward";
+                }
                 Button(result,"Return to the hunt",Close);
-                Button(result,j.HollowEvolutionComplete ? "Mutations" : "Read the next quest",OpenHollowEvolution);
+                if(!j.HollowEvolutionComplete)Button(result,"Read the next quest",OpenHollowEvolution);
+                else if(!gainedSlot)Button(result,"Mutations",OpenHollowMutations);
             });
 
         var current=new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart, Modulate=cyan,
             Text=$"CURRENT FORM   /   {j.HollowTitle}\n{j.HollowFormEffect(stage)}\n{HollowReleaseHelp}\n"+
                 (j.MutationSlots==0 ? "Mutation slots unlock at Menos Grande." :
-                 $"Mutations   {j.EquippedMutations}/{j.MutationSlots}   ·   Select a mutation to equip or remove it.") };
+                 $"Mutations   {j.EquippedMutations}/{j.MutationSlots}   ·   Customize your unlocked slots.") };
+        if(j.MutationSlots>0)
+            Button(list,$"Mutations   /   {j.EquippedMutations}/{j.MutationSlots}",OpenHollowMutations);
         list.AddChild(current);
-        if(j.MutationSlots==0){Button(list,"Return",Close);return;}
-        foreach (var mutation in Enum.GetValues<HollowMutation>())
+        Button(list, "Return", Close);
+    }
+
+    void OpenHollowMutations()
+    {
+        if(duel||Form!=3||j.OpeningActive||j.MutationSlots==0)return;
+        bool fighting=HollowMasteryBusy();
+        var list=LedgerShell("HollowMutationLoadout",j.HollowTitle+"   /   Mutations",
+            $"Slots   {j.EquippedMutations}/{j.MutationSlots}   ·   "+
+            (fighting?"Finish combat and release before changing mutations.":"Equip and remove freely outside combat."),out var surface);
+        var current=LedgerCard(list,"CURRENT FORM + EQUIPPED MUTATIONS","f4c574",Motif.Bone,"HollowMutationTotals");
+        // Raw 100 makes the existing integer damage multiplier a clear
+        // percentage. These are only this component, not a DPS prediction.
+        int basic=j.MutatedDamage(100,0)-100,arts=j.MutatedDamage(100,1)-100;
+        int hp=j.MutationRecovery(0,3,false,false).Health,sp=j.MutationRecovery(0,1,true,false).Spirit;
+        LedgerText(current,$"Basic damage +{basic}%   ·   Damaging core arts +{arts}%",21,"fff4df").Name="HollowMutationDamage";
+        LedgerText(current,$"Basic finisher +{hp} HP   ·   Air strike / counter +{sp} SP",16,"89dfd4").Name="HollowMutationRecovery";
+        LedgerText(current,"This is only the Hollow-specific multiplier, not total hit damage. Stats, release and target still matter; school techniques do not gain this multiplier.",14,"b9c9dc");
+        LedgerProgress(current,"HollowMutationSlots",j.EquippedMutations,j.MutationSlots,new Color("f4c574"));
+
+        var grid=LedgerColumns(list,surface);grid.Name="HollowMutationGrid";
+        foreach(var mutation in Enum.GetValues<HollowMutation>())
         {
-            string label = mutation switch
+            string name=mutation switch
             {
-                HollowMutation.Talons => "Serrated talons    /    +10% basic damage",
-                HollowMutation.Glands => "Venom glands    /    +12% art damage",
-                HollowMutation.Marrow => "Living marrow    /    Finishers restore 9 HP",
-                _ => "Siphon    /    Air strikes and counters restore 8 SP"
+                HollowMutation.Talons=>"Serrated talons",
+                HollowMutation.Glands=>"Venom glands",
+                HollowMutation.Marrow=>"Living marrow",
+                _=>"Siphon"
             };
-            bool active = j.HasMutation(mutation);
-            Button(list, (active ? "[x]   " : "[ ]   ") + label, () =>
+            string effect=mutation switch
             {
-                if (!j.ToggleMutation(mutation)) return;
+                HollowMutation.Talons=>$"+{Journey.TalonDamageBonus}% basic damage",
+                HollowMutation.Glands=>$"Damaging core arts +{Journey.GlandDamageBonus}%",
+                HollowMutation.Marrow=>$"Basic finishers and counters restore {Journey.MarrowHealth} HP",
+                _=>$"Basic air strikes and counters restore {Journey.SiphonSpirit} SP"
+            };
+            bool active=j.HasMutation(mutation),full=!active&&j.EquippedMutations>=j.MutationSlots;
+            string color=active?"f4c574":"89dfd4";
+            var card=LedgerCard(grid,active?"EQUIPPED":full?"SLOTS FULL":"AVAILABLE",color,
+                mutation switch {HollowMutation.Talons=>Motif.Fang,HollowMutation.Glands=>Motif.Tide,
+                    HollowMutation.Marrow=>Motif.Bone,_=>Motif.Wing},"HollowMutation"+mutation);
+            LedgerText(card,name,22,"fff4df");
+            LedgerText(card,effect,16,"d8e4ee").Name="HollowMutationEffect"+mutation;
+            if(full)LedgerText(card,"Remove another mutation first.",14,"b9c9dc");
+            Button(card,active?"Remove "+name:full?"Slots full":"Equip "+name,()=>{
+                if(HollowMasteryBusy()||!j.ToggleMutation(mutation))return;
                 ApplyHollowForm();
                 SaveJourney();
-                OpenHollowEvolution();
+                OpenHollowMutations();
             });
-            var button = list.GetChild<Godot.Button>(-1);
-            button.Disabled = fighting || (!active && j.EquippedMutations >= j.MutationSlots);
-            if (active) button.AddThemeColorOverride("font_color", cyan);
+            var button=card.GetChild<Button>(-1);button.Name="HollowMutationAction"+mutation;
+            button.Disabled=fighting||full;
         }
-        Button(list, "Return", Close);
+        Button(list,"Back to evolution   /   M",OpenHollowEvolution);
+        Button(list,"Return to the hunt",Close);
     }
 
     // Joint-local growths follow the existing animation rig, including gliding and air attacks.
@@ -135,84 +182,17 @@ public partial class Expedition
         if (IsInstanceValid(hollowMask)) hollowMask!.QueueFree();
         hollowCrest = hollowMask = null;
         player.Root.Scale = Vector3.One;
+        player.SetMenosBaseSilhouette(!duel && Form==3 && j.HollowEvolutionStage==3);
         if (duel || Form != 3) return;
         int stage = j.HollowEvolutionStage;
         var dimensions = j.HollowFormScale;
         player.Root.Scale = new Vector3(dimensions.Width, dimensions.Height, dimensions.Depth);
-        if (stage == 0) return;
-
         hollowCrest = new Node3D { Name = "HollowCrest" };
         player.Rig.UpperBodyPivot.AddChild(hollowCrest);
         hollowMask = new Node3D { Name = "HollowMaskEvolution" };
         player.Rig.UpperBodyPivot.GetNode<Node3D>("head_pivot").AddChild(hollowMask);
-        var bone = new StandardMaterial3D { AlbedoColor = new Color(Look.Bone[CurrentLook.Skin]), Roughness = .8f };
-        var shade = new StandardMaterial3D { AlbedoColor = new Color("171720"), Roughness = .91f };
-        var ivory = new StandardMaterial3D { AlbedoColor = new Color("e8e0cd"), Roughness = .8f };
-        var core = Glow(SpiritTone.Lightened(.2f));
-        var spike = new CylinderMesh { TopRadius = .002f, BottomRadius = .076f, Height = 1, RadialSegments = 6 };
-        void Thorn(Node3D rootNode, Vector3 root, Vector3 tilt, float length, float width = 1, bool mutation = false)
-        {
-            var axis = Basis.FromEuler(tilt).Y;
-            rootNode.AddChild(new MeshInstance3D { Mesh = spike, MaterialOverride = bone, Rotation = tilt,
-                Position = root + axis*(length*.5f), Scale = new(width,length,width) });
-            if (mutation)
-                rootNode.AddChild(new MeshInstance3D { Mesh = spike, MaterialOverride = core, Rotation = tilt,
-                    Position = root + axis*(length*.9f), Scale = new(.29f,length*.19f,.29f) });
-        }
-        void Plate(Node3D node, Vector3 pos, Vector3 size, Vector3 rotation, Material material)
-        {
-            node.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius=.5f, Height=1, RadialSegments=12, Rings=6 },
-                MaterialOverride=material, Position=pos, Scale=size, Rotation=rotation });
-        }
-
-        // Each silhouette uses different proportions and a different arrangement of
-        // armor/mask growths instead of just recoloring the original Hollow.
-        switch (stage)
-        {
-            case 1: // Medium: compact claws/short shoulder growths.
-                foreach (int s in new[]{-1,1})
-                    Thorn(hollowCrest,new(s*.26f,.49f,.08f),new(.22f,0,-s*.8f),.24f,.7f);
-                break;
-            case 2: // Large: broad shoulders, jaw fangs and a heavier torso.
-                foreach (int s in new[]{-1,1})
-                {
-                    Plate(hollowCrest,new(s*.30f,.52f,.015f),new(.34f,.22f,.36f),new(0,0,s*.35f),bone);
-                    Thorn(hollowCrest,new(s*.34f,.52f,.04f),new(.27f,0,-s*.82f),.43f,1.15f);
-                    Thorn(hollowMask,new(s*.14f,-.12f,-.24f),new(Mathf.Pi-.2f,0,s*.20f),.21f,.72f);
-                }
-                break;
-            case 3: // Menos Grande (Gillian): tall dark body, tapered mask and collar.
-                hollowCrest.AddChild(new MeshInstance3D {
-                    Mesh=new CylinderMesh { TopRadius=.16f, BottomRadius=.37f, Height=1.05f, RadialSegments=10 },
-                    MaterialOverride=shade, Position=new(0,-.39f,.02f), Scale=new(.91f,1,.91f)
-                });
-                Plate(hollowCrest,new(0,.65f,.06f),new(.70f,.22f,.49f),Vector3.Zero,shade);
-                hollowMask.AddChild(new MeshInstance3D {
-                    Mesh=new CylinderMesh { TopRadius=.08f, BottomRadius=.008f, Height=.41f, RadialSegments=6 },
-                    MaterialOverride=ivory, Position=new(0,-.29f,-.30f), Rotation=new(.20f,0,0)
-                });
-                foreach (int s in new[]{-1,1})
-                    Thorn(hollowCrest,new(s*.27f,.58f,.11f),new(.4f,0,-s*.42f),.31f,.8f,j.HasMutation(HollowMutation.Talons));
-                break;
-            case 4: // Adjuchas: wide predatory silhouette, armor and swept-back spikes.
-                foreach (int s in new[]{-1,1})
-                {
-                    Plate(hollowCrest,new(s*.30f,.53f,-.02f),new(.38f,.25f,.38f),new(0,0,s*.22f),bone);
-                    Thorn(hollowCrest,new(s*.34f,.53f,.13f),new(.9f,0,-s*.68f),.58f,1.27f,j.EquippedMutations>0);
-                    Thorn(hollowCrest,new(s*.25f,.36f,.20f),new(.97f,0,-s*.91f),.42f,1.05f,j.EquippedMutations>1);
-                    Thorn(hollowMask,new(s*.18f,.09f,.03f),new(.58f,0,-s*.59f),.37f,1.16f);
-                }
-                break;
-            case 5: // Vasto Lorde: taller, lean humanoid with crown and white armor.
-                foreach (int s in new[]{-1,1})
-                {
-                    Plate(hollowCrest,new(s*.14f,.42f,-.15f),new(.22f,.46f,.12f),new(.05f,0,s*.12f),ivory);
-                    Plate(hollowCrest,new(s*.29f,.52f,.02f),new(.22f,.15f,.25f),new(0,0,s*.19f),ivory);
-                    Thorn(hollowMask,new(s*.15f,.17f,.03f),new(.13f,0,-s*.43f),.51f,.94f,j.EquippedMutations>0);
-                    Thorn(hollowCrest,new(s*.24f,.53f,.11f),new(.33f,0,-s*.67f),.35f,.79f,j.EquippedMutations>1);
-                    Thorn(hollowCrest,new(s*.20f,.30f,.16f),new(.75f,0,-s*.52f),.24f,.67f,j.EquippedMutations>2);
-                }
-                break;
-        }
+        HollowInkCarapace.Fit(hollowCrest, hollowMask, stage,
+            new Color(Look.Bone[CurrentLook.Skin]), SpiritTone,
+            j.EquippedMutations, j.HasMutation(HollowMutation.Talons));
     }
 }

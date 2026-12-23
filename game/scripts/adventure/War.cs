@@ -14,6 +14,7 @@ public partial class Expedition
     void ResetWar()
     {
         capture=null;
+        westGuardPlan.Reset();
         westUpdate=0;
     }
 
@@ -34,6 +35,7 @@ public partial class Expedition
         var list=Menu("West watch   /   "+j.RealmName,
             $"Banner   ·   {j.WestBanner}\n{perk}\n\n"+
             $"Hold both circles on the west road for {WarCapture.HoldSeconds} seconds each. Knock enemies clear of red circles or defeat them. Take one at a time or split up. You keep progress if pushed back.\n\n"+
+            (WestSolo?"Solo: Dusk commits to one occupied ring at a time. Take the other while clear, then return and fight or push the defender away.\n\n":"")+
             "Enter either circle to help. Pledge before battle to claim the post for your faction. Your banner stays up until you retake the post for another side. Leaving the realm ends the push.\n\n"+goal);
         if (!WarActive && WarLock.Length==0)
             Button(list,(j.WestOwner==j.Allegiance?"Reinforce":"Capture")+" for "+j.FactionName,StartWar);
@@ -48,6 +50,7 @@ public partial class Expedition
         Close();
         StopCourse();
         capture=new WarCapture();
+        westGuardPlan.Reset();
         westUpdate=0;
         Notify("West watch   ·   Take both circles");
     }
@@ -57,11 +60,20 @@ public partial class Expedition
         if (capture==null) return "";
         int next=capture.Percent(0)==100 || (capture.Percent(1)<100 &&
             body.Position.DistanceSquaredTo(westRings[1])<body.Position.DistanceSquaredTo(westRings[0])) ? 1 : 0;
+        string defense="";
+        if(WestGuardRead() is int held)
+        {
+            int other=1-held;
+            // Route the player only toward an actually unblocked, incomplete
+            // ring. Never advertise a safe circle on a predicted AI position.
+            if(capture.Blocked(held)&&!capture.Blocked(other)&&capture.Percent(other)<100)next=other;
+            defense=$" · Dusk → {(held==0?"Near":"Far")}";
+        }
         var offset=Flat(westRings[next]-body.Position).Rotated(Vector3.Up,-yaw);
         int dir=Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(offset.X,-offset.Z)*4/Mathf.Pi),8);
         string action=!j.Awakened?"Awaken to help":capture.Blocked(next)?"Clear the ring":
             body.Position.DistanceTo(westRings[next])<=WarCapture.Radius?"Hold position":"Enter ring";
-        return $"\nWest watch   {capture.Percent(0)}%  /  {capture.Percent(1)}%"+
+        return $"\nWest watch   {capture.Percent(0)}%  /  {capture.Percent(1)}%"+defense+
             $"\n{action}   {"↑↗→↘↓↙←↖"[dir]}   {Mathf.CeilToInt(offset.Length())} m";
     }
 
@@ -84,6 +96,9 @@ public partial class Expedition
                     if (f.A.Pos.DistanceTo(westRings[i])<=3.6f) enemies |= 1<<i;
             }
             capture.Advance(dt,allies,enemies);
+            if(WestSolo&&WestDefender is {Hp:>0}&&life>0)
+                westGuardPlan.Observe(time,allies,capture.Percent(0),capture.Percent(1));
+            else westGuardPlan.Reset();
             if (capture.Won) EndWar(true);
             else if (OnlineHost && (westUpdate-=dt)<=0)
             {

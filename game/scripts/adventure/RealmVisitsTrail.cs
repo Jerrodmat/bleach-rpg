@@ -6,7 +6,7 @@ namespace Adventure;
 public partial class Expedition
 {
     sealed record VisitMarker(Node3D Root, Node3D Restored, Node3D Signal, Node3D? Butterfly,
-        Label3D Title, MeshInstance3D[] Notes)
+        Label3D Title, MeshInstance3D[] Notes, RainMemoryArt? Rain, WatchReturnArt? WatchReturn)
     {
         public int DisplayedNote=-1;
     }
@@ -19,6 +19,7 @@ public partial class Expedition
     void BuildRealmVisits()
     {
         visitMarkers.Clear();
+        BuildWatchSightline();
         ResetRealmAftermath();
         lastSongPulse=int.MinValue;
         if (duel || j.Realm is not (1 or 2)) return;
@@ -44,8 +45,15 @@ public partial class Expedition
 
     void TickRealmVisits(float dt)
     {
+        TickWatchSightline(dt);
         if (j.HasRealmAftermath) TickRealmAftermath(dt);
         int step = j.RealmVisitStep(j.Realm);
+        if(j.Realm==2&&visitMarkers.Count==3&&visitMarkers[2].Rain is {} memory)
+            memory.TickField(dt,panel==null,step==3&&!duel&&practice==null,
+                body.Position.DistanceSquaredTo(visitMarkers[2].Root.Position)<=14*14);
+        if(j.Realm==1&&visitMarkers.Count==3&&visitMarkers[2].WatchReturn is {} lamps)
+            lamps.TickField(dt,panel==null,step==3&&!duel&&practice==null,
+                body.Position.DistanceSquaredTo(visitMarkers[2].Root.Position)<=34*34);
         float t = WorldTime;
         bool sensing = panel==null && practice==null && Input.IsKeyPressed(Key.Q);
         for (int i=0;i<visitMarkers.Count;i++)
@@ -138,6 +146,7 @@ public partial class Expedition
         }
         else if (step<3) Button(list,"Mark "+trail[step].Name,()=>SetTownPin(trail[step].Name,trail[step].Point));
         if (step==3 && CanExploreAftermath()) OfferAftermath(list,realm,site);
+        if(realm==1)OfferWatchSightline(list,site);
         OfferPassage(list);
         Button(list,"Leave",Close);
     }
@@ -169,6 +178,8 @@ public partial class Expedition
         string result = j.AdvanceVisit(realm,site);
         if (result.Length==0) return;
         RefreshVisits();
+        if(realm==2&&site==2&&visitMarkers.Count==3)visitMarkers[2].Rain?.Arm(world);
+        if(realm==1&&site==2&&visitMarkers.Count==3)visitMarkers[2].WatchReturn?.Arm();
         var trail = RealmVisits.For(realm);
         Pulse(trail[site].Point,1.5f,VisitColour,.58f);
         audio.Play(AnimeSfxKind.KidoChime,1.1f+site*.25f,-9);

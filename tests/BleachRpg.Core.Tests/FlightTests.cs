@@ -92,4 +92,27 @@ public class FlightTests
         Assert.Equal(4, FlightProgress.ApproachSurface(90, 0));
         Assert.Equal(0, FlightProgress.ApproachSurface(0, 0));
     }
+
+    [Theory]
+    [InlineData(0,10)]
+    [InlineData(1,8)]
+    [InlineData(2,6)]
+    [InlineData(3,4)]
+    public void FlightMeterEchoesActualCombatSpiritAndTravelExertion(int control,int drain)
+    {
+        var combat=FlightHudFuel.Read(true,true,14,91,control);
+        Assert.True(combat.Flying && combat.CombatDrain && combat.Low);
+        Assert.Equal(14,combat.Amount);
+        Assert.Equal(drain,combat.DrainRate);
+        Assert.Equal(FlightProgress.SpiritDrain(control),combat.DrainRate);
+        Assert.Equal("14 SP",combat.Label);
+        Assert.Equal($"−{drain} SP/s",combat.FlightStatus);
+        var travel=FlightHudFuel.Read(true,false,14,91,control);
+        Assert.True(travel.Flying && !travel.CombatDrain && !travel.Low);
+        Assert.Equal(91,travel.Amount);
+        Assert.Equal(0,travel.DrainRate);
+        Assert.Equal("91 exert.",travel.Label);
+        Assert.Equal("Active",travel.FlightStatus);
+        Assert.False(FlightHudFuel.Read(false,true,0,91,control).Flying);
+    }
 }

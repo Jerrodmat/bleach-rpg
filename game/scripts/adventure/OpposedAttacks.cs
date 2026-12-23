@@ -8,6 +8,49 @@ public partial class Expedition
     sealed partial class Foe
     {
         public float CastUntil, NextCast;
+        public MeshInstance3D? HadoWarning;
+        public Vector3 HadoOrigin,HadoAxis;
+        public float HadoReach;
+    }
+
+    // Stable field slots only; named discipline does not change clash tiers.
+    bool HadoSentry(Foe f)=>!f.Boss && f!=practice && f.ContractKind<0 && OnWatch(f) && f.InvasionRole==RiftPhase.Quiet &&
+        EnemyProgress.TeachesHado(f.WorldId,j.Realm,j.OpeningActive,Online,duel,j.Awakened);
+    static void ClearEnemyCast(Foe f)
+    {
+        f.CastUntil=0;
+        f.HadoWarning?.QueueFree();
+        f.HadoWarning=null;
+    }
+    void MarkHado(Foe f,Vector3 delta)
+    {
+        f.HadoOrigin=f.A.Pos;
+        f.HadoAxis=Flat(delta).Normalized();
+        if(f.HadoAxis.IsZeroApprox())f.HadoAxis=Vector3.Forward;
+        f.HadoReach=EnemyProgress.HadoLength(Flat(delta).Length());
+        bool rival=RiftRivalFight(f);
+        float width=rival?RiftRivalProgress.HalfWidth:EnemyProgress.HadoHalfWidth;
+        var paint=new ShaderMaterial{Shader=guardianWarning};
+        paint.SetShaderParameter("shape",(int)GuardianShape.Lane);
+        paint.SetShaderParameter("width",width);
+        paint.SetShaderParameter("depth",f.HadoReach*.5f);
+        paint.SetShaderParameter("spacing",GuardianAttack.Spacing);
+        paint.SetShaderParameter("accent",rival?new Color("ff97ad"):new Color("b8e4f8"));
+        paint.SetShaderParameter("progress",0f);
+        var lane=new MeshInstance3D{Name=rival?"RiftGranReyLane":"HadoLane",Mesh=new PlaneMesh{
+            Size=new Vector2(width*2,f.HadoReach)},
+            Position=f.HadoOrigin+f.HadoAxis*f.HadoReach*.5f+Vector3.Up*.075f,
+            Rotation=Vector3.Up*Facing(f.HadoAxis),MaterialOverride=paint,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+        worldActors.AddChild(lane);
+        f.HadoWarning=lane;
+    }
+    bool InHado(Foe f,Vector3 p)
+    {
+        var offset=p-f.HadoOrigin;
+        float side=offset.Dot(f.HadoAxis.Cross(Vector3.Up)),forward=offset.Dot(f.HadoAxis);
+        return RiftRivalFight(f)?RiftRivalProgress.Hits(side,forward,offset.Y,f.HadoReach):
+            EnemyProgress.HadoHits(side,forward,offset.Y,f.HadoReach);
     }
 
     bool GranRey => Form==5 && Released && (int)j.Memories==7;
@@ -19,7 +62,7 @@ public partial class Expedition
 
     AttackTier EnemyTier(Foe foe) => foe.InvasionRole==RiftPhase.Rival || foe.Boss&&j.Realm==2
         ? AttackTier.GranRey : foe.Boss||foe.InvasionRole==RiftPhase.Herald ? AttackTier.Cero : AttackTier.Bala;
-    string IncomingName(Foe foe)=>!Online && foe.Boss && j.Realm<2
+    string IncomingName(Foe foe)=>HadoSentry(foe)?"Hadō":!Online && foe.Boss && j.Realm<2
         ? (j.Realm==0 ? "Heilig Pfeil" : "Hadō")
         : EnemyTier(foe) switch
     {
@@ -49,28 +92,69 @@ public partial class Expedition
             AttackContest.Rating(enemy,slot==0?AttackTier.Blade:EnemyTier(foe)));
     }
 
-    // Only the locked enemy can start a ranged windup. Leaving the lock
-    // doesn't erase a cast already in flight. A dodge can still evade it.
+    // The solo field pack already yields its melee turns to a live cast in
+    // TickEnemy. The caster path runs first, however, so changing focus can
+    // otherwise commit a second overlapping ranged tell. Keep the existing
+    // cast, and reserve merely its start window: no cooldown is spent by
+    // the waiting enemy, and no cast is cancelled by a lock change.
+    bool FieldCastActor(Foe f)=>!Online&&!duel&&!inDojo&&!j.OpeningActive&&
+        !f.Boss&&!f.FieldGuard&&f!=practice&&f.ContractKind<0&&
+        OnWatch(f)&&f.InvasionRole==RiftPhase.Quiet&&
+        EnemyProgress.Role(f.WorldId)!=EnemyRole.None;
+
+    bool FieldCastReserved(Foe foe)
+    {
+        if(!FieldCastActor(foe)&&!RiftRivalFight(foe))return false;
+        foreach(var other in foes)
+            if(other!=foe&&other.Hp>0&&other.CastUntil>time&&(FieldCastActor(other)||RiftRivalFight(other))&&
+                Engaged(other)&&other.A.Pos.DistanceTo(body.Position)<=21&&
+                ClearTownPath(other.A.Pos,body.Position))return true;
+        return false;
+    }
+
+    // Only locked enemy starts the cast; leaving lock cannot uncommit it.
+    // A Seireitei sentry shows its fixed lane. Others retain their existing
+    // tracking cast and original dodge/guard/intercept semantics.
     bool TickCast(Foe foe,bool aggro,float distance,float dt)
     {
         if(foe.CastUntil==0)
         {
-            if(!aggro||foe!=focus||!j.Awakened||time<clashReady||foe.NextCast>time||
+            if(!aggro||foe!=focus&&!RiftRivalEmpowered(foe)||!j.Awakened||time<clashReady||foe.NextCast>time||
                 foe.Delay>0||foe.Windup>0||distance is <5 or >18||practice!=null)return false;
+            if(FieldCastReserved(foe)||MawPairReserved(foe))return false;
+            bool hado=HadoSentry(foe)||RiftRivalFight(foe);
+            var delta=body.Position-foe.A.Pos;
+            if(hado && Mathf.Abs(delta.Y)>EnemyProgress.HadoHeight)return false;
             foe.CastUntil=time+1.55f;
             foe.NextCast=time+9;
             Pulse(foe.A.Pos,1.3f,ember,.45f);
+            if(hado)MarkHado(foe,delta);
         }
-        if(!aggro||distance>21){foe.CastUntil=0;return false;}
-        foe.A.Root.Rotation=Vector3.Up*Facing(Flat(body.Position-foe.A.Pos));
+        if(!aggro||distance>21){ClearEnemyCast(foe);return false;}
+        bool lane=foe.HadoWarning!=null;
+        foe.A.Root.Rotation=Vector3.Up*Facing(lane?foe.HadoAxis:Flat(body.Position-foe.A.Pos));
         foe.A.Pose(time,dt,false);
-        foe.A.Tag.Text=$"{IncomingName(foe)}   {Mathf.Max(0,foe.CastUntil-time):0.0}";
+        if(lane)
+        {
+            ((ShaderMaterial)foe.HadoWarning!.MaterialOverride).SetShaderParameter("progress",
+                Mathf.Clamp(1-(foe.CastUntil-time)/1.55f,0,1));
+            foe.A.Tag.Text=$"{IncomingName(foe)}   {Mathf.Max(0,foe.CastUntil-time):0.0} · {(InHado(foe,body.Position)?"SIDESTEP":"SAFE")}";
+        }
+        else foe.A.Tag.Text=$"{IncomingName(foe)}   {Mathf.Max(0,foe.CastUntil-time):0.0}";
         if(time<foe.CastUntil)return true;
-        foe.CastUntil=0;
+        // Capture aim before unified cancellation frees the warning.
+        var start=lane?foe.HadoOrigin:foe.A.Pos;
+        var end=lane?foe.HadoOrigin+foe.HadoAxis*foe.HadoReach:body.Position;
+        bool hit=!lane || InHado(foe,body.Position)&&ClearTownPath(start,body.Position);
+        ClearEnemyCast(foe);
         foe.A.Swing=.34f;
         foe.Delay=1.3f;
-        Beam(foe.A.Pos,body.Position,ember,foe.Boss?.56f:.25f);
-        Hurt(IncomingDamage(foe),foe);
+        bool rival=RiftRivalFight(foe)&&lane;
+        if(rival)RiftCeroImpact(start,end,hit);
+        else Beam(start,end,lane?new Color("b8e4f8"):ember,foe.Boss?.56f:.25f);
+        float before=life;var playerBefore=body.Position;
+        if(hit)Hurt(IncomingDamage(foe),foe);
+        if(rival)RiftRivalMiss(foe,before,playerBefore);
         return true;
     }
 
@@ -78,7 +162,7 @@ public partial class Expedition
     {
         // Settle this exchange once, without opening a timing session.
         clashReady=time+ClashProgress.Recovery;
-        foe.Delay=1.2f;
+        foe.Delay=clashFoeRecovery;
         recovery=.32f;
         var center=clashFrom.Lerp(clashTo,impact.FirstWins?.73f:.27f);
         Pulse(center,1.35f,impact.FirstWins?SpiritTone:ember);
@@ -89,7 +173,7 @@ public partial class Expedition
             Beam(foe.A.Pos,impact.FirstWins?center-Vector3.Up:body.Position,ember,.38f);
         }
         else HitSparks(center,Flat(clashTo-clashFrom).Normalized(),true);
-        string label=slot==0?"Strike":impact.FirstWins?(slot==4&&GranRey?"Gran Rey Cero":j.Skill(slot)):IncomingName(foe);
+        string label=slot==0?"Strike":impact.FirstWins?(slot==4&&GranRey?"Gran Rey Cero":j.Skill(slot)):(clashChoirCero?"Choir Cero":IncomingName(foe));
         if(impact.FirstWins)
         {
             if(slot==0){flow.Strike(time,Form,false,swordStyle);player.BeginStrike(1);}
@@ -100,5 +184,6 @@ public partial class Expedition
         else Hurt(clashDamage*impact.Remaining,foe);
         hud.TrainingHint=$"{(impact.FirstWins?"Your":"Enemy")} {label}   ·   {impact.BlockedPercent}% blocked";
         trainingHintUntil=time+3;
+        ResolveBannerClash(foe,impact.FirstWins);
     }
 }

@@ -10,15 +10,19 @@ internal sealed partial class Actor
     public Vector3 LocalMotion;
     public float VerticalSpeed;
     public bool InAir;
-    public int Skill;
+    int skill;
+    public int Skill {get=>skill;set{skill=value;wolfPresentationAim=null;ClearGinjoNamedPose();ClearForniNamedPose();}}
     float air,land,recoil,turn,previousYaw,hitStop,attackAge=2;
     bool airborne;
     Vector3 travel=Vector3.Forward;
     float trailTime;
     readonly record struct Edge(Vector3 Hilt,Vector3 Tip,float Stamp);
     readonly List<Edge> edges=[];
+    readonly List<Edge> twinEdges=[];
+    ReleaseRegalia? twinTraceOwner;
+    Node3D? twinTracePart;
     void ClearTrails(){
-        edges.Clear();
+        edges.Clear();twinEdges.Clear();twinTraceOwner=null;twinTracePart=null;
         if(claws!=null)foreach(var paw in claws)foreach(var line in paw.Trails)line.Clear();
         if(ribbonMesh!=null && ribbonMesh.GetSurfaceCount()>0)ribbonMesh.ClearSurfaces();
     }
@@ -33,6 +37,15 @@ internal sealed partial class Actor
     }
 
     public int SwordStyle;
+    // Read-only joints for close-fitting Complete Daiguren visual armor.
+    internal Node3D RimeElbow(int side) => elbows[side];
+    internal Node3D RimeKnee(int side) => knees[side];
+    internal Node3D RimeFoot(int side) => feet[side];
+    internal Node3D? TwinBladeSocket { get; private set; }
+    internal bool TwinCrossCue;
+    internal bool TwinGripReady => seated<.08f;
+    internal bool TwinIndependentGrip => gripBlend<.01f;
+    internal float TwinLeftGrip => useSkeleton?limbs[0].Grip:1f;
     int activeStyle;
     enum Defense { None, Evade, Deflect }
     Defense defense;
@@ -45,16 +58,23 @@ internal sealed partial class Actor
         CancelStrike();
         BeginDefense(Defense.Deflect);
         if(contact)defenseAge=.058f;
+        CapturePrecisionPlant(active:true,counter:false);
     }
     void BeginDefense(Defense action){
+        ClearCloseHitPose();
         previousMix=currentMix;
         previousPose=currentPose;
         cancelFade=0;
         defense=action;defenseAge=0;
+        precisionPlantActive=false;
+        BeginGroundEvadeGesture(action);
     }
 
     public bool AirStrike {get;private set;}
     public void BeginStrike(int step,bool aerial=false,bool counter=false){
+        ClearCloseHitPose();
+        CaptureSwordAirCarry(aerial,counter);
+        CapturePrecisionPlant(active:counter&&!aerial,counter:true);
         defense=Defense.None;
         countering=counter;
         activeStyle=SwordStyle;
@@ -65,12 +85,14 @@ internal sealed partial class Actor
         cancelFade=0;
         previousMix=currentMix;
         previousPose=currentPose;
-        StrikeStep=step; Skill=0; Swing=0; attackAge=hitStop=0;
+        StrikeStep=step; Skill=0; Swing=0; TwinCrossCue=false; attackAge=hitStop=0;
         strikeTiming=default;
         ClearTrails();
     }
 
     public void CancelStrike(){
+        ClearCloseHitPose();
+        precisionPlantActive=false;
         // The damage window closes immediately. Ease the joints out of the interrupted pose.
         if(currentMix>0&&cancelFade<=0){
             previousMix=currentMix;
@@ -80,7 +102,7 @@ internal sealed partial class Actor
         defense=Defense.None;
         countering=false;
         AirStrike=false;StrikeStep=0;
-        Swing=0;attackAge=2;hitStop=0;ClearTrails();
+        Swing=0;TwinCrossCue=false;wolfPresentationAim=null;ClearGinjoNamedPose();ClearForniNamedPose();attackAge=2;hitStop=0;ClearTrails();
     }
 
     void BindMotion(){
@@ -97,9 +119,13 @@ internal sealed partial class Actor
             var boot=school?Dye(new("332b32")):shin.MaterialOverride;
             shin.Mesh=Garment("BootShin")??Shape(new(.035f,.093f,.101f),new(-.095f,.097f,.098f,.016f),new(-.199f,.078f,.083f,.018f),
                 new(-.26f,.069f,.079f),new(-.312f,.066f,.069f));
-            Part(foot,boot,Garment("BootFoot")??Shape(new(.058f,.068f,.077f),new(-.03f,.077f,.091f),
-                new(-.071f,.1f,.173f,-.073f),new(-.102f,.105f,.183f,-.077f),new(-.116f,.103f,.18f,-.076f),new(-.118f,0,0)),default);
-            Part(foot,Dye(new Color("212333")),Garment("BootSole")??Shape(new(-.104f,.106f,.184f,-.077f),new(-.12f,.106f,.184f,-.077f)),default);
+            if(heroUniformSculpt)ReaperTabi(foot,i*2-1,boot);
+            else
+            {
+                Part(foot,boot,Garment("BootFoot")??Shape(new(.058f,.068f,.077f),new(-.03f,.077f,.091f),
+                    new(-.071f,.1f,.173f,-.073f),new(-.102f,.105f,.183f,-.077f),new(-.116f,.103f,.18f,-.076f),new(-.118f,0,0)),default);
+                Part(foot,Dye(new Color("212333")),Garment("BootSole")??Shape(new(-.104f,.106f,.184f,-.077f),new(-.12f,.106f,.184f,-.077f)),default);
+            }
             foreach(var child in shin.GetChildren())
                 if(child is MeshInstance3D mesh&&mesh.GetAabb().GetCenter().Y<-.34f){
                     mesh.Reparent(foot,false);mesh.Position+=Vector3.Up*.29f;
@@ -114,6 +140,13 @@ internal sealed partial class Actor
             }
             Part(elbow,Rig.BodyMaterial,new SphereMesh{Radius=.088f,Height=.168f},default);
         }
+        if(race==1 && !beast)
+        {
+            // Match the articulated hand's palm position, not the shoulder.
+            TwinBladeSocket=new Node3D{Name="TwinBladeSocket",Position=new(0,-.239f,-.105f),
+                RotationDegrees=new(-55f,0,12f)};
+            elbows[0].AddChild(TwinBladeSocket);
+        }
         var weapon=Rig.WeaponSocket;
         wrist.Position=race==2&&!beast?new(0,-.239f,-.105f):weapon.Position-elbows[1].Position;
         elbows[1].AddChild(wrist);
@@ -123,7 +156,7 @@ internal sealed partial class Actor
     }
 
     // Two-link leg IK. During the stance portion the foot travels back at ground speed.
-    void Plant(int index,Gait gait,float height,float sway,float weight,float drive,float mix,float stanceWidth,float tuck,float rest,float split){
+    void Plant(int index,Gait gait,float height,float sway,float weight,float drive,float mix,float stanceWidth,float tuck,float rest,float split,float visualAge,GroundReleaseBraceFrame brace){
         int side=2*index-1;
         float scale=thighs[index].Scale.Y;
         float femur=.43f*scale,calf=.292f*scale,sole=.12f*scale;
@@ -149,17 +182,26 @@ internal sealed partial class Actor
             if(race==1)SwordStep(index,mix,split,stanceWidth,ref foot,out pivot,out roll);
             else GroundStep(index,mix,ref foot,out pivot,out roll);
         }
+        float precisionToe=0,precisionCarry=0;
+        ShapePrecisionPlant(index,mix,visualAge,ref foot,out precisionToe,out precisionCarry);
         foot.Y+=tuck*(index==0?.46f:.36f);
-        foot=foot.Lerp(new Vector3(.15f*side,sole+(index==0?.08f:.005f),side*.41f),rush);
+        ShapeGroundReleaseLeg(index,brace,ref foot);
+        var rushFoot=new Vector3(.15f*side,sole+(index==0?.08f:.005f),side*.41f);
+        float evadeToe=0;
+        if(groundEvadeWeight>0)ShapeGroundEvadeLeg(index,sole,ref rushFoot,out evadeToe);
+        foot=foot.Lerp(rushFoot,rush);
         float lead=race==2?1:-1;
         var floating=new Vector3((race==3?.207f:.137f)*side,
             sole+(side==lead?.39f:.116f),side*lead*-.238f-.041f);
+        float airToe=0,airHandoff=0;
         if(AirStrike&&mix>0){
             int front=StrikeStep==2?1:0;
             float curl=StrikeStep==3?1-Ramp(attackAge,.069f,attackBeat.Contact):1;
             float kneeLift=race switch{2=>.32f,3=>.53f,_=>.45f};
             floating=floating.Lerp(new Vector3((race==3?.24f:.18f)*side,sole+(index==front?kneeLift:.07f)*curl,
                 (index==front?-.32f:.46f)*(.48f+.52f*curl)),mix);
+            if(race==1&&!beast&&!countering&&Skill==0&&defense==Defense.None&&cancelFade<=0&&StrikeStep is >=1 and <=3)
+                ShapeSwordAirLeg(index,visualAge,mix,ref floating,out airToe,out airHandoff);
         }
         if(glide>0){
             float leadBend=side==lead?.18f:.04f;
@@ -167,6 +209,7 @@ internal sealed partial class Actor
             floating=floating.Lerp(trailing,glide*(1-mix));
         }
         foot=foot.Lerp(floating,air);
+        float touchdownPlant=ShapeGroundedTouchdown(index,sole,ref foot);
         // Keep the support sole on the floor when the full stride would
         // exceed the fitted leg length. During flight the leg may extend freely.
         if(!beast&&foot.Y<=sole+.001f&&height>sole){
@@ -196,12 +239,21 @@ internal sealed partial class Actor
         }
         feet[index].Position=foot;
         float toe=-.94f*lift*(1-Ramp(swing,.4f,.88f))+.15f*Ramp(swing,.67f,.91f)*(1-Ramp(swing,.91f,1));
-        feet[index].Rotation=new(toe*pace-.34f*air+roll-.38f*glide,-side*(.12f+.12f*rest+pivot)+turn*.08f,0);
+        float footPitch=toe*pace-.34f*air+roll-.38f*glide+air*airToe;
+        if(airHandoff>0)footPitch=Mathf.Lerp(footPitch,swordAirToeCarry[index],airHandoff*air);
+        footPitch+=rush*evadeToe+precisionToe;
+        if(precisionCarry>0)footPitch=Mathf.Lerp(footPitch,precisionPlantToe[index],precisionCarry);
+        if(touchdownPlant>0)footPitch*=1-touchdownPlant;
+        feet[index].Rotation=new(footPitch,-side*(.12f+.12f*rest+pivot)+turn*.08f,0);
     }
 
     static float Ease(float dt,float rate)=>1-Mathf.Exp(-dt*rate);
     static float Ramp(float t,float start,float end)=>Mathf.SmoothStep(start,end,t);
     public void Pose(float time,float dt,bool moving,bool guarding=false){
+        // Guardian art is a one-pose observation from the real committed
+        // attack frame. No latent gesture after a canceled/reset warning.
+        var guardianActing=guardianRushActingFrame;
+        guardianRushActingFrame=default;
         if(hitStop>0&&!Dashing){
             float paused=Mathf.Min(dt,hitStop);dt-=paused;hitStop-=paused;
         }
@@ -231,6 +283,7 @@ internal sealed partial class Actor
         float walk=Mathf.Cos(stride-.09f*Mathf.Pi)*wind*(1-rush)*(1-air);
         float breath=Mathf.Sin(time*gait.Breath);
         if(Swing>=.3399f){
+            ClearCloseHitPose();
             attackAge=0;AirStrike=countering=false;defense=Defense.None;
             if(!beast&&Skill is >=1 and <=4){
                 previousPose=currentPose;previousMix=currentMix;cancelFade=0;
@@ -242,8 +295,10 @@ internal sealed partial class Actor
         wasDashing=Dashing;
         defenseAge+=dt;
         if(defenseAge>=.29f)defense=Defense.None;
+        UpdateGroundEvadeGesture(dt);
         if(Swing==0&&Dashing)attackAge=2;
         Swing=Mathf.Max(0,Swing-dt);
+        if(Swing<=0){TwinCrossCue=false;wolfPresentationAim=null;ClearGinjoNamedPose();ClearForniNamedPose();}
         float duration=Duration(StrikeStep);
         bool authored=!beast&&Skill==0&&StrikeStep>0&&defense==Defense.None;
         bool art=!beast&&Skill is >=1 and <=4&&Swing>0&&defense==Defense.None;
@@ -281,6 +336,7 @@ internal sealed partial class Actor
             key=previousPose;
         }
         currentPose=key;currentMix=mix;
+        AdvanceGroundedTouchdown(dt,moving,guarding,mix);
         const float rad=Mathf.Pi/180;
         float t=authored||art?1:Mathf.Min(1,age/duration);
         float ready=Ramp(t,0,.18f), cut=Ramp(t,.13f,.54f), settle=1-Ramp(t,.56f,1);
@@ -297,15 +353,39 @@ internal sealed partial class Actor
         if(race==1)SwordRest(dt,RegaliaFx==null&&!guarding&&!moving&&!Dashing&&!InAir&&motion<.01f&&mix<.01f&&crumple<.01f,mix);
         var stance=Bearing(time,out var gaze);
         float rest=beast?0:(1-wind)*(1-rush)*(1-motion)*(1-mix)*(1-block)*(1-air);
-        float gather=(RegaliaFx?.Gather??0)*rest, spread=(RegaliaFx?.Spread??0)*rest;
-        float bodyYaw=Mathf.Lerp(arc,key.Spine.Y*rad,mix)+stance.Yaw*rest;
+        // A deliberately quiet airborne release is a pose, not ordinary
+        // travel: the old (1-air) rest term hid every gather/unfold gesture
+        // once sustained flight settled. Only hovering receives a separate
+        // contribution, still suppressed by authored action/guard/dash blends.
+        float hoverRelease=0;
+        if(!beast&&Flying&&!OnWall&&RegaliaFx is { } manifestation&&
+            (manifestation.Gather>0||manifestation.Spread>0))
+        {
+            float still=(1-Ramp(LocalMotion.Length(),.35f,2.1f))*
+                (1-Ramp(Mathf.Abs(VerticalSpeed),.45f,2.8f));
+            hoverRelease=.82f*air*still*(1-wind)*(1-rush)*(1-motion)*(1-mix)*(1-block);
+        }
+        float groundGather=(RegaliaFx?.Gather??0)*rest;
+        float hoverGather=(RegaliaFx?.Gather??0)*hoverRelease;
+        float gather=groundGather+hoverGather, spread=(RegaliaFx?.Spread??0)*(rest+hoverRelease);
+        var performance=ReleasePerformance(RegaliaFx,gather,spread);
+        var stageSpine=performance?.Spine(gather,spread)??Vector3.Zero;
+        float bodyYaw=Mathf.Lerp(arc,key.Spine.Y*rad,mix)+stance.Yaw*rest+stageSpine.Y;
         float run=wind*(1-rush)*(1-air)*(1-mix);
         float sway=-.031f*Mathf.Cos(stride-.34f*Mathf.Pi)*run+(.009f*Mathf.Sin(time*1.3f)+stance.Shift)*rest+.044f*bodyYaw;
+        sway+=performance?.Shift(gather,spread)??0;
         float height=HipHeight-.016f*rest-.077f*run-.061f*block-.115f*rush-.066f*lunge-.125f*compression-.04f*air
             -gait.Rise*run*Mathf.Cos(2*stride-2*gait.Planted*Mathf.Pi);
         float drive=(overhead?1.34f:.92f)*lunge;
         float stalk=race==3&&!beast?(1-mix)*(.23f+.77f*wind):0;
         height+=key.Hips.X*.01f*mix-.083f*stalk-.31f*crumple;
+        // Move the hovering hip and torso together through the existing IK.
+        // Leave the original ground gather and all physical travel intact.
+        height-=.112f*hoverGather;
+        // Ground release previously lowered only the chest *after* Plant.
+        // The optional brace carries that same local compression into IK;
+        // leave the original upper body math, weapon and contact keys intact.
+        var brace=GroundReleaseBrace(rest,groundGather,mix,moving,guarding);
         float styleWeight=travelBlend*run;
         height+=styleWeight*(activeTravelStyle switch{1=>-.065f,2=>-.022f,4=>.041f,_=>0});
         drive+=key.Hips.Y*.081f*mix;
@@ -321,32 +401,41 @@ internal sealed partial class Actor
         trailingLean=Mathf.Lerp(trailingLean,wind+.9f*rush+.42f*styleWeight, Ease(dt,9));
         float lag=Mathf.Clamp(trailingYaw-bodyYaw,-1,1);
         for(int i=0;i<2;i++){
-            Plant(i,gait,height,sway,motion,drive,mix,key.Hips.Z*.01f,tuck,rest,stance.Split);
+            Plant(i,gait,height-brace.Drop,sway,motion,drive,mix,key.Hips.Z*.01f,tuck,rest,stance.Split,poseAge,brace);
             int s=2*i-1;
             float flutter=Mathf.Sin(time*5+s);
             tails[i].Rotation=new(-.18f-.46f*trailingLean-.065f*flutter,.42f*lag-.18f*bodyYaw,s*(.13f+.15f*wind)+.13f*lag);
             ribbons[i].Rotation=new(-.31f-.52f*trailingLean+.12f*flutter,-.39f-.23f*bodyYaw+.53f*lag,-.39f+.15f*s+.15f*flutter);
         }
-        float pitch=-gait.Pitch*run-.57f*rush-.18f*drive-.19f*compression+.16f*recoil-(beast?.29f:0)
+        float recoilPitch=.16f*recoil*(closeHitLocal==Vector3.Zero?1:closeHitLocal.Z);
+        float pitch=-gait.Pitch*run-.57f*rush-.18f*drive-.19f*compression+recoilPitch-(beast?.29f:0)
             +air*Mathf.Clamp(VerticalSpeed*.023f,-.17f,.12f);
         pitch=Mathf.Lerp(pitch,key.Spine.X*rad,mix)-.37f*stalk;
         pitch+=flinch.X-crumple*.96f;
         bodyYaw+=flinch.Y;
         float bank=flinch.Z+stance.Lean*rest+Mathf.Lerp(.095f*arc+.23f*turn*wind-.055f*walk,key.Spine.Z*rad,mix);
         if(activeTravelStyle==2)bank+=.37f*turn*styleWeight;
+        bank-=.18f*groundEvadeDirection.X*groundEvadeWeight;
+        bank-=.16f*recoil*closeHitLocal.X;
         float chestTurn=bodyYaw+(gait.Twist*walk+.12f*block)*(1-mix);
-        height-=.112f*gather;
-        pitch+=.21f*gather-.15f*spread;
+        height-=.112f*groundGather;
+        pitch+=.21f*gather-.15f*spread+stageSpine.X;
+        bank+=stageSpine.Z;
         chestTurn+=(race==1?.46f:.21f)*(gather-spread);
+        if(guardianActing.Active){
+            pitch+=guardianActing.Torso.X;chestTurn+=guardianActing.Torso.Y;bank+=guardianActing.Torso.Z;
+        }
         head.Rotation=new(-.71f*pitch+.016f*rest*Mathf.Sin(time*1.7f),-.78f*chestTurn+.058f*rest*Mathf.Sin(time*1.15f)+.13f*turn,-.055f*walk-.49f*bank);
         head.Rotation+=gaze*rest+Vector3.Right*(.62f*flightLean);
+        if(guardianActing.Active)head.Rotation+=guardianActing.Head;
         if(race==1){
             // Lead the sword back to the hip with the eyes, then look up
             // just before the guard settles. Any new attack takes priority.
             float glance=Ramp(seated,0,.29f)*(1-Ramp(seated,.64f,.91f));
             head.Rotation+=new Vector3(-.20f,.29f,.068f)*(rest*glance);
         }
-        Rig.UpperBodyPivot.Position=new(sway,height+(beast?.054f:.079f)+.007f*breath,-.124f*drive+.061f*recoil);
+        Vector3 recoilOffset=(closeHitLocal==Vector3.Zero?Vector3.Back:closeHitLocal)*(.061f*recoil);
+        Rig.UpperBodyPivot.Position=new Vector3(sway,height+(beast?.054f:.079f)+.007f*breath,-.124f*drive)+recoilOffset;
         Rig.UpperBodyPivot.Rotation=new(pitch,chestTurn,bank);
         if(!beast&&mix>0)SightLine(mix,pitch,chestTurn,bank);
         if(!beast)ActWithFace(dt);
@@ -383,16 +472,28 @@ internal sealed partial class Actor
         // reactions and authored attacks always take precedence over the flourish.
         if(race==2 && RegaliaFx!=null)
             right=right.Lerp(new(.41f,-.14f,.57f),rest);
-        right=right.Lerp(new(1.09f,.42f,-.16f),gather)
-            .Lerp(race==1?new(.74f,-.24f,1.29f):new(1.27f,-.31f,1.03f),spread);
-        left=left.Lerp(new(1.14f,-.42f,.21f),gather)
-            .Lerp(race==2?new(.81f,-.44f,-.56f):new(.45f,.17f,-1.12f),spread);
+        ReleasePerformanceArms(race,performance,gather,spread,ref right,ref left);
+        if(guardianActing.Active){right+=guardianActing.Right;left+=guardianActing.Left;}
         void Shoulder(Node3D arm,Vector3 basePose,Vector3 keyed){
             var goal=Quaternion.FromEuler(basePose).Slerp(Quaternion.FromEuler(keyed*rad),mix);
             arm.Quaternion=posed&&mix<.995f?arm.Quaternion.Slerp(goal,Ease(dt,39+110*mix)):goal;
         }
+        bool twinPose=RegaliaFx?.TwinVisible==true;
+        var leftKey=key.Left;
+        if(twinPose)
+        {
+            // Left blade remains free instead of attaching to the right wrap.
+            // A modest outward guard and distinct cross-cast sweep preserve
+            // the exact existing attack blend and timing.
+            left=left.Lerp(new Vector3(-.38f,-.12f,-.48f),.62f*rest*
+                (performance!=null?1-Mathf.Clamp(gather+spread,0,1):1));
+            float cross=TwinCrossCue && art?Ramp(age,.018f,.16f):0;
+            var twinKey=new Vector3(-31f,-12f,Mathf.Lerp(-55f,12f,cross));
+            leftKey=leftKey.Lerp(twinKey,TwinCrossCue && art?.78f:.38f);
+        }
+        FlankClawArms(dt,ref right,ref left,out int clawSide,out float clawWeight,out float clawBend);
         Shoulder(Rig.RightArmPivot,right,key.Right);
-        Shoulder(Rig.LeftArmPivot,left,key.Left);
+        Shoulder(Rig.LeftArmPivot,left,leftKey);
         float crook=.09f+.61f*wind*(1-rush)+.81f*block+.27f*air;
         elbows[1].Rotation=new(Mathf.Lerp(race is 1 or 5?crook-.51f*wind*(1-rush):crook,.74f*raising+.045f,reach),.12f*block,0);
         elbows[0].Rotation=new(Mathf.Lerp(crook,shoot?1.48f:.54f,reach),-.21f*block,0);
@@ -400,8 +501,21 @@ internal sealed partial class Actor
             elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*travelBends.X,travelBlend);
             elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*travelBends.Y,travelBlend);
         }
-        elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*stance.Elbows.X,rest).Lerp(Vector3.Right*key.Bend.X*rad,mix);
-        elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*stance.Elbows.Y,rest).Lerp(Vector3.Right*key.Bend.Y*rad,mix);
+        elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*stance.Elbows.X,rest);
+        elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*stance.Elbows.Y,rest);
+        if(performance is {} stagePose)
+        {
+            float coil=gather*stagePose.Strength,open=spread*stagePose.Strength;
+            elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*stagePose.GatherElbow.X,coil)
+                .Lerp(Vector3.Right*stagePose.OpenElbow.X,open);
+            elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*stagePose.GatherElbow.Y,coil)
+                .Lerp(Vector3.Right*stagePose.OpenElbow.Y,open);
+        }
+        // Authored contact keys own the elbow after the presentation gesture.
+        elbows[1].Rotation=elbows[1].Rotation.Lerp(Vector3.Right*key.Bend.X*rad,mix);
+        elbows[0].Rotation=elbows[0].Rotation.Lerp(Vector3.Right*key.Bend.Y*rad,mix);
+        if(clawSide>=0 && clawWeight>0)
+            elbows[clawSide].Rotation=elbows[clawSide].Rotation.Lerp(Vector3.Right*clawBend,clawWeight);
         var tilt=new Vector3(-.12f*wind-.08f*breath,0,.1f*wind);
         if(race==1){
             var relaxed=female?new Vector3(-.64f,-.32f,-.18f):new Vector3(-.36f,-.19f,.04f);
@@ -454,22 +568,45 @@ internal sealed partial class Actor
             var grip=new Basis(across,axis,across.Cross(axis)).GetRotationQuaternion();
             target=target.Slerp(grip*Rig.WeaponSocket.Quaternion.Inverse(),mix);
         }
+        if(race==5&&WolfPairedCast&&mix>0)
+        {
+            var local=(elbows[1].GlobalBasis.Inverse()*StarrkAimDirection).Normalized();
+            var sideAxis=local.Cross(Vector3.Back).Normalized();
+            if(sideAxis.LengthSquared()<.01f)sideAxis=local.Cross(Vector3.Up).Normalized();
+            if(sideAxis.LengthSquared()>.01f)
+            {
+                var grip=new Basis(sideAxis,local,sideAxis.Cross(local)).GetRotationQuaternion();
+                target=target.Slerp(grip*Rig.WeaponSocket.Quaternion.Inverse(),mix);
+            }
+        }
         wrist.Quaternion=posed&&mix<.995f?wrist.Quaternion.Slerp(target,Ease(dt,42+120*mix)):target;
         posed=true;
         bool both=sword&&(activeStyle is 0 or 3 or 4)
             ||race==1&&((art&&Skill==4)||(authored&&AirStrike&&StrikeStep==3));
-        gripBlend=both?mix:race==1?Mathf.Max(block,defense==Defense.Deflect?mix:0):0;
+        gripBlend=twinPose?0:both?mix:race==1?Mathf.Max(block,defense==Defense.Deflect?mix:0):0;
         if(gripBlend>.001f)JoinGrip(gripBlend);
         if(race is 1 or 5)CarrySword(lag);
+        RegaliaFx?.UpdateShinsoPose();
         if(race==3&&!beast)Rake(mix);
         bool active=authored&&age>beat.Contact-.085f&&age<beat.Contact+.08f;
+        bool panteraTrace=RegaliaFx?.PanteraClawsOwned==true;
+        bool traceDrawing=authored?active:art?age<.152f&&(race==1&&Skill!=3||race==3&&Skill is 2 or 4||race==5&&Skill==2):
+            t>.065f&&t<.65f&&!cast;
         if(race==2)BowShot(age,beat,authored||art&&Skill is 1 or 2?mix:0,art);
-        else Trace(dt,authored?active:art?age<.152f&&(race==1&&Skill!=3||race==3&&Skill is 2 or 4||race==5&&Skill==2):
-            t>.065f&&t<.65f&&!cast);
+        else if(!panteraTrace)Trace(dt,traceDrawing);
         ClothMotion(dt,wind,Mathf.Max(rush,tuck),compression);
         UpdateExpression(time,dt,Mathf.Max(motion,mix),block>.5f);
         FollowFringe(dt);
         DriveSkeleton(dt);
+        if(panteraTrace)Trace(dt,traceDrawing); // exact same contact window, freshly solved fingertips
+        RegaliaFx?.RefreshRimeJoints(); // after actual IK/pose, never one frame behind
+        RegaliaFx?.RefreshSantaTeresa();
+        RegaliaFx?.RefreshStarrk();
+        RegaliaFx?.RefreshGinjo();
+        RegaliaFx?.RefreshFornicaras();
+        RegaliaFx?.RefreshGamuzaJoints();
+        RegaliaFx?.UpdateSogyoCord();
+        RegaliaFx?.UpdateKyokaVeil();
     }
 
     void JoinGrip(float weight){
@@ -577,6 +714,26 @@ internal sealed partial class Actor
     void Trace(float dt,bool drawing){
         if(beast||!Root.IsInsideTree()||!Root.IsVisibleInTree())return;
         trailTime+=dt;
+        Vector3 pairRH=default,pairRT=default,pairLH=default,pairLT=default;
+        bool leftLive=false;
+        var pairOwner=RegaliaFx;
+        bool paired=pairOwner!=null&&pairOwner.TryPairedBladeTrail(out pairRH,out pairRT,
+            out pairLH,out pairLT,out leftLive);
+        bool pantera=pairOwner?.PanteraClawsOwned==true;
+        Vector3 clawRoot=default,clawTip=default;
+        bool clawLive=pantera&&pairOwner!.TryPanteraTrace(out clawRoot,out clawTip);
+        bool starrk=pairOwner?.StarrkHeld==true;
+        Vector3 starrkRoot=default,starrkTip=default;
+        bool starrkLive=starrk&&pairOwner!.TryStarrkTrace(out starrkRoot,out starrkTip);
+        var activeOwner=paired||pantera||starrk?pairOwner:null;
+        var activePart=pantera?pairOwner!.PanteraTracePart:starrk?pairOwner!.StarrkTracePart:activeOwner?.PairedTrailPart;
+        if(!ReferenceEquals(activeOwner,twinTraceOwner)||!ReferenceEquals(activePart,twinTracePart)){
+            edges.Clear();twinEdges.Clear();
+            twinTraceOwner=activeOwner;twinTracePart=activePart;
+        }
+        if(!leftLive)twinEdges.Clear();
+        if(!paired&&pairOwner?.PairedBladeTraceVisible==true||pantera&&!clawLive||starrk&&!starrkLive)drawing=false;
+        while(twinEdges.Count>0&&trailTime-twinEdges[0].Stamp>.098f)twinEdges.RemoveAt(0);
         while(edges.Count>0&&trailTime-edges[0].Stamp>.098f)edges.RemoveAt(0);
         if(claws!=null)foreach(var paw in claws)foreach(var line in paw.Trails)
             while(line.Count>0&&trailTime-line[0].Stamp>.098f)line.RemoveAt(0);
@@ -601,14 +758,24 @@ internal sealed partial class Actor
             }else if(race is 0 or 4){
                 var hand=elbows[LeadingHand].GlobalTransform;
                 edges.Add(new(hand*new Vector3(0,-.18f,-.115f),hand*new Vector3(0,-.326f,-.109f),trailTime));
+            }else if(pantera){
+                edges.Add(new(clawRoot,clawTip,trailTime));
+            }else if(starrk){
+                edges.Add(new(starrkRoot,starrkTip,trailTime));
+            }else if(paired){
+                edges.Add(new(pairRH,pairRT,trailTime));
+                if(leftLive)twinEdges.Add(new(pairLH,pairLT,trailTime));
             }else{
                 var hand=Rig.WeaponSocket.GlobalTransform;
-                edges.Add(new(hand.Origin,hand*new Vector3(0,1.43f*bladeLength,.106f),trailTime));
+                var tip=RegaliaFx is {} fx && fx.TryShinsoTraceTip(out var shinsoTip)
+                    ? shinsoTip : hand*new Vector3(0,1.43f*bladeLength,.106f);
+                edges.Add(new(hand.Origin,tip,trailTime));
             }
         }
         if(ribbonMesh==null)return;
         if(ribbonMesh.GetSurfaceCount()>0)ribbonMesh.ClearSurfaces();
         Paint(edges);
+        if(twinEdges.Count>1)PaintEdge(twinEdges,companion:true);
         if(claws!=null)foreach(var paw in claws)foreach(var line in paw.Trails)Paint(line);
     }
 

@@ -111,6 +111,7 @@ public partial class Expedition
                 Notify(!calm?"Guards have returned":j.HasDeed(1)?"Guards down   ·   Rest in the circle":"Guards down   ·   Approach the center");
             }
         }
+        TickMawBasinArt();
         bool show=calm&&!j.HasDeed(1)&&body.Position.DistanceSquaredTo(Center(District.Danger))<54*54;
         if(rescueLight.Visible!=show)rescueLight.Visible=show;
         if(show)rescueLight.Position=Center(District.Danger)+Vector3.Up*(.18f*Mathf.Sin(WorldTime*2));

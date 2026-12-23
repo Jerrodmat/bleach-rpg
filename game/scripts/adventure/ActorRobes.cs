@@ -4,7 +4,7 @@ namespace Adventure;
 internal sealed partial class Actor
 {
     // Smooth, two-sided fabric panels. The second UV axis weights movement toward the free edge.
-    static ArrayMesh ClothGrid(int columns,int rows,Func<float,float,Vector3> point,int handedness=0){
+    static ArrayMesh ClothGrid(int columns,int rows,Func<float,float,Vector3> point,int handedness=0,Func<float,float>? clothV=null){
         var st=new SurfaceTool();st.Begin(Mesh.PrimitiveType.Triangles);
         for(int j=0;j<=rows;j++)for(int i=0;i<=columns;i++){
             float u=(float)i/columns,v=(float)j/rows;
@@ -13,7 +13,7 @@ internal sealed partial class Actor
             // A crossed arm can finish on the far side of the body. Keep the
             // pattern's handedness through fitting and skinning in UV2.
             if(handedness!=0)st.SetUV2(new(handedness>0?1:0,0));
-            st.SetNormal(down.Cross(tangent).Normalized());st.SetUV(new(u,v));st.AddVertex(point(u,v));
+            st.SetNormal(down.Cross(tangent).Normalized());st.SetUV(new(u,clothV?.Invoke(v)??v));st.AddVertex(point(u,v));
         }
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
             int a=j*(columns+1)+i,b=a+columns+1;
@@ -23,13 +23,28 @@ internal sealed partial class Actor
         return st.Commit();
     }
     ShaderMaterial? haori, hakama;
+    // Experimental original pattern: this does not become appearance data.
+    internal static bool AcademyTailorV2Enabled=OS.GetCmdlineUserArgs().Contains("academy-tailor-v2");
+    bool academyTailorV2;
+
+    static float AcademyKnife(float phase)
+    {
+        float f=Mathf.PosMod(phase,Mathf.Tau)/Mathf.Tau;
+        return Mathf.SmoothStep(.035f,.255f,f)*(1-Mathf.SmoothStep(.285f,.94f,f));
+    }
 
     void Robes(int outfit,Material coat,Material trim,Material bone){
         var upper=Rig.UpperBodyPivot;
         bool sea=outfit==4;
         bool academy=outfit==Look.Academy;
+        // Keep classic fallback, other origins, and Hero Atelier's Dusk
+        // wardrobe unchanged. Mixed actors have independent materials.
+        academyTailorV2=academy&&race==1&&useSkeleton&&AcademyTailorV2Enabled;
         bool dusk=outfit==7 || academy;
-        bool inkHero=race==1&&outfit==7&&haircut==12;
+        // Shihakushō is the chosen outfit, not the chosen haircut. Keep its
+        // broad pleats, sleeves and plain overlapping lapels on every build.
+        bool inkHero=race==1&&outfit==7;
+        heroUniformSculpt=race==1&&(outfit==7||academy)&&HeroUniformSculptEnabled;
         Color piping=new("fdf8e8");
         Color mint=sea?new("79bfaf"):new("d0e6df");
         if(trim is ShaderMaterial material){
@@ -41,11 +56,19 @@ internal sealed partial class Actor
         hakama=Silk(academy?piping:baseColor,3);
         hakama.SetShaderParameter("leg_scale",Rig.VisualRoot.GetChild<Node3D>(0).Scale);
         hakama.SetShaderParameter("reaper_uniform",inkHero);
+        hakama.SetShaderParameter("manga_fold_ink",inkHero);
         haori=dusk?Silk(baseColor.Lerp(new Color("45536f"),.29f),7):Silk(new("faf8f5"),1);
         haori.SetShaderParameter("piping",piping);
         var robeSleeve=Silk(baseColor,4);
         robeSleeve.SetShaderParameter("piping",dusk?piping:mint);
         robeSleeve.SetShaderParameter("reaper_uniform",inkHero);
+        robeSleeve.SetShaderParameter("manga_fold_ink",inkHero);
+        ApplyHeroPaint(hakama,3);ApplyHeroPaint(robeSleeve,3);
+        if(academyTailorV2)
+        {
+            hakama.SetShaderParameter("academy_tailor_v2",true);
+            robeSleeve.SetShaderParameter("academy_tailor_v2",true);
+        }
         if(academy && piping==new Color(Look.Dyes[7]) && trim is ShaderMaterial accent){
             // Hold the blue of the starter uniform in bright sunlight.
             // Other dyes and the wardrobe's palette indices stay untouched.
@@ -84,19 +107,38 @@ internal sealed partial class Actor
                 float crease=Mathf.Pow(.5f+.5f*Mathf.Cos(phase),3)*(.19f+.81f*t);
                 float diagonal=t+.072f*Mathf.Cos(a+s*.4f);
                 float tuck=.015f*gather*Mathf.Sin(22*diagonal)*(1-Mathf.SmoothStep(.36f,.77f,t));
+                if(academyTailorV2)
+                {
+                    // Six pressed, asymmetric knife pleats replace the round
+                    // eight-channel bellows below the waist. Keep the seat
+                    // and the inner seams anchored; only the broad outer
+                    // panels gain volume. Same grid, indices and cloth UVs.
+                    float pressed=Mathf.SmoothStep(.14f,.47f,t);
+                    float knife=AcademyKnife(6*a+.33f*Mathf.Sin(3*a)+.24f*t)*(.19f+.81f*t);
+                    crease=Mathf.Lerp(crease,knife,pressed);
+                    tuck*=1-.7f*pressed;
+                }
                 float radius=.166f+(inkHero?.205f:sea?.159f:.179f)*flare-(inkHero?.065f:.052f)*crease+tuck;
                 float side=Mathf.Cos(a);
                 float seam=1-.30f*Mathf.Max(0,-s*side)*flare;
                 float length=(sea?.709f:.753f)+.022f*Mathf.Sin(3*a)-.017f*crease;
-                return new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,
-                    (.162f+.162f*flare-.05f*crease+tuck)*Mathf.Sin(a));
+                float depth=.162f+.162f*flare-.05f*crease+tuck;
+                if(academyTailorV2)
+                {
+                    float ease=Mathf.SmoothStep(.15f,.67f,t);
+                    float outer=Mathf.Max(0,s*side);
+                    // Broad hanging cloth, not extra fabric between the legs.
+                    radius+=ease*(.034f*outer+.012f);
+                    depth+=ease*(.021f+.012f*Mathf.Abs(Mathf.Sin(a)));
+                }
+                return new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,depth*Mathf.Sin(a));
             },s);
             trouser[i]=Part(thigh,hakama,pants,default);
             knees[i].GetChild<MeshInstance3D>(0).MaterialOverride=belt;
             ((MeshInstance3D)knees[i]).MaterialOverride=belt;
             for(int k=0;k<3;k++)Part(knees[i],line,Shape(new(0,.094f,.107f),new(-.019f,.094f,.107f)),
                 new(0,-.233f-k*.034f,.004f),new(0,0,k%2==0?12:-12));
-            Part(knees[i],line,Shape(new(-.38f,.113f,.189f,-.074f),new(-.41f,.113f,.189f,-.074f)),default);
+            if(!heroUniformSculpt)Part(knees[i],line,Shape(new(-.38f,.113f,.189f,-.074f),new(-.41f,.113f,.189f,-.074f)),default);
             // Cover the fitted undersleeve, including its contrasting cuff.
             foreach(var item in arm.GetChildren())
                 if(item is MeshInstance3D m && m.MaterialOverride==trim)m.Hide();
@@ -112,9 +154,50 @@ internal sealed partial class Actor
                 // Cut the underside lower than the wrist-facing edge so the
                 // hand can flex forward without passing through the cuff.
                 float y=.071f-.524f*t-.145f*hem*back-.036f*s*Mathf.Cos(angle)*(1-t);
+                if(heroUniformSculpt)
+                {
+                    // Broad, pressed folds fall into a pronounced back corner.
+                    // Leave the leading/front wrist opening in the original place.
+                    float backFall=Mathf.Pow(Mathf.Max(0,back),2);
+                    float edge=Mathf.Pow(Mathf.Abs(Mathf.Cos(angle)),3);
+                    float cut=academy?.68f:1;
+                    w+=cut*hem*(.041f*edge+.018f*backFall);
+                    y-=cut*hem*(.111f*backFall+.025f*edge);
+                    depth+=cut*hem*.049f*backFall;
+                }
+                if(academyTailorV2)
+                {
+                    // Sew a broad, diagonal drape into the rear sleeve only.
+                    // Leave the front wrist opening and shoulder cap exactly
+                    // as before; taper toward the existing turned cuff.
+                    float hang=Mathf.Pow(Mathf.Max(0,back),2);
+                    float outer=Mathf.Max(0,s*Mathf.Cos(angle));
+                    float pressed=Mathf.SmoothStep(.15f,.68f,t);
+                    float fan=AcademyKnife(3*angle+.45f*t+s*.42f);
+                    float panel=pressed*hang;
+                    w+=panel*(.022f+.034f*outer-.018f*fan);
+                    depth+=panel*(.035f-.022f*fan);
+                    y-=panel*(.045f+.021f*outer);
+                }
                 return new Vector3(w*Mathf.Cos(angle)+s*.014f*hem,y,depth*back+.102f*hem);
             }
-            Part(arm,robeSleeve,ClothGrid(48,24,SleevePoint,s),default,new(15,0,0)).Name="Sleeve";
+            Vector3 CuffedPoint(float u,float t)
+            {
+                if(t<=.8f)return SleevePoint(u,t/.8f);
+                // The same mesh folds back at the hem. No floating ring or
+                // second material; the UV and normal continue through the turn.
+                Vector3 edge=SleevePoint(u,1);
+                float f=(t-.8f)*5;
+                float inward=Mathf.SmoothStep(0,.55f,f);
+                edge.X=Mathf.Lerp(edge.X,s*.014f,.078f*inward);
+                edge.Z=Mathf.Lerp(edge.Z,.102f,.081f*inward);
+                edge.Y+=.046f*Mathf.SmoothStep(.20f,1,f);
+                return edge;
+            }
+            var sleeve=heroUniformSculpt
+                ? ClothGrid(48,30,CuffedPoint,s,t=>t<=.8f?t/.8f:1-.035f*((t-.8f)*5))
+                : ClothGrid(48,24,SleevePoint,s);
+            Part(arm,robeSleeve,sleeve,default,new(15,0,0)).Name="Sleeve";
             // An overlapping dark lapel ends under the sash. Only the narrow
             // neckline lining remains visible above the point of the V.
             Vector3 Lapel(float u,float t){

@@ -41,6 +41,6 @@ public partial class Expedition
         var book = new ArtsBook();
         menus.AddChild(book);
         panel = book;
-        book.Open(j,wardrobe.Forms[j.Route].AuraColor,OpenTraining,OpenMastery,OpenSkills,Journal,Close);
+        book.Open(j,wardrobe.Forms[j.Route].AuraColor,OpenTraining,OpenMastery,slot=>OpenSkills(false,slot),Journal,Close);
     }
 }

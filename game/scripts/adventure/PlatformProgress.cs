@@ -29,9 +29,9 @@ public sealed partial class Journey
 
     internal StoryGuide PlatformGuide => Realm != 0
         ? new("Neri’s train", "Return through the gate to Karakura to answer Neri", StoryTarget.Gate)
-        : new("Neri’s train", Platform == PlatformStage.Found ? "Answer Neri under the east rail sign 01   ·   J to pin" :
-            ChosePower ? "East rail sign 01   ·   Hold Q for two short pulses   ·   J to pin" :
-                "Hold Aya’s stub under the east rail sign 01   ·   J to pin");
+        : new("Neri’s train", Platform == PlatformStage.Found ? "E   ·   Answer Neri under the east rail sign 01" :
+            ChosePower ? "East rail sign 01   ·   Hold Q for two short pulses, then E" :
+                "East rail sign 01   ·   E to use Aya’s stub", StoryTarget.Platform);
 
     internal string PlatformClue => Platform switch
     {

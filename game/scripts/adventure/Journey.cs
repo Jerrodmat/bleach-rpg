@@ -307,9 +307,11 @@ public sealed partial class Journey
             saved.OriginStep = 0;
         saved.MigrateArrancar();
         saved.CheckSchoolHistory();
+        saved.ValidateSchoolForms();
         saved.ValidateTraining();
         saved.ValidateMovement();
         saved.ValidateTrophies();
+        saved.ValidateBattleSets();
         return saved;
     }
 

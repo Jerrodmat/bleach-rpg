@@ -115,21 +115,39 @@ public partial class Expedition
                     }
                     if(!j.Study(index))throw new Exception("Locked school "+index);
                     var name=j.ReleaseTitle;
+                    // Audit actual release -> local camera cue on the first
+                    // school of each origin, including the reduced preference.
+                    if(index==0){cinematic=race!=2;ClearCamera();}
                     release.Land(true,false,false,false);
                     ActivateRelease();
                     if(!Released || player.RegaliaFx==null)throw new Exception("Activation "+name);
+                    if(index==0 && releaseRevealPower!=(cinematic?CurrentVisual.BurstPower:-1f))
+                        throw new Exception("Local release camera failed to arm "+name);
                     int children=player.Root.GetChildCount();
                     for(int step=1;step<=48;step++)
                     {
                         TickRelease(.25f);
                         time+=.25f;
                         player.Pose(time,1/60f,false);
+                        if(index==0 && step<=4)
+                        {
+                            var aim=Vector3.Up*1.48f;float tilt=.44f;
+                            var lens=FrameCombat(.25f,ref aim,ref tilt);
+                            bool open=cinematic && step is 1 or 2;
+                            if(open ? lens.X<=1.015f || lens.X>1.15f :
+                                (!cinematic || step==4) && Mathf.Abs(lens.X-1f)>.003f)
+                                throw new Exception($"Release reveal distance {name} at {step}: {lens.X}");
+                            if(Mathf.Abs(lens.Y)>.001f || Mathf.Abs(lens.Z)>.001f || Mathf.Abs(camera.Fov-62)>.001f)
+                                throw new Exception("Release modified orbit/roll/FOV "+name);
+                        }
                         var fx=player.RegaliaFx;
                         if(fx==null || fx.Stage!=CurrentVisual.At(step*.25f) ||
                            fx.Visual.Theme!=j.ActiveSchool!.Motif || fx.Ending!=(step==48))
                             throw new Exception("Stage mismatch "+name+" at "+step);
                     }
                     if(Released)throw new Exception("Release failed to expire "+name);
+                    if(releaseRevealPower!=-1)throw new Exception("Release camera failed to disarm "+name);
+                    if(index==0){cinematic=true;ClearCamera();GD.Print($"RELEASE CAMERA PASS {race}");}
                     TickRelease(.5f);
                     TickRelease(.5f);
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

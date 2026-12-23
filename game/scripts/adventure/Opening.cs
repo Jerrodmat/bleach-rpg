@@ -55,11 +55,19 @@ public partial class Expedition
         BuildRelic();
         passage = new Node3D { Position=OpeningStart+new Vector3(0,0,-13) };
         worldActors.AddChild(passage);
-        Actor.Label(passage,"◆   Karakura crossing",3.7f,cyan);
-        for(int i=0;i<3;i++)
-            passage.AddChild(new MeshInstance3D { Mesh=ring, MaterialOverride=i==0?gold:Glow(cyan),
-                Position=new(0,1.62f,-i*.19f), Scale=new(1.47f-.09f*i,1,1.92f-.14f*i),
-                RotationDegrees=new(90,0,0) });
+        if(j.Route==1)
+        {
+            OpeningCrossingArt.Senkaimon(passage);
+            Actor.Label(passage,"◆   Senkaimon   /   Karakura",4.45f,cyan);
+        }
+        else
+        {
+            Actor.Label(passage,"◆   Karakura crossing",3.7f,cyan);
+            for(int i=0;i<3;i++)
+                passage.AddChild(new MeshInstance3D { Mesh=ring, MaterialOverride=i==0?gold:Glow(cyan),
+                    Position=new(0,1.62f,-i*.19f), Scale=new(1.47f-.09f*i,1,1.92f-.14f*i),
+                    RotationDegrees=new(90,0,0) });
+        }
         ShowOpeningStep();
         if(j.Route==3 && j.Opening==OpeningStep.Hunt)
         {
@@ -205,7 +213,12 @@ public partial class Expedition
         if(j.ShowShikai){hud.CombatHint="V   ·   Release your blade";return;}
         if(j.AcademySpar)
         {
-            hud.CombatHint="Bellflower’s shadow   ·   Match the form shown above";
+            if(j.PinnedSchool==null)hud.TrainingHint=$"Sword forms   {j.OriginStep}/3";
+            // Keep the normal live timing, combo and perfect-counter cue
+            // computed by UpdateHud. Only offer a next move when idle.
+            if(hud.CombatHint.Length==0)
+                hud.CombatHint=focus!=bladeShadow ? "Tab   ·   Lock on to Bellflower’s shadow" :
+                    j.OriginStep==2 ? "Hold LMB   ·   Three-hit ground finisher" : j.OriginHint;
             hud.TargetName="Sword forms remaining";
             hud.TargetHp=3-j.OriginStep;
             hud.TargetMaxHp=3;

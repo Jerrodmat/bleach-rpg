@@ -127,7 +127,11 @@ internal sealed partial class ReleaseRegalia
         }
         forge.Mount(weapon);
 
-        BowAdornment(frame.Crest,frame.Inlay,frame.Motion,frame.Span,frame.Rise,frame.Lead,stage);
+        if(Visual.Equipped?.Name=="White Barrel"&&Stage==Manifestation.Vollstandig)
+            JillielRegalia();
+        else if(Visual.Equipped?.Name=="Giant Heart"&&stage>0)
+            GerardCanon();
+        else BowAdornment(frame.Crest,frame.Inlay,frame.Motion,frame.Span,frame.Rise,frame.Lead,stage);
     }
 
     void BowAdornment(BowCrest shape,BowCrest detail,MotionKind motion,float span,float rise,int lead,int stage)
@@ -531,44 +535,14 @@ internal sealed partial class ReleaseRegalia
         switch(name)
         {
             case "Giant Cuff":
-                var giant=new Forge();
-                for(int i=0;i<3;i++)
-                {
-                    var joint=P(.16f+i*.052f,.14f-i*.123f);
-                    giant.Stroke(P(-.13f,.11f-i*.074f),joint,.094f,.147f,ink,ink);
-                    giant.Stroke(joint,P(.59f+.076f*i,.21f-i*.23f),.147f,0,ink,new Color("c63136"));
-                }
-                Attach(giant,P(.27f,1.51f,.08f),MotionKind.Shield);
-                Cuff(.25f,-.09f,.059f);Cuff(.30f,.13f,.065f);
-                Bar(0,-.16f,0,.42f,.26f,ink);
-                for(int i=-2;i<=2;i++)
-                {
-                    Bar(.105f*i,.35f,.117f*i,.55f-.026f*Mathf.Abs(i),.067f,tone,.09f);
-                    Stud(.105f*i,.40f,.067f,bone,.155f);
-                }
-                g.Stroke(P(0,-.35f,.19f),P(0,.11f,.19f),.16f,.42f,ink,ink);
-                g.Stroke(P(0,.11f,.19f),P(0,.48f,.19f),.42f,.06f,ink,ink);
-                for(int side=-1;side<=1;side+=2)
-                    Tip(.34f*side,.12f,.03f*side,-.26f,.078f,new Color("e93941"),.32f);
-                break;
+                ChadArmCanon(false);
+                return;
             case "Flower Pins":
-                Bar(0,-.17f,0,.28f,.067f,ink);
-                for(int i=0;i<6;i++)
-                {
-                    float a=i*Mathf.Tau/6;
-                    Vector3 dir=P(Mathf.Cos(a),Mathf.Sin(a)), stem=P(0,.36f);
-                    g.Stroke(stem,stem+dir*.26f,.10f,.13f,tone,edge);
-                    g.Stroke(stem+dir*.26f,stem+dir*.48f,.13f,0,bone,edge);
-                }
-                Stud(0,.36f,.12f,gold,.08f);
-                FlowerBarrier(false);
-                break;
+                FlowerPinsCanon();
+                return;
             case "Cross Pendant":
-                Bar(0,-.23f,0,.24f,.078f,ink);Bar(-.43f,.27f,.43f,.27f,.085f,bone);
-                Bar(0,.25f,0,1.08f,.19f,tone);Tip(0,1.08f,0,1.43f,.14f,bone);
-                Bar(-.12f,.40f,-.06f,1.08f,.023f,gold,.07f);Stud(0,.30f,.11f,edge,.10f);
-                Crest(BowCrest.Cross,BowCrest.Rail,MotionKind.Rise,1.10f,.44f,-1);
-                break;
+                GinjoScaffold(false);
+                return;
             case "Folded Page":
                 // Fold back the corners of the pages as they drift past.
                 for(int i=0;i<5;i++)
@@ -590,18 +564,8 @@ internal sealed partial class ReleaseRegalia
                 Tip(.01f,-.29f,.24f,-.55f,.033f,new Color("bf3437"));
                 break;
             case "Storm Boots":
-                for(int side=-1;side<=1;side+=2)
-                {
-                    var boot=new Forge();
-                    boot.Stroke(P(0,-.05f),P(0,.40f),.117f,.135f,ink,new Color("714636"));
-                    boot.Stroke(P(0,0),P(0,-.03f,-.22f),.106f,.079f,ink,ink,Vector3.Right);
-                    boot.Arc(P(0,.39f),Vector3.Right*.136f,Vector3.Back*.11f,.034f,gold,count:14);
-                    for(int i=0;i<4;i++)
-                        boot.Stroke(P(.085f*side,.11f*i),P((.19f+.044f*i)*side,.13f*i,.19f),.042f,0,new Color("633927"),ink);
-                    Attach(boot,P(.21f*side,.13f),MotionKind.Shield,side);
-                }
-                Cuff(.095f,0,.024f);
-                break;
+                DirtyBootsCanon();
+                return;
             case "Pocket Room":
                 for(int plane=-1;plane<=1;plane+=2)
                 {
@@ -632,13 +596,11 @@ internal sealed partial class ReleaseRegalia
                 Crest(BowCrest.Sundial,BowCrest.Wheel,MotionKind.Spin,.97f,.52f);
                 break;
             case "Lucky Charm":
-                Bar(0,-.13f,0,.25f,.054f,ink);
-                Hoop(0,.36f,.26f,.31f,.066f,gold,.03f);
-                Stud(0,.36f,.24f,tone);Stud(0,.36f,.11f,bone,.10f);
-                for(int i=-1;i<=1;i++)
-                    Tip(.13f*i,.13f,.17f*i,-.16f+.04f*Mathf.Abs(i),.041f,gold);
+                JackpotKnuckleCanon();
+                // Keep the previously authored luck aura; only the
+                // disconnected generic weapon is replaced by the knuckle.
                 Crest(BowCrest.Star,BowCrest.Balance,MotionKind.Orbit,.84f,.52f,-1);
-                break;
+                return;
             case "Worn Badge":
                 Bar(0,-.16f,0,.58f,.073f,ink);
                 g.Stroke(P(0,.13f),P(0,.48f),.09f,.32f,ink,tone);
@@ -665,27 +627,8 @@ internal sealed partial class ReleaseRegalia
                 Crest(BowCrest.Spiral,BowCrest.Sickle,MotionKind.Coil,1.17f,-.20f);
                 break;
             case "Skull Glove":
-                var mask=new Forge();
-                mask.Arc(P(0,.06f),Vector3.Right*.275f,Vector3.Up*.246f,.064f,bone);
-                for(int i=-1;i<=1;i++)
-                    mask.Stroke(P(.088f*i,-.138f),P(.091f*i,-.32f),.046f,.035f,bone,edge);
-                foreach(int dir in new[]{-1,1})
-                {
-                    mask.Stroke(P(.032f*dir,.037f),P(.17f*dir,.135f),.062f,.016f,new Color("e32037"),ink);
-                    mask.Stroke(P(.19f*dir,.17f),P(.47f*dir,.5f),.081f,0,bone,edge);
-                }
-                Attach(mask,P(-.72f,1.37f,.13f),MotionKind.Drift,-1);
-                Cuff(.21f,-.09f,.068f);
-                Bar(0,-.01f,0,.48f,.26f,ink);Hoop(0,.39f,.23f,.25f,.054f,bone);
-                Stud(-.097f,.45f,.083f,tone,.12f);Stud(.097f,.45f,.083f,tone,.12f);
-                for(int i=-2;i<=2;i++)
-                    Bar(i*.064f,.20f,i*.065f,.06f,.032f,bone,.07f);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    Tip(.21f*side,.34f,.35f*side,-.31f,.12f,bone);
-                    Tip(.14f*side,.29f,.27f*side,-.19f,.036f,new Color("d22339"),.10f);
-                }
-                break;
+                ChadArmCanon(true);
+                return;
             case "Four Petals":
                 Bar(0,-.19f,0,.34f,.059f,ink);
                 for(int i=0;i<4;i++)
@@ -699,23 +642,11 @@ internal sealed partial class ReleaseRegalia
                 FlowerBarrier(true);
                 break;
             case "Black Badge":
-                Bar(0,-.15f,0,.55f,.056f,ink);
-                Hoop(0,.48f,.37f,.35f,.062f,tone,0,-.4f,5.78f);
-                Hoop(0,.48f,.31f,.30f,.021f,bone,.06f,2.07f,3.94f);
-                Tip(.27f,.66f,.58f,.80f,.109f,gold);Tip(-.26f,.34f,-.58f,.18f,.109f,gold);
-                Crest(BowCrest.Sickle,BowCrest.Meteor,MotionKind.Spin,1.21f,.27f,-1);
-                break;
+                BlackBadgeCompletedRegalia();
+                return;
             case "Empty Pendant":
-                Bar(0,-.21f,0,.40f,.065f,ink);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    Bar(0,.24f,.26f*side,.49f,.081f,gold);
-                    Bar(.25f*side,.47f,.17f*side,1.12f,.078f,tone);
-                    Tip(.17f*side,1.12f,0,1.44f,.087f,bone);
-                }
-                Bar(-.39f,.45f,.39f,.45f,.045f,bone,.035f);
-                Crest(BowCrest.Broken,BowCrest.Cross,MotionKind.Float,1.28f,.56f);
-                break;
+                GinjoScaffold(true);
+                return;
             case "Storm Locket":
                 Bar(0,-.19f,0,.20f,.06f,ink);
                 Hoop(0,.39f,.21f,.28f,.053f,gold);Stud(0,.37f,.169f,tone);

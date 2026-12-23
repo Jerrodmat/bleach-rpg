@@ -71,6 +71,31 @@ public class FactionTests
         Assert.False(j.PatrolKill());
     }
 
+    [Theory]
+    [InlineData(0,6,"Recruit")]
+    [InlineData(1,6,"Recruit")]
+    [InlineData(2,9,"Scout")]
+    [InlineData(3,9,"Scout")]
+    [InlineData(4,12,"Sentinel")]
+    [InlineData(5,12,"Sentinel")]
+    [InlineData(6,15,"Warden")]
+    public void FactionChoiceRankPreviewUsesActualDamageTier(int renown,int bonus,string rank)
+    {
+        var j=Awaken(4);
+        Assert.True(j.JoinFaction(Banner.Home));
+        for(int n=0;n<renown;n++){Trigger(j);Assert.NotEmpty(j.DefeatInvader(RiftPhase.Rival,1));}
+        Assert.Equal(bonus,Journey.FactionBonusAt(renown));
+        Assert.Equal(rank,Journey.FactionRankAt(renown));
+        Assert.Equal(rank,j.Standing);
+        Assert.Equal(bonus,j.FactionBonus(Banner.Home));
+        Assert.Equal(100+bonus,j.FactionStrike(0,100,false));
+        Assert.True(j.JoinFaction(Banner.Lantern));
+        Assert.Equal(renown,j.Reputation(Banner.Home));
+        Assert.Equal(bonus,j.FactionBonus(Banner.Home));
+        Assert.Equal(106,j.FactionStrike(1,100,false));
+        Assert.Equal("Recruit",j.Standing);
+    }
+
     [Fact]
     public void TravelingPausesInvasionAndReloadKeepsRivalMemory()
     {

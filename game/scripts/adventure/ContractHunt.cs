@@ -38,6 +38,10 @@ public partial class Expedition
 
     void ResetContract(int nextTier=0)
     {
+        ClearWritRoom();
+        ClearScoutEscort();
+        if(nextTier!=ScoutEscortProgress.Tier)contractEscort=false;
+        if(nextTier!=WritDutyProgress.Tier)writDuty=null;
         if(ContractActive||nextTier!=0){
             int previous=j.MaxHp;
             j.SyncContract(syncContracts?nextTier:0);
@@ -54,8 +58,11 @@ public partial class Expedition
         syncWorldAt=0;
     }
 
-    void StartContract(int tier,bool detour=false)
+    void StartContract(int tier,bool detour=false,bool duty=false,bool escort=false)
     {
+        if(duty&&(tier!=WritDutyProgress.Tier||Online||OnlineBusy))return;
+        if(escort&&(tier!=ScoutEscortProgress.Tier||!detour||duty||Online||OnlineBusy||PartyJoined||
+            j.ContractStep(tier)>1))return;
         if(ContractLock(tier) is {} reason){Notify(reason);return;}
         Close();
         int realm=Contracts.Get(tier).Realm;
@@ -65,6 +72,8 @@ public partial class Expedition
         }
         if(!j.CanPlayContract(tier))return;
         contractDetour=detour&&Contracts.Get(tier).HasDetour&&j.ContractStep(tier)<2;
+        writDuty=duty?new WritDutyProgress():null;
+        contractEscort=escort;
         championStart=tier==100&&!Online&&j.ContractStep(tier)==0?time:-1;
         SetContractWave(tier,j.ContractStep(tier),true);
         Notify($"Lv {tier}   ·   {Contracts.Get(tier).Name}   /   F2   Details");
@@ -117,6 +126,24 @@ public partial class Expedition
         contractStep=step;
         contractClean=true;
         contractPartySize=Math.Max(1,PartyMembers.Count);
+        if(writDuty!=null)
+        {
+            writDuty.Begin(step);
+            BuildWritRoom();
+        }
+        if(writDuty==null||writDuty.Entered)SpawnContractPack(tier,step);
+        if(contractEscort&&tier==ScoutEscortProgress.Tier&&step==1&&contractDetour&&!Online&&!OnlineBusy)
+            BuildScoutEscort(ContractSite(tier,step));
+        if(deploy){
+            Close();
+            EndPractice();
+            ResetFlow();
+            DeployContract();
+        }
+    }
+
+    void SpawnContractPack(int tier,int step)
+    {
         var site=ContractSite(tier,step);
         var hunt=Contracts.Get(tier);
         int[] wave=hunt.Pack(step,contractPartySize,contractDetour);
@@ -132,12 +159,6 @@ public partial class Expedition
             };
             foes.Add(f);
             StyleContractFoe(f);
-        }
-        if(deploy){
-            Close();
-            EndPractice();
-            ResetFlow();
-            DeployContract();
         }
     }
 
@@ -165,9 +186,15 @@ public partial class Expedition
         syncWorldAt=0;
     }
 
-    void TickContracts()
+    void TickContracts(float dt=1f/60)
     {
         if(!ContractActive)return;
+        if(writDuty is {Failed:true})
+        {
+            LoadContractWave(contractTier,contractStep,true);
+            Notify("Warrant shattered · Retry this courtyard. Earlier receipts kept.");
+            return;
+        }
         if(contractRetry){
             contractRetry=false;
             if(!Online)LoadContractWave(contractTier,contractStep,true);
@@ -175,7 +202,24 @@ public partial class Expedition
             Notify("Back at the checkpoint   ·   Earned XP kept");
             return;
         }
-        if(Guest)return;
+        if(Guest||writDuty is {CanClear:false})return;
+        if(scoutEscort!=null)
+        {
+            if(Online||OnlineBusy||PartyJoined)
+            {
+                SetContractWave(0,0,false);
+                Notify("Scout escort is solo only · Earlier checkpoints kept.");
+                return;
+            }
+            if(scoutEscort.Failed)
+            {
+                LoadContractWave(contractTier,contractStep,true);
+                Notify("Scout fallen back to shelter · Retry this checkpoint. Earlier receipts kept.");
+                return;
+            }
+            TickScoutEscort(dt);
+            if(!scoutEscort.Complete)return;
+        }
         int count=Math.Max(1,PartyMembers.Count);
         if(count!=contractPartySize){
             foreach(var f in foes){
@@ -197,12 +241,15 @@ public partial class Expedition
         if(!ContractActive)return;
         var hunt=Contracts.Get(contractTier);
         var target=foes.Find(f=>f.ContractKind>=0&&f.Hp>0);
-        hud.QuestTitle=$"{(j.CombatLevel<j.Level?"Sync":"Lv")} {contractTier}   ·   {hunt.Name}";
+        hud.QuestTitle=$"{(j.CombatLevel<j.Level?"Sync":"Lv")} {contractTier}   ·   {(writDuty!=null?"Duty · ":"")}{hunt.Name}";
         bool eligible=j.CanPlayContract(contractTier)&&j.ContractStep(contractTier)==contractStep;
         string progress=eligible?"F2   Contract":"Assist only   ·   Different checkpoint";
         string mark=target==null?Guest?"Waiting for leader":"Collect   "+BearingTo(contractLastKill):
             FoeName(target)+"   "+BearingTo(target.A.Pos);
-        hud.Objective=$"Wave {contractStep+1} / 3   ·   {progress}\n{mark}";
+        if(writDuty is {Entered:false})mark=WritDutyStatus();
+        hud.Objective=$"{(writDuty!=null?"Court":"Wave")} {contractStep+1} / 3   ·   {progress}\n{mark}";
+        if(writDuty is {Entered:true}&&contractStep==1)hud.Objective+="\n"+WritDutyStatus();
+        if(scoutEscort!=null)hud.Objective+="\n"+ScoutEscortStatus();
         if(Online)hud.Objective+="\nStay within 32 m for credit";
         if(championStart>=0)hud.Objective+=$"\nSolo   ·   {time-championStart:0.0} s";
     }

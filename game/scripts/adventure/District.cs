@@ -32,11 +32,13 @@ public partial class Expedition
         var local=Settlement.All.Where(p=>p.Realm==j.Realm);
         string roads=string.Join("\n",local.Select(p=>$"{p.Road}   ·   {p.Name}    /    {(j.Settled(p.Origin)?"Restored":"Needs help")}"));
         list.AddChild(new Label{Text=roads,Modulate=accent,AutowrapMode=TextServer.AutowrapMode.WordSmart});
-        string supply=j.SupplyPacked?FieldSupply.For(Form).Name+" packed":"No supply packed";
+        string supply=j.SupplyPacked?j.PackedSupply.Name+" packed":"No supply packed";
         string play=Guest?"The leader starts battles. Each ally keeps their own rewards.":
             "Play alone or with friends. These activities are optional.";
         list.AddChild(new Label{Text=play,AutowrapMode=TextServer.AutowrapMode.WordSmart,Modulate=new Color("d3dfed")});
         Button(list,$"Settlements   ·   {j.SettlementCount}/5     /     {supply}",OpenSettlements);
+        Button(list,$"Spirit Chronicle   ·   {j.ChronicleCount(j.Realm)}/3    /    Outer atlas",OpenChronicle);
+        if(j.NameTrailAvailable)Button(list,"Optional story   ·   "+NameTrailTitle,OpenNameTrail);
         Button(list,"Hunt contracts   ·   F2    /    "+(j.Cleared==3?"Lv "+j.ContractTier:"Sealed"),OpenContracts);
         Button(list,"West watch    /    "+watchStatus,OpenWar);
         Button(list,"South raid    /    "+RaidName+"   ·   "+raidStatus,OpenRaid);
@@ -46,9 +48,13 @@ public partial class Expedition
         Button(list,"Return to field",Close);
     }
 
-    void OpenTrophies()
+    void OpenTrophies()=>OpenTrophies(false);
+
+    bool TrophyEditLocked=>RaidActive||ContractActive||MovementCombat;
+
+    void OpenTrophies(bool fromJourney)
     {
-        bool locked=RaidActive||ContractActive||MovementCombat;
+        bool locked=TrophyEditLocked;
         var list=Menu("Boss trophies",
             "Equip one trophy against guardians, raid bosses and contract elites. The local guardian grants rank 1. The Bell Eater grants rank 2. Each Dread victory adds a rank up to 5.\n\n"+
             (locked?"Leave combat and finish the hunt or raid to switch.":"Choose a trophy to equip it. Select it again to remove it."));
@@ -59,12 +65,12 @@ public partial class Expedition
             string label=$"{item.Name}   /   {item.Effect}\n{Journey.RealmLabel(realm)}   ·   {status}";
             if(locked||rank==0)list.AddChild(new Label{Text=label,Modulate=new Color("bfcddd"),AutowrapMode=TextServer.AutowrapMode.WordSmart});
             else Button(list,label,()=>{
-                if(!RaidActive&&!ContractActive&&!MovementCombat&&j.EquipTrophy(j.Trophy==item?0:item.Id))SaveJourney();
-                OpenTrophies();
+                if(!TrophyEditLocked&&j.EquipTrophy(j.Trophy==item?0:item.Id))SaveJourney();
+                OpenTrophies(fromJourney);
             });
         }
         Button(list,"South raid",OpenRaid);
-        Button(list,"District",OpenDistrict);
+        Button(list,fromJourney?"Back to Journey":"District",fromJourney?JourneyOverview:OpenDistrict);
         Button(list,"Return to field",Close);
     }
 
@@ -94,6 +100,7 @@ public partial class Expedition
                 (raidView.Second?"Second seal   ·   North and south":"First seal   ·   East and west")+
                 (raid.Dread&&raidView.Round>0?$"\nOpening {raidView.Round} / {RaidProgress.MaxRounds}   ·   {(raidView.Second?"Finish":"Reach 50%")}":
                 "\nStay inside for credit"): "Enter the gold circle\n"+BearingTo(RaidSite)+"   South road";
+            if(factionOath is {} oath)hud.Objective+="\n"+oath.Hint(raid.Second,j);
             hud.Objective+="\nI   Raid details";
         }else if(WarActive){
             hud.QuestTitle="West watch";

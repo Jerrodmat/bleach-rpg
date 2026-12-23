@@ -8,22 +8,55 @@ public partial class Expedition
 
     void FirstSchool()
     {
-        var list=Menu(j.FirstRelease+"   /   Choose a style",
-            $"Your first release opens {j.SchoolsAt(0)} schools. Pick a style to equip it now. You can switch for free with G outside combat. Your story choices stay with you.\n\n"+
-            $"Build charge with live hits. Press V at full charge, then pair your two school moves within five seconds.");
-        void Offer(int index,string label)
+        if(duel||j.Route==0||j.OpeningActive||!j.ReleaseUnlocked)return;
+        var choices=new List<int>();
+        if(j.PinIndex>=0 && j.PinnedSchool is {} pin && j.CanStudy(pin))choices.Add(j.PinIndex);
+        foreach(int index in j.FirstSchools)
+            if(!choices.Contains(index))choices.Add(index);
+
+        var list=LedgerShell("FirstSchoolChoice",j.FirstRelease+"   /   Choose a style",
+            $"Your first release opens {j.SchoolsAt(0)} schools. You can switch for free with G outside combat; your story choices remain.",out var surface);
+        LedgerText(list,$"Charge V with live hits. Use the opener, then its release finale within {SchoolSequence.Window:0} seconds. The conditions below earn extra finale damage.",16,"d8e4ee");
+        if(PathBusy())LedgerText(list,"Finish combat and release before equipping. You can still compare schools.",15,"f4c574");
+        var grid=LedgerColumns(list,surface);grid.Name="FirstSchoolGrid";
+        void Fit()=>grid.Columns=surface.Size.X>=1200 && choices.Count==3?3:surface.Size.X>=1000?2:1;
+        surface.Resized+=Fit;Fit();
+
+        void Offer(int index)
         {
             var school=j.Schools[index];
-            Button(list,$"{label}   /   {school.Title}   ·   {school.Stat}",()=>{
+            bool pinned=index==j.PinIndex;
+            string color=pinned?"f4c574":"89dfd4";
+            var card=LedgerCard(grid,(pinned?"PINNED   /   ":"")+Journey.PlayStyle(school.Pattern).ToUpperInvariant(),
+                color,school.Motif,"FirstSchoolCard"+index);
+            LedgerText(card,school.Title,22,"fff4df").Name="FirstSchoolTitle"+index;
+            var stat=LedgerText(card,$"{school.Stat}   ·   +{j.Stats.Bonus(school.Stat)}% in release",16,color);
+            stat.Name="FirstSchoolStat"+index;
+            void Move(string caption,int id,Technique move)
+            {
+                var art=move.AtHealth(j.BaseHp);
+                LedgerText(card,caption+"   /   "+art.Name,17,"fff4df").Name=$"FirstSchoolMove{index}_{id}";
+                LedgerText(card,art.AreaGuide(school.Play.AreaFor(id)),15,"b9c9dc").Name=$"FirstSchoolDetail{index}_{id}";
+            }
+            Move("Opener",11,school.Starter);
+            Move("V finale",12,school.Finale);
+            LedgerText(card,$"QUALIFIED PAIR   /   +{school.Bonus}% FINALE",14,color);
+            LedgerText(card,school.Condition,16,"fff4df").Name="FirstSchoolCondition"+index;
+            var payoff=school.Payoff.Describe(j.Route);
+            if(payoff.Length>0)LedgerText(card,payoff,15,"89dfd4").Name="FirstSchoolPayoff"+index;
+            card.AddChild(new Control{SizeFlagsVertical=Control.SizeFlags.ExpandFill});
+            Button(card,!j.CanStudy(school)?"View requirements":PathBusy()?"View school / finish combat to equip":
+                (pinned?"Pinned":Journey.PlayStyle(school.Pattern))+"   /   Equip",()=>{
                 if(PathBusy() || !j.Study(index)){OpenPath(index);return;}
                 Close();
                 ClearSetup();
                 Progress($"{school.Title}    /    V   →   {j.KeyForArt(11)}   →   {j.KeyForArt(12)}    ·    {school.Condition}");
             });
+            card.GetChild<Button>(-1).Name="FirstSchoolEquip"+index;
         }
-        if(j.PinIndex>=0 && j.PinnedSchool is {} pin && j.CanStudy(pin))Offer(j.PinIndex,"Pinned");
-        foreach(int index in j.FirstSchools)
-            if(j.PinIndex!=index)Offer(index,Journey.PlayStyle(j.Schools[index].Pattern));
+        foreach(int index in choices)Offer(index);
+        LedgerText(list,"Your first qualified solo pair on a live foe earns "+(j.Level<100?$"{Journey.ProofXp} XP + ":"")+
+            $"{Journey.ProofCoins} coins per school. No school choice is required to continue your story.",15,"b9c9dc");
         Button(list,"Compare all schools & practice   /   G",()=>OpenPath(j.PinIndex>=0?j.PinIndex:j.FirstSchools[0]));
         Button(list,"Keep "+j.ReleaseTitle,Close);
     }
@@ -80,7 +113,7 @@ public partial class Expedition
             RefreshSkills();
             life=Math.Min(life,MaxLife);
             SaveJourney();
-        },Online ? null : TrySchool,resume ? ResumeStory : read ? OpenStory : JourneyOverview,caption,
+        },Online || OnlineBusy ? null : TrySchool,resume ? ResumeStory : read ? OpenStory : JourneyOverview,caption,
             j.OpeningActive ? OpeningJournal : OpenCoach,OpenSkills,OpenTraining,Close);
     }
 }

@@ -44,6 +44,36 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public void CheckpointSelectorUsesExistingPartialReceiptsAcrossEarlierRematchesAndCurrentHunt()
+    {
+        var j=AfterChoir();
+        Assert.Empty(j.SavedContractCheckpoints());
+        j.Travel(Contracts.Get(8).Realm);
+        for(int step=0;step<3;step++)Assert.NotEmpty(j.CreditContract(8,step));
+        int tokens=j.ContractTokens(0);
+        int repeat=j.ContractXp(8);
+        Assert.NotEmpty(j.CreditContract(8,0));
+        Assert.Equal(repeat-(repeat+2)/5,j.ContractRemainingXp(8,1));
+        j.Travel(Contracts.Get(10).Realm);
+        Assert.NotEmpty(j.CreditContract(10,0));
+        Assert.Equal(10,j.ContractTier);
+        Assert.Equal(new[]{8,10},j.SavedContractCheckpoints());
+        var loaded=Reload(j);
+        Assert.Equal(new[]{8,10},loaded.SavedContractCheckpoints());
+        Assert.Equal(10,loaded.ContractTier);
+        loaded.Travel(Contracts.Get(8).Realm);
+        int before=Earned(loaded);
+        int remaining=loaded.ContractRemainingXp(8,1);
+        Assert.Empty(loaded.CreditContract(8,0));
+        Assert.NotEmpty(loaded.CreditContract(8,1));
+        Assert.NotEmpty(loaded.CreditContract(8,2));
+        Assert.Equal(remaining,Earned(loaded)-before);
+        Assert.Equal(tokens+1,loaded.ContractTokens(0));
+        Assert.Equal(new[]{10},loaded.SavedContractCheckpoints());
+        Assert.Equal(10,loaded.ContractTier);
+    }
+
+    [Fact]
     public void LevelSyncScalesOnlyCombatAndDoesNotRewriteBuildsOrSaves()
     {
         var j=AfterChoir();
@@ -117,6 +147,60 @@ public sealed class ContractTests
         j=Reload(j);
         Assert.Equal(76000,j.ChampionBestMs);
         Assert.Equal(total+2,Enumerable.Range(0,3).Sum(j.ContractTokens));
+    }
+
+    [Fact]
+    public void UntouchedRewardsAnyActualCleanGuardianWaveIncludingOptionalDetour()
+    {
+        var j=AfterChoir();
+        // Use actual sequential contract prerequisites, without earning any
+        // clean guardian title en route. The low-tier detour is only an elite.
+        for(int tier=8;tier<60;tier+=2)
+        {
+            j.Travel(Contracts.Get(tier).Realm);
+            for(int step=0;step<3;step++)
+                j.CreditContract(tier,step,clean:tier==40&&step==1,detour:tier==40);
+            Assert.Empty(j.ContractTitle);
+        }
+        const int target=60;
+        var hunt=Contracts.Get(target);
+        Assert.Equal(target,j.ContractTier);
+        Assert.True(Contracts.Enemy(target,Assert.Single(hunt.Pack(1,1,true))).Guardian);
+        Assert.DoesNotContain(hunt.Wave(1),kind=>Contracts.Enemy(target,kind).Guardian);
+        Assert.DoesNotContain(hunt.Wave(2),kind=>Contracts.Enemy(target,kind).Guardian);
+        j.Travel(hunt.Realm);
+        int tokens=j.ContractTokens(hunt.Realm);
+        int coins=j.Coins;
+        j.CreditContract(target,0,clean:true,detour:true);
+        Assert.Empty(j.ContractTitle);
+        Assert.Contains("Bounty +1 token",j.CreditContract(target,1,clean:false,detour:true));
+        Assert.Empty(j.ContractTitle);
+        j.CreditContract(target,2,clean:false,detour:true);
+        Assert.Equal(tokens+2,j.ContractTokens(hunt.Realm));
+
+        // A clean direct route cannot earn a guardian title from an elite.
+        for(int step=0;step<3;step++)j.CreditContract(target,step,clean:true);
+        Assert.Empty(j.ContractTitle);
+        Assert.Equal(tokens+3,j.ContractTokens(hunt.Realm));
+
+        // The repeat detour has already paid its one-time bounty, but can
+        // still earn the first clean guardian title at the actual checkpoint.
+        j.CreditContract(target,0,clean:true,detour:true);
+        Assert.Contains("Untouched",j.CreditContract(target,1,clean:true,detour:true));
+        Assert.Equal("Untouched",j.ContractTitle);
+        Assert.Equal(tokens+3,j.ContractTokens(hunt.Realm));
+        Assert.Empty(j.CreditContract(target,1,clean:true,detour:true));
+        j=Reload(j);
+        Assert.Equal("Untouched",j.ContractTitle);
+        Assert.Equal(2,j.ContractStep(target));
+        Assert.Equal(tokens+3,j.ContractTokens(hunt.Realm));
+        Assert.Equal(coins,j.Coins);
+        j.CreditContract(target,2,clean:true,detour:true);
+        Assert.Equal(tokens+4,j.ContractTokens(hunt.Realm));
+        j.CreditContract(target,0,clean:true,detour:true);
+        Assert.DoesNotContain("Untouched",j.CreditContract(target,1,clean:true,detour:true));
+        Assert.Equal("Untouched",j.ContractTitle);
+        Assert.Equal(tokens+4,j.ContractTokens(hunt.Realm));
     }
 
     [Fact]
@@ -220,6 +304,38 @@ public sealed class ContractTests
         Assert.NotEmpty(j.ContractTitle);
         Assert.True(j.ContractCleared(100));
         Assert.True(j.OwnsBadge(1));
+    }
+
+    [Fact]
+    public void ChampionLadderCompletionDistinguishesFirstClearFromOptionalRematches()
+    {
+        var j=AfterChoir(4);
+        for(int tier=Contracts.First;tier<Contracts.Last;tier+=2)
+        {
+            j.Travel(Contracts.Get(tier).Realm);
+            for(int step=0;step<3;step++)j.CreditContract(tier,step);
+        }
+        j.Travel(Contracts.Get(Contracts.Last).Realm);
+        Assert.Equal(Contracts.Last,j.ContractTier);
+        for(int step=0;step<2;step++)j.CreditContract(Contracts.Last,step);
+        Assert.False(j.ContractLadderComplete);
+        int tokens=j.ContractTokens(j.Realm);
+        Assert.Contains("All 47 contracts complete",j.CreditContract(Contracts.Last,2,soloMs:0));
+        Assert.True(j.ContractLadderComplete);
+        Assert.Equal(tokens+1,j.ContractTokens(j.Realm));
+        j=Reload(j);
+        Assert.True(j.ContractLadderComplete);
+        Assert.Equal("F2 · Optional solo champion time trial",j.ContractChampionGoal);
+        for(int step=0;step<2;step++)j.CreditContract(Contracts.Last,step);
+        string rematch=j.CreditContract(Contracts.Last,2,soloMs:61250);
+        Assert.DoesNotContain("contracts complete",rematch);
+        Assert.Contains("Best",rematch);
+        Assert.Equal(tokens+2,j.ContractTokens(j.Realm));
+        j=Reload(j);
+        Assert.Equal(61250,j.ChampionBestMs);
+        Assert.Contains((61.25f).ToString("0.00")+" s",j.ContractChampionGoal);
+        Assert.Equal(100,j.ContractTier);
+        Assert.Equal(0,j.ContractStep(100));
     }
 
     [Fact]

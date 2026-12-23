@@ -7,6 +7,7 @@ public partial class Expedition
     // Reikaku follows the camera. A hostile outside the 50 m circle stays on its rim.
     void Sense()
     {
+        hud.WatchSightlineHint="";
         hud.Sensing=!duel && !inDojo && panel==null && Input.IsKeyPressed(Key.Q);
         if(!hud.Sensing) return;
         hud.Signals.Clear();
@@ -33,12 +34,17 @@ public partial class Expedition
         if(j.Errands[j.Realm]==2) Add(courierPos,new Color("ffda84"));
         if(j.Jobs[j.Realm]==3) Add(boardPos,new Color("ffda84"));
         if(j.Realm==0)SenseTown();
-        else SenseRealmVisits();
-        if(townPin is {} pin)Add(pin.Point,new Color("96ffac"),true);
+        else {SenseRealmVisits();SenseWatchSightline();}
+        SenseChronicle();
+        if(townPin is {} pin)Add(MapApproach(pin).Point,new Color("96ffac"),true);
         hud.NearestRoost="";
+        int pinnedRoost=PinnedRoostIndex();
         float nearest=float.MaxValue;
         for(int i=2*j.Realm;i<2*j.Realm+2;i++){
-            if(j.FoundRoost(i))continue;
+            // The explicit green pin is already present above. Do not
+            // paint a pink duplicate on top of the selected roost or tell
+            // the player to visit a different, merely closer one.
+            if(j.FoundRoost(i)||i==pinnedRoost)continue;
             var p=RoostSites[i];
             Add(p,RoostColor,true);
             float distance=Flat(p-body.Position).LengthSquared();
@@ -46,6 +52,7 @@ public partial class Expedition
             nearest=distance;
             hud.NearestRoost="Roost   "+BearingTo(p);
         }
+        if(pinnedRoost>=0)hud.NearestRoost="Pinned roost  "+BearingTo(RoostSites[pinnedRoost]);
     }
 }
 
@@ -54,7 +61,7 @@ public partial class AdventureHud
     public readonly record struct SignalPoint(Vector2 Offset,Color Tint,bool Strong);
     public readonly List<SignalPoint> Signals=[];
     public bool Sensing;
-    public string NearestRoost="";
+    public string NearestRoost="",WatchSightlineHint="";
 
     void DrawSense()
     {
@@ -79,9 +86,13 @@ public partial class AdventureHud
         Text("Boss",-49,129,13,new("edaaff"),36);
         Text("Clue",-3,129,13,Gold,34);
         Text("Safe",46,129,13,Spirit,42);
-        if(NearestRoost.Length>0){
+        if(WatchSightlineHint.Length>0){
+            Ribbon(-105,138,210,24,20);
+            Text(WatchSightlineHint,-102,155,13,new("ffe0a0"),204,HorizontalAlignment.Center,true);
+        }
+        else if(NearestRoost.Length>0){
             Ribbon(-93,138,186,24,20);
-            Text(NearestRoost,-90,155,14,new("ff94cd"),180,HorizontalAlignment.Center,true);
+            Text(NearestRoost,-90,155,14,NearestRoost.StartsWith("Pinned roost",System.StringComparison.Ordinal)?new Color("96ffac"):new Color("ff94cd"),180,HorizontalAlignment.Center,true);
         }
     }
 }

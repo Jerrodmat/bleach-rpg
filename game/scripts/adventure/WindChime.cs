@@ -18,8 +18,10 @@ public partial class Expedition
         var roof=Actor.Label(worldActors,"School lookout",1.85f,ChimeColor);
         roof.Position+=SchoolChime;
         roof.VisibilityRangeEnd=17;
-        var chime=hangingChime=new Node3D{Name="GlassChime"};
+        var chime=hangingChime=WindChimeArt.Enabled?new WindChimeArt{Name="GlassChime"}:
+            new Node3D{Name="GlassChime"};
         worldActors.AddChild(chime);
+        if(chime is WindChimeArt){RefreshChime();return;}
         void Part(Mesh mesh,Vector3 point,string tint){
             chime.AddChild(new MeshInstance3D{Mesh=mesh,Position=point,MaterialOverride=new StandardMaterial3D{
                 AlbedoColor=new Color(tint),Roughness=.18f,Metallic=.45f,EmissionEnabled=true,
@@ -37,8 +39,26 @@ public partial class Expedition
     void RefreshChime()
     {
         if(hangingChime==null)return;
-        hangingChime.Visible=j.ChimeStep!=2;
-        hangingChime.Position=j.ChimeStep==3?new(256,4.02f,7.57f):new(-150,14.08f,-141.27f);
+        ApplyChimeStage(hangingChime,j.ChimeStep);
+    }
+
+    static void ApplyChimeStage(Node3D chime,int step)
+    {
+        chime.Visible=step!=2;
+        chime.Position=step==3?new(256,4.02f,7.57f):new(-150,14.08f,-141.27f);
+        if(chime is WindChimeArt art)art.SetStage(step);
+    }
+
+    void TickWindChime()
+    {
+        if(hangingChime is WindChimeArt art)
+        {
+            bool near=art.GlobalPosition.DistanceSquaredTo(body.Position)<=18*18;
+            bool quiet=panel==null&&near&&j.ChimeStep==3&&RallyQuiet();
+            art.Tick(WorldTime,TownClock,body.Position,quiet);
+        }
+        else if(hangingChime!=null)
+            hangingChime.Rotation=new(.1f*Mathf.Sin(WorldTime*3),0,.24f*Mathf.Sin(WorldTime*2));
     }
 
     int NearbyChime()

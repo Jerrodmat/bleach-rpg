@@ -23,6 +23,7 @@
     <Compile Include="../../game/scripts/adventure/ReleaseState.cs" Link="ReleaseState.cs" />
     <Compile Include="../../game/scripts/adventure/Training.cs" Link="Training.cs" />
     <Compile Include="../../game/scripts/adventure/CombatFlow.cs" Link="CombatFlow.cs" />
+    <Compile Include="../../game/scripts/adventure/CombatCameraArm.cs" Link="CombatCameraArm.cs" />
     <Compile Include="../../game/scripts/adventure/StrikeTiming.cs" Link="StrikeTiming.cs" />
     <Compile Include="../../game/scripts/adventure/Footwork.cs" Link="Footwork.cs" />
     <ProjectReference Include="..\..\src\BleachRpg.Core\BleachRpg.Core.csproj" />

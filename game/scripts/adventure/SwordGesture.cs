@@ -49,7 +49,7 @@ internal sealed partial class Actor
     // Draw the streak from actual blade samples. Angular interpolation keeps
     // the tip on the sword's arc at low frame rates. A broken interior line,
     // an ink lip and a sliver of white make the direction of travel legible.
-    void PaintEdge(List<Edge> samples){
+    void PaintEdge(List<Edge> samples,bool companion=false){
         var mesh=ribbonMesh!;
         float span=samples[^1].Stamp-samples[0].Stamp;
         if(span<=.00001f)return;
@@ -77,6 +77,18 @@ internal sealed partial class Actor
                 }
             }
             mesh.SurfaceEnd();
+        }
+        if(companion){
+            // Only the independently moving cutting edge receives a
+            // restrained narrow streak. No duplicate full-width wash,
+            // and the primary's original six alpha layers stay ordered.
+            float motion=0;
+            for(int i=1;i<samples.Count;i++)motion+=samples[i].Tip.DistanceTo(samples[i-1].Tip);
+            if(motion<.055f)return;
+            Stroke(.64f,.963f,shadow,spiritColor,.42f,true);
+            Stroke(.963f,.982f,shadow,shadow,.66f);
+            Stroke(.982f,1.010f,light,Colors.White,.80f);
+            return;
         }
         Stroke(thrust?.62f:.19f,.963f,shadow,spiritColor,.72f,true);
         if(!thrust){

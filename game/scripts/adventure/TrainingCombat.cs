@@ -47,15 +47,23 @@ public partial class Expedition
     }
 
     // Party damage is dispatched by the host after its own parry window is resolved.
-    long ShelterAlly(Foe source)
+    long ShelterAlly(Foe source,Func<PartyMember,bool>? threatened=null)
     {
         if (shelterSource != source || shelterTime != time) return 0;
         shelterSource = null;
+        return ShelterCandidate(threatened);
+    }
+
+    // The ordinary caller retains its original nearest-living choice. A
+    // shaped Dread strike supplies its actual danger predicate so a nearer
+    // already-safe ally cannot consume the one earned interception.
+    long ShelterCandidate(Func<PartyMember,bool>? threatened=null)
+    {
         long nearest = 0;
         float best = 4 * 4;
         foreach (var (id,m) in PartyMembers)
         {
-            if (id == 1 || m.Hp <= 0) continue;
+            if (id == 1 || m.Hp <= 0 || threatened!=null&&!threatened(m)) continue;
             float distance = body.Position.DistanceSquaredTo(m.Position);
             if (distance <= best)
             {

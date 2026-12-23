@@ -85,6 +85,10 @@ internal sealed partial class Actor
                     },palette:(limb.Shoulder,limb.Arm,limb.Elbow));
                 }
             }
+            // Keep direct references to these actual lower-leg surfaces.
+            // Gamuza's temporary visual leg covers can restore these exact
+            // meshes without hiding the combat/animation pivots or arms.
+            int gamuzaStart=bones.GetChildCount();
             var leg=(limb.Thigh,limb.Shin,limb.Foot);
             BindSurface((MeshInstance3D)thighs[i],thighs[i],p=>new(limb.Thigh,limb.Shin,Ramp(-p.Y,.366f,.495f)),palette:leg);
             BindSurface((MeshInstance3D)knees[i],knees[i],p=>new(limb.Thigh,limb.Shin,Ramp(-p.Y,-.064f,.056f)),palette:leg);
@@ -94,6 +98,9 @@ internal sealed partial class Actor
                 hakama?.SetShaderParameter("skeletal",true);
                 BindSurface(pants,thighs[i],p=>new(limb.Thigh,limb.Shin,.85f*Ramp(-p.Y,.28f,.59f)));
             }
+            if(race==5)
+                for(int k=gamuzaStart;k<bones.GetChildCount();k++)
+                    if(bones.GetChild(k) is MeshInstance3D legSurface)gamuzaSkinLegs.Add(legSurface);
             if(race!=3)SkinHand(limb,i*2-1);
         }
         var locks=fringe.GetNodeOrNull<MeshInstance3D>("Nape");

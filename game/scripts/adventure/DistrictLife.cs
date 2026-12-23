@@ -22,7 +22,7 @@ public partial class Expedition
     {
         if(duel||j.OpeningActive||inDojo)return new(Regen:1);
         bool ring=InDanger(body.Position);
-        return FieldEffect.At(j.Realm,Within(body.Position,District.Haven)||ring&&Calm,
+        return FieldEffect.At(j.Realm,Within(body.Position,District.Haven)||ring&&Calm||ChronicleRefuge(body.Position),
             ring&&!Calm,j.HasDeed(0));
     }
 
@@ -50,7 +50,10 @@ public partial class Expedition
         hunter=Sentry(DistrictLife.FirstGuard,District.Hunter,new(-4,0,-1));
         flanker=Sentry(DistrictLife.LastGuard,District.Flanker,new(4,0,1));
         BuildFieldArt();
+        BuildMawBasinArt();
         BuildTravelers();
+        BuildQuietRoad();
+        BuildSkylineRelay();
         if(j.Realm==2)world.MoonwellRescued(j.HasDeed(1));
     }
 
@@ -147,6 +150,9 @@ public partial class Expedition
             });
         }
         if(j.NextDeed<3&&j.NextDeed!=step)Button(list,"Mark "+Site(j.NextDeed).Name,()=>MarkField(j.NextDeed));
+        OfferQuietRoad(list,realm,step);
+        OfferIndigo(list,realm,step);
+        OfferSkylineRelay(list,realm,step);
         Button(list,"District map",OpenFieldMap);
         Button(list,"Leave",Close);
     }

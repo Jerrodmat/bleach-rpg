@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace Adventure;
 
+// Read-only routing choice for an existing collectible; never discovers it.
+internal enum RoostRouteAction { None, Here, RealmGate, Sealed, Opening }
+
 public sealed partial class Journey
 {
     [JsonInclude] private int RoostFlags { get; set; }
@@ -15,6 +18,14 @@ public sealed partial class Journey
         if (id==Companion || (id!=0 && !HasCompanion(id))) return false;
         SelectedSpirit=id;
         return true;
+    }
+
+    internal RoostRouteAction RoostRoute(int index)
+    {
+        if(Route==0||index is <0 or >=6||FoundRoost(index))return RoostRouteAction.None;
+        if(OpeningActive)return RoostRouteAction.Opening;
+        if(index/2==Realm)return RoostRouteAction.Here;
+        return CanTravel(index/2)?RoostRouteAction.RealmGate:RoostRouteAction.Sealed;
     }
 
     public bool DiscoverRoost(int index)

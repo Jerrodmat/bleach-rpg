@@ -1,4 +1,5 @@
 using Godot;
+using BleachRpg.GodotGame.Audio;
 
 namespace Adventure;
 
@@ -34,28 +35,112 @@ public partial class Expedition
     }
 
     // Positions are feet. Waves radiate from the player, even if a primary is supplied.
-    void AbilityEffect(int id,Vector3 from,Vector3 to,float radius,bool empowered=false)
+    void AbilityEffect(int id,Vector3 from,Vector3 to,float radius,bool empowered=false,bool deferRimeHoldAudio=false)
     {
         bool shot=radius<=0 && id is not (0 or 3 or 5 or 6 or 9) && from.DistanceSquaredTo(to)>.01f;
         bool release=id is 0 or 12;
         bool peak=empowered || id==4 && GranRey;
+        // Cero with a target is drawn once from the authoritative full-range beam path.
+        if(Form==5 && id==4 && shot)return;
+        using var qa=QaPhaseTape.Measure(QaPhase.AbilityEffect);
         var discipline=id==14 ? j.ActiveDiscipline : null;
         var school=id is 0 or 11 or 12 ? j.ActiveSchool : null;
+        if(Form==2 && id==0 && QuincyActivationInk.Has(school?.Name))
+        {
+            QuincyActivationInk.Draw(worldActors,school!.Name,player.RegaliaFx?.Stage??CurrentVisual.At(ReleaseAge),
+                from,Forward,camera.GlobalTransform.Basis.Z);
+            return;
+        }
+        if(AQSecondarySignatures.Has(Form,school?.Name) && id is 0 or 11 or 12)
+        {
+            AQSecondarySignatures.Draw(worldActors,Form,school!.Name,from,to,Forward,
+                camera.GlobalTransform.Basis.Z,radius,id,
+                empowered || Form==2 && Released && this.release.Vollstandig ||
+                Form==5 && Released && this.release.Segunda);
+            return;
+        }
+        if(Form==3 && HollowInkEffects.Has(school?.Name) && id is 0 or 11 or 12)
+        {
+            HollowInkEffects.Draw(worldActors,school!.Name,j.HollowEvolutionStage,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id,empowered,SpiritTone);
+            return;
+        }
+        if(Form==4 && FullbringSignatureEffects.Has(school?.Name) && id is 0 or 11 or 12)
+        {
+            FullbringSignatureEffects.Draw(worldActors,school!.Name,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id,empowered,
+                school.Name=="Pocket Room" && id is 11 or 12?j.TechniqueFor(id).Range:0);
+            return;
+        }
         if(Form==2 && QuincySignatureEffects.Has(school?.Name) && id is 11 or 12)
         {
             QuincySignatureEffects.Draw(worldActors,school!.Name,from,to,Forward,
-                camera.GlobalTransform.Basis.Z,id,Released && this.release.Vollstandig);
+                camera.GlobalTransform.Basis.Z,id,Released && this.release.Vollstandig,radius);
             return;
         }
-        if(Form==5 && school!=null && id is 11 or 12 && (school.Name!="Black Antlers" || this.release.Segunda))
+        // Los Lobos field contacts are drawn synchronously in ApplyDamage
+        // from confirmed local/host recipients, not predicted branches.
+        // Keep the original guest / practice / dojo fallback.
+        if(Form==5 && school?.Name=="Wolf Arsenal" && id is 11 or 12 && !Guest && !inDojo && practice==null)return;
+        if(Form==5 && HasArrancarSignature(school?.Name) && id is 11 or 12 && (school!.Name!="Black Antlers" || this.release.Segunda))
+        {
             ArrancarSignatureEffect(school.Name,id,from,to,radius);
+            return;
+        }
+        if(Form==1 && ZanSecondarySignatures.Has(school?.Name) && id is 0 or 11 or 12)
+        {
+            bool bankai=Released && this.release.Bankai;
+            ZanSecondarySignatures.Draw(worldActors,school!.Name,from,to,Forward,
+                camera.GlobalTransform.Basis.Z,radius,id,bankai);
+            return;
+        }
         if(Form==1 && SchoolSignatures.Has(school?.Name))
         {
             // Each featured Zanpakuto owns its cast and release silhouette.
             // The existing authored damage/targeting remains the source of truth.
             bool bankai=Released && this.release.Bankai;
-            SchoolSignatures.Draw(worldActors,school!.Name,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id==0,bankai,id==12);
-            audio.PlaySchoolSignature(school.Name,bankai,id==0,id==12);
+            if(Released && school!.Name=="Viper Reed" && id is 11 or 12)
+                player.RegaliaFx?.CueShinso(id,from,to);
+            // East and Kageyoshi blade torrent are drawn once by local/host
+            // ApplyDamage after actual victims are known. Keep the existing
+            // guest presentation without adding unconfirmed contact flashes.
+            if(Guest || !bankai || id!=12 || school!.Name is not ("Ember Compass" or "Orchid Rain"))
+                SchoolSignatures.Draw(worldActors,school!.Name,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id==0,bankai,id==12,
+                    bankai && this.release.LegacyZabimaru && !Online && !OnlineBusy,
+                    Released && this.release.TrueTwin && !Online && !OnlineBusy,
+                    Released && this.release.DemiActive && !Online && !OnlineBusy,
+                    Released && school.Name=="Viper Reed"?player.RegaliaFx:null);
+            // The admitted Complete Daiguren finale can only know whether
+            // its once-use freeze actually landed inside ApplyDamage. Defer
+            // this existing cue to that same synchronous cast, not a timer.
+            if(deferRimeHoldAudio && id==12 && school.Name=="Rime Crown")return;
+            // Only the actual solo hybrid V reveal uses fused material. The
+            // ordinary Twin/Shikai, classic Bankai and all attacks remain.
+            if(id==0 && school.Name=="Night Arc" && Released && !Online && !OnlineBusy && !inDojo &&
+                audio.PlayNightArcFusion(this.release.DemiActive,this.release.ReforgedBankai))return;
+            // Zanka no Tachi's actual accepted second V has the quiet,
+            // condensed charred blade, not the same expanding Shikai roar.
+            if(id==0 && bankai && school.Name=="Ember Compass" && audio.PlayZankaActivation())return;
+            // True Sōō's visibly converging jaws differ from Hihiō's long
+            // serpent. Only the actual admitted true finale owns this one cue.
+            if(bankai && id==12 && school.Name=="Spine Whip" && !this.release.LegacyZabimaru &&
+                audio.PlaySooFinale())return;
+            // This actual Bankai ring has the immediate white contact
+            // fracture and subsequent glaze. Match the exact existing
+            // frost-burst visual gate; other Rukia stages stay unchanged.
+            if(bankai && id==12 && school.Name=="Winter Veil" && radius<=0 &&
+                school.Play.AreaFor(12)==Area.Ring && from.DistanceTo(to)<=school.Finale.Range+.01f &&
+                audio.PlayHakkaFrostFinale())return;
+            // One accepted Kageyoshi cast owns its sustained blade rush.
+            // The real ApplyDamage fork still alone decides visible branch
+            // contacts; the sound does not imply another hit or target.
+            if(bankai && id==12 && school.Name=="Orchid Rain" && audio.PlayOrchidTorrent())return;
+            // Same actual solo stage gates as the traveling cross/crescent
+            // above. Even an unqualified but accepted finale retains its
+            // identity; the existing damage/reward path alone owns contact.
+            if(Released && !bankai && this.release.TrueTwin && !Online && !OnlineBusy &&
+                school.Name=="Night Arc" && id==12 && audio.PlayNightArcTwinFinale(this.release.DemiActive))return;
+            if(Released && this.release.DemiActive && school.Name=="Night Arc" && id==12)
+                audio.Play(AnimeSfxKind.BeamRoar,.94f,-8);
+            else audio.PlaySchoolSignature(school.Name,bankai,id==0,id==12);
             return;
         }
         int rank=id is >=1 and <=4 ? j.ArtRank(id) : j.Level>=30 ? 2 : j.Level>=8 ? 1 : 0;

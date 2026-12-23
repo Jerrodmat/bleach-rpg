@@ -167,28 +167,36 @@ public partial class WorldArt
     {
         B(0,8.49f,-14,15.5f,.98f,11,"804a34",true);
         B(0,11.67f,-14.4f,13.4f,5.38f,9.2f,Wood,true);
-        B(0,11.64f,-14.4f,13.54f,4.58f,9.34f,Plaster);
-        B(0,11.1f,-9.63f,12.64f,3.99f,.24f,"8c3932");
-        for(int i=-20; i<=20; i++)
-            B(i*.302f,11.14f,-9.46f,.1f,3.69f,.13f,Wood);
-        for(int i=-3; i<=3; i++)
+        bool sculpt=WestShrineHallArt.Enabled;
+        if(!sculpt)
         {
-            B(i*2.1f,11.47f,-9.24f,.34f,5.17f,.36f,Red);
-            B(i*2.1f,12.86f,-9.02f,1.97f,1.09f,.14f,"50355e");
-            L(new(i*2.1f,12.87f,-8.93f),new(i*2.1f,12.87f,-8.86f),.48f,Gold);
+            B(0,11.64f,-14.4f,13.54f,4.58f,9.34f,Plaster);
+            B(0,11.1f,-9.63f,12.64f,3.99f,.24f,"8c3932");
+            for(int i=-20; i<=20; i++)
+                B(i*.302f,11.14f,-9.46f,.1f,3.69f,.13f,Wood);
+            for(int i=-3; i<=3; i++)
+            {
+                B(i*2.1f,11.47f,-9.24f,.34f,5.17f,.36f,Red);
+                B(i*2.1f,12.86f,-9.02f,1.97f,1.09f,.14f,"50355e");
+                L(new(i*2.1f,12.87f,-8.93f),new(i*2.1f,12.87f,-8.86f),.48f,Gold);
+            }
         }
         for(int s=-1; s<=1; s+=2)
         {
             float angle=s*Mathf.Atan2(3,7);
-            B(0,15.5f,-14+s*3.5f,17,.55f,Mathf.Sqrt(58),Tile,false,angle);
+            if(!sculpt)B(0,15.5f,-14+s*3.5f,17,.55f,Mathf.Sqrt(58),Tile,false,angle);
             PlaceSlope(new(0,15.5f,-14+s*3.5f),new(17,.55f,Mathf.Sqrt(58)),angle);
-            for(int i=-17; i<=17; i++)
-                L(new(i*.48f,17.28f,-14),new(i*.48f,14.28f,-14+s*7),.16f,"495470");
-            B(0,13.81f,-14+s*7,17.28f,.36f,.42f,Red);
-            B(0,14.17f,-14+s*7,17.66f,.4f,.44f,Ink);
+            if(!sculpt)
+            {
+                for(int i=-17; i<=17; i++)
+                    L(new(i*.48f,17.28f,-14),new(i*.48f,14.28f,-14+s*7),.16f,"495470");
+                B(0,13.81f,-14+s*7,17.28f,.36f,.42f,Red);
+                B(0,14.17f,-14+s*7,17.66f,.4f,.44f,Ink);
+            }
             B(s*6.56f,11.31f,-8.44f,.47f,5.02f,.47f,Red,true);
         }
-        B(0,17.47f,-14,17.64f,.55f,.68f,Ink);
+        if(!sculpt)B(0,17.47f,-14,17.64f,.55f,.68f,Ink);
+        else WestShrineHallArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         // Bell rope above the offering grate, approached from the courtyard.
         L(new(0,12.85f,-7.6f),new(0,13.85f,-7.6f),.91f,"bb8248");
         L(new(0,9.53f,-7.6f),new(0,12.93f,-7.6f),.18f,"edd7b1");

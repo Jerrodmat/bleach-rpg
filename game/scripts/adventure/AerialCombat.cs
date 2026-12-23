@@ -8,18 +8,21 @@ public partial class Expedition
     Foe? pursuitTarget;
     float pursuitUntil;
     Vector3 pursuitOffset;
-    bool chasing;
+    bool chasing,groundPrecisionPursuit;
     bool HeightStep => dodge > 0 && pursuitOffset != Vector3.Zero;
     bool Pursuing => HeightStep && chasing;
     bool CanPursue => !duel && pursuitTarget is { Hp: > 0 } enemy &&
         time < pursuitUntil && foes.Contains(enemy) && (focus == null || focus == enemy) &&
         j.Movement.Footwork > 0 &&
-        enemy.A.Pos.DistanceTo(body.Position) <= AerialProgress.PursuitRange(j.Movement.Footwork);
+        enemy.A.Pos.DistanceTo(body.Position) <= AerialProgress.PursuitRange(j.Movement.Footwork)&&
+        (!groundPrecisionPursuit||counterTarget==enemy&&perfectUntil>time&&flow.CounterUntil>time&&
+            !enemy.SignatureLocked&&ClearTownPath(body.Position,enemy.A.Pos));
 
     void OfferPursuit(Foe enemy)
     {
         if (duel || enemy.Heavyweight || enemy.Hp <= 0 || j.Movement.Footwork == 0) return;
         pursuitTarget = enemy;
+        groundPrecisionPursuit=false;
         pursuitUntil = time + AerialProgress.PursuitWindow(j.Movement.Footwork);
     }
 
@@ -35,6 +38,7 @@ public partial class Expedition
         {
             var enemy = pursuitTarget!;
             pursuitTarget = null;
+            groundPrecisionPursuit=false;
             chasing = true;
             end = enemy.A.Pos;
             if (!enemy.Heavyweight)
@@ -120,7 +124,7 @@ public partial class Expedition
             f.BurstUntil=time+.24f;
             f.NextBurst=time+.82f;
             Pulse(start,.8f,GuardianAccent,.18f);
-            audio.Play(AnimeSfxKind.ShunpoZip,.88f,-12);
+            audio.PlayTraversalAccent(a.MovementAudioForm,.88f,-12);
         }
         bool burst = aggro && time<f.BurstUntil;
         float step = AerialProgress.ChaseDistance(distance,dt,burst);

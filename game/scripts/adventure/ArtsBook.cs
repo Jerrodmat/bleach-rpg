@@ -12,9 +12,12 @@ internal sealed partial class ArtsBook : Control
     readonly Control detail = new() { Position = new(475,128), Size = new(575,425) };
     readonly Button[] tabs = new Button[4];
     Journey state = null!;
+    Action<int> openSkill = null!;
+    Button hotbar = null!;
+    int selected;
     Color accent;
 
-    internal static string Lesson(int route, int slot) => (route,slot) switch
+    internal static string Lesson(Journey state, int slot) => (state.Route,slot) switch
     {
         (1,1) => "Cut from up to 20 m. Link it right after a grounded sword hit for the second step of your release trial.",
         (1,2) => "Sweep enemies within 6 m. After your second lesson with Bellflower, land a ground finisher to shorten the wait between sweeps.",
@@ -26,7 +29,7 @@ internal sealed partial class ArtsBook : Control
         (4,2) => "Reel in ordinary foes within 6 m. Carry the bracelet and link from a punch for a longer ward.",
         (5,1) => "Bala reaches 20 m. Fire within 5 m to start the release trial. In Escorpión, follow your mark with a sword hit.",
         (5,2) => "Hit a group within 6 m. In Toro, follow with sword hits while Crescent’s ward holds.",
-        (_,3) => $"Restore 40 HP and halve incoming damage for {(route == 5 ? 8 : 5)} seconds. Use it after taking a hit and before the next heavy strike.",
+        (_,3) => state.CoreWardLesson,
         (5,4) => "Line up targets within 30 m for a piercing beam. Collect all three beast memories to use Gran Rey Cero during release.",
         (_,4) => "Draw enemies within 9 m before casting. Attack after a dodge to punish a missed swing without taking a hit.",
         _ => ""
@@ -46,7 +49,7 @@ internal sealed partial class ArtsBook : Control
         return box;
     }
 
-    void Text(Control parent, string value, float x, float y, float width, float height, int size, Color color, bool title=false)
+    Label Text(Control parent, string value, float x, float y, float width, float height, int size, Color color, bool title=false)
     {
         var label = new Label { AutowrapMode=TextServer.AutowrapMode.WordSmart,
             Text=value, Position=new(x,y), Size=new(width,height), Modulate=color,
@@ -55,6 +58,7 @@ internal sealed partial class ArtsBook : Control
         label.AddThemeFontSizeOverride("font_size",size);
         if (title) label.AddThemeFontOverride("font",heading);
         parent.AddChild(label);
+        return label;
     }
 
     Button Add(string caption, int x, int y, int w, int h, Action onPress)
@@ -68,9 +72,11 @@ internal sealed partial class ArtsBook : Control
         return b;
     }
 
-    public void Open(Journey journey, Color tint, Action builds, Action mastery, Action skills, Action journal, Action close)
+    public void Open(Journey journey, Color tint, Action builds, Action mastery, Action<int> skills, Action journal, Action close)
     {
         state = journey;
+        openSkill = skills;
+        sheet.Name="ArtMasterySheet";
         accent = tint.Lightened(.46f);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var shade = Fill(this,new("050c16db"),0,0,0,0);
@@ -98,9 +104,14 @@ internal sealed partial class ArtsBook : Control
         {
             int slot=i+1;
             var b = tabs[i] = Add("",40,134+i*107,387,94,()=>Inspect(slot));
+            b.Name="ArtMasteryChoice"+slot;
             Color tintIcon = Learned(slot) ? accent : Muted;
             b.Draw += () => ArtIcons.Draw(b,new(50,47),30,state.Route,slot-1,tintIcon);
-            Text(b,$"{state.KeyForArt(slot)}    {NameOf(slot)}",101,10,280,34,21,Paper,true);
+            string key=Learned(slot)?state.KeyForArt(slot):"—";
+            string caption=$"{(key=="Equip via F1"?"UNBOUND":key)}    {NameOf(slot)}";
+            int size=21;
+            while(size>14 && heading.GetStringSize(caption,fontSize:size).X>274)size--;
+            Text(b,caption,101,10,280,34,size,Paper,true).Name="ArtMasteryKey"+slot;
             int count=state.ArtUses(slot);
             var label = !Learned(slot) ? "Unlock   /   "+Gate(slot) : count == Journey.ArtMastered
                 ? "Mastered" : $"Rank {state.ArtRank(slot)}    /    {count} of {Journey.ArtMastered} casts";
@@ -110,35 +121,55 @@ internal sealed partial class ArtsBook : Control
             Fill(b,Ink,101+255f*Journey.ArtTrained/Journey.ArtMastered,75,3,6);
         }
         sheet.AddChild(detail);
-        Inspect(Math.Max(1,state.SuggestedArt));
+        detail.Name="ArtMasteryDetail";
         Add("Training & builds",40,581,212,47,builds);
         if (state.Awakened) Add("Race mastery",265,581,191,47,mastery);
-        Add("F1   Skills & hotbar",469,581,202,47,skills);
+        hotbar=Add("F1   View selected",469,581,202,47,OpenSelectedSkill);
+        hotbar.Name="ArtMasteryHotbar";
+        Inspect(Math.Max(1,state.SuggestedArt));
         Add("Journal",684,581,173,47,journal);
         Add("Esc   Return",870,581,190,47,close);
     }
 
+    void OpenSelectedSkill()=>openSkill(selected);
+    internal bool Handle(Key key)
+    {
+        if(key!=Key.F1)return false;
+        OpenSelectedSkill();
+        return true;
+    }
+
     void Inspect(int slot)
     {
+        selected=slot;
+        string key=Learned(slot)?state.KeyForArt(slot):"";
+        bool unbound=key=="Equip via F1";
+        hotbar.Text=unbound?"F1   Bind selected":"F1   View selected";
+        hotbar.TooltipText=$"Open the hotbar with {NameOf(slot)} selected. Choose a slot yourself; nothing is automatically equipped.";
         for (int i=0;i<tabs.Length;i++)
             tabs[i].AddThemeStyleboxOverride("normal",i==slot-1 ? Style(Panel.Lerp(accent,.14f),accent) : Style(Panel,Edge));
         foreach (Node n in detail.GetChildren()) { detail.RemoveChild(n); n.QueueFree(); }
+        int uses=state.ArtUses(slot), rankNow=state.ArtRank(slot);
         string status = !Learned(slot) ? "Unlock   /   "+Gate(slot) :
-            state.ArtRank(slot) == 2 ? "Mastered" : "Ready to train";
+            (unbound?"Not on hotbar":$"Key {key}")+"   /   "+
+            (rankNow==2?"Mastered":$"Rank {rankNow+1} next");
         int seconds = slot switch {1=>2,2=>5,3=>12,_=>16};
-        Text(detail,status,0,1,570,27,15,Gold);
+        Text(detail,status,0,1,570,27,15,Gold).Name="ArtMasteryBinding";
         Text(detail,NameOf(slot),0,32,575,50,32,Paper,true);
         Text(detail,$"{slot*10} SP     /     {seconds} s base cooldown",0,87,575,30,18,accent);
-        Text(detail,Lesson(state.Route,slot),0,124,575,89,18,Paper);
+        Text(detail,Lesson(state,slot),0,124,575,89,18,Paper);
         Fill(detail,Edge,0,232,575,1);
-        Text(detail,slot==3 ? "Cast while a live enemy is engaging you." : "Hit live enemies. Each cast counts once.",0,245,575,38,18,Muted);
+        Text(detail,slot==3 ? "Cast while a live enemy is engaging you." : "Hit live enemies. Each cast counts once.",0,245,575,38,18,Muted)
+            .Name="ArtMasteryCondition";
         for (int rank=1;rank<=2;rank++)
         {
             bool earned=rank<=state.ArtRank(slot);
             int need=rank==1 ? Journey.ArtTrained : Journey.ArtMastered;
             int y=292+(rank-1)*65;
-            Text(detail,earned?"◆    Earned":$"◇    {need} casts",0,y,134,52,16,earned?accent:Gold);
-            Text(detail,state.PreviewPerk(slot,rank).Describe(state.Route),137,y,438,52,18,earned?Paper:Muted);
+            string milestone=earned?"◆    Earned":Learned(slot)?$"◇    {need-uses} left\n{need} casts total":$"◇    {need} casts";
+            Text(detail,milestone,0,y,134,52,16,earned?accent:Gold).Name="ArtMasteryRank"+rank;
+            Text(detail,state.PreviewPerk(slot,rank).Describe(state.Route),137,y,438,52,18,earned?Paper:Muted)
+                .Name="ArtMasteryPerk"+rank;
         }
     }
 }

@@ -217,6 +217,80 @@ internal sealed class GroveMesh(int seed)
         return mesh;
     }
 
+    // Smaller original urban tree, built from the same legitimate art
+    // source as the Academy tree. Two independently batched surfaces make
+    // the branch ink neutral even when its blossom cards are instanced green.
+    public static (ArrayMesh Bark,ArrayMesh Canopy) TownTree(Material bark,Material flowers)
+    {
+        var g=new GroveMesh(29171);
+        g.TownBranches();
+        var woodMesh=new ArrayMesh();var flowerMesh=new ArrayMesh();
+        g.wood.Commit(woodMesh,bark,.095f,.23f);
+        g.sprays.Commit(flowerMesh,flowers,.085f,.19f);
+        return(woodMesh,flowerMesh);
+    }
+
+    void TownBranches()
+    {
+        var foot=new Vector3(0,-.045f,0);
+        var knee=new Vector3(-.11f,1.17f,.09f);
+        var fork=new Vector3(.13f,2.34f,.065f);
+        var crown=new Vector3(.33f,3.54f,-.14f);
+        var apex=new Vector3(.15f,4.73f,-.24f);
+        // Narrow grounded trunk follows the existing 0.45m trunk collider,
+        // then the upper shape bends asymmetrically beyond walking height.
+        Limb(10,(foot,.235f),(new(.005f,.27f,0),.23f),(knee,.184f),
+            (fork,.20f),(crown,.115f),(apex,.025f));
+        for(int i=0;i<5;i++)
+        {
+            var r=Ray(i*2.4f);
+            Limb(5,(Vector3.Up*.24f,.12f),(r*.25f+Vector3.Up*.065f,.085f),
+                (r*Rand(.38f,.58f),.018f));
+        }
+        Vector3 Cap(Vector3 p,float radius)
+        {
+            Vector3 axis=new(p.X,0,p.Z);
+            if(axis.Length()>radius)axis=axis.Normalized()*radius;
+            return new(axis.X,p.Y,axis.Z);
+        }
+        // Separate seven crowns, alternating low/wide and high/narrow
+        // forks. Let the larger branches and sky holes remain visible.
+        for(int i=0;i<7;i++)
+        {
+            float a=i*2.399963f+Rand(-.28f,.28f);
+            var dir=Ray(a);
+            var start=i<4?fork:crown;
+            float reach=i<4?1f:.79f;
+            var elbow=start+dir*Rand(.73f,1.23f)*reach+Vector3.Up*Rand(.46f,.91f);
+            var tip=Cap(elbow+Ray(a+Rand(-.37f,.37f))*Rand(1.04f,1.47f)*reach+
+                Vector3.Up*Rand(.36f,.94f),2.46f);
+            tip.Y=Mathf.Max(tip.Y,3.62f);
+            var bend=elbow.Lerp(tip,.48f)+Vector3.Down*.15f;
+            Limb(7,(start,.131f),(elbow,.105f),(bend,.071f),(tip,.019f));
+            // Neutral blossom card pigmentation is chosen per tree instance:
+            // pale shell-pink vs green foliage. Existing alpha-scissor art
+            // provides painted petals and actual delicate cutout silhouette.
+            Cluster(tip,Rand(.64f,.91f),Colors.White,12);
+            for(int j=0;j<3;j++)
+            {
+                var from=elbow.Lerp(tip,.18f+.30f*j);
+                float turn=a+(j==1?-.94f:.81f)+(j==2?.27f:0);
+                var end=Cap(from+Ray(turn)*Rand(.44f,.84f)+Vector3.Up*Rand(.19f,.71f),2.72f);
+                end.Y=Mathf.Max(end.Y,3.60f);
+                Limb(4,(from,.052f),(from.Lerp(end,.55f)+Vector3.Down*.055f,.028f),(end,.007f));
+                Cluster(end,Rand(.55f,.82f),Colors.White,12);
+            }
+        }
+        // Higher little sprays break center symmetry without filling the
+        // whole crown into an opaque ball. Branch ends remain tapered.
+        for(int i=0;i<4;i++)
+        {
+            Vector3 end=apex+Ray(i*2.4f)*Rand(.32f,.69f)+Vector3.Up*Rand(.11f,.46f);
+            Limb(4,(crown,.055f),(crown.Lerp(end,.55f),.025f),(end,.007f));
+            Cluster(end,Rand(.42f,.65f),Colors.White,8);
+        }
+    }
+
     // A second limb shades the outer edge of the practice ring while the
     // strip of paving where the cadets stand stays open to the sun.
     void SouthBough()

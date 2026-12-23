@@ -23,7 +23,7 @@ public partial class SpiritAmbience : Node3D
 {
     internal int Realm { get; init; }
     readonly Random calls = new(923);
-    readonly AudioStreamPlayer wind = new();
+    readonly AudioStreamPlayer wind = new(), texture=new();
     AudioStreamPlayer3D near = null!, far = null!;
     float seconds, nextCall = 3.1f, nextResonance = 6.8f;
     ulong lastTick;
@@ -32,35 +32,33 @@ public partial class SpiritAmbience : Node3D
     public override void _Ready()
     {
         bool sand = Realm == 2;
-        wind.Stream = sand ? Synthesis.Noise(6.2f,.127f,.009f,638) : Synthesis.Noise(5.7f,.083f,.021f,427);
-        wind.VolumeDb = -24;
-        AddChild(wind);
-        wind.Play();
+        Bed(wind,sand?"DuneAir":"CourtAir",sand?RealmAtmosphereSynth.Bed.DuneAir:RealmAtmosphereSynth.Bed.CourtAir);
+        Bed(texture,sand?"DuneHollow":"CourtSilk",sand?RealmAtmosphereSynth.Bed.DuneHollow:RealmAtmosphereSynth.Bed.CourtSilk);
         if (sand)
         {
-            near = Voice(Synthesis.Bake(2.85f, t => Ring(t,981) + .43f*Ring(t-.32f,1465)), -25, 84);
-            // The wind across the open ribs forms a hollow, wavering fifth.
-            far = Voice(Synthesis.Bake(5, t =>
-            {
-                float rise = MathF.Sin(t*MathF.PI/5);
-                return rise*rise*(.22f*Synthesis.Wave(122,t) + .115f*Synthesis.Wave(183,t+.0009f*Synthesis.Wave(.63f,t)));
-            }), -24, 128);
+            near=Voice(RealmAtmosphereSynth.StoneEcho(),-29,84);
+            far=Voice(RealmAtmosphereSynth.BoneWind(),-26,128);
+            near.Name="DuneEcho";far.Name="BoneWind";
         }
         else
         {
             near = Voice(Synthesis.Bake(1.07f, t => Synthesis.Chirp(t,1545,625) + Synthesis.Chirp(t-.25f,1850,-331) +
                 .6f*Synthesis.Chirp(t-.72f,1350,270)), -26, 47);
-            // Slightly detuned bronze partials produce a slow beating decay.
-            far = Voice(Synthesis.Bake(5.6f, t => MathF.Min(1,t*66)*MathF.Exp(-.95f*t)*
-                (.37f*Synthesis.Wave(174,t) + .24f*Synthesis.Wave(175.1f,t) + .15f*Synthesis.Wave(397,t) +
-                 .19f*MathF.Exp(-4*t)*Synthesis.Wave(661,t))), -18, 221);
+            far=Voice(RealmAtmosphereSynth.Bronze(),-21,221);
+            near.Name="CourtBird";far.Name="TempleBronze";
         }
         far.Position = RealmVisits.For(Realm)[1].Point + Vector3.Up*9;
         lastTick = Engine.GetPhysicsFrames();
     }
 
-    static float Ring(float t, float hz) => t < 0 ? 0 :
-        MathF.Min(1,t*84)*MathF.Exp(-2.4f*t)*(.48f*Synthesis.Wave(hz,t)+.11f*Synthesis.Wave(2.71f*hz,t));
+    void Bed(AudioStreamPlayer player,string label,RealmAtmosphereSynth.Bed bed)
+    {
+        player.Name=label;
+        player.Stream=RealmAtmosphereSynth.Stream(bed);
+        player.VolumeDb=-64;
+        AddChild(player);
+        player.Play();
+    }
 
     AudioStreamPlayer3D Voice(AudioStreamWav sound, float db, float radius)
     {
@@ -82,9 +80,15 @@ public partial class SpiritAmbience : Node3D
         bool sand = Realm == 2;
         float shelter = 1 - Mathf.SmoothStep(12,59,listener.DistanceTo(sites[2].Point));
         float high = Mathf.SmoothStep(4,32,listener.Y);
-        wind.VolumeDb = (sand ? -20 : -23) + 2.5f*Synthesis.Wave(.077f,seconds) + 4*high - 7*shelter;
+        float dt=(float)GetPhysicsProcessDeltaTime();
+        wind.VolumeDb=RealmAtmosphereSynth.ApproachDb(wind.VolumeDb,
+            (sand?-24:-23)+1.7f*Synthesis.Wave(.077f,seconds)+3*high-5*shelter,dt);
+        bool sensing=sand&&Input.IsKeyPressed(Key.Q);
+        float textureDb=(sand?-34:-32)+1.5f*high-(sand?7:3)*shelter;
+        texture.VolumeDb=RealmAtmosphereSynth.ApproachDb(texture.VolumeDb,
+            sensing?-65:textureDb,dt,sensing?80:18);
         // Keep ambient notes out of the crystal puzzle while sensing.
-        if (sand && Input.IsKeyPressed(Key.Q))
+        if (sensing)
         {
             if (near.Playing) near.Stop();
             if (far.Playing) far.Stop();
@@ -126,13 +130,14 @@ public partial class SpiritAmbience : Node3D
         if (!paused && Engine.GetPhysicsFrames() > lastTick+2) Pause(true);
     }
 
-    void Pause(bool value) => paused = wind.StreamPaused = near.StreamPaused = far.StreamPaused = value;
+    void Pause(bool value) => paused = wind.StreamPaused = texture.StreamPaused = near.StreamPaused = far.StreamPaused = value;
 
     public override void _ExitTree()
     {
         wind.Stop();
+        texture.Stop();
         near.Stop();
         far.Stop();
-        wind.Stream = near.Stream = far.Stream = null;
+        wind.Stream=texture.Stream=near.Stream=far.Stream=null;
     }
 }

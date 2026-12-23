@@ -9,6 +9,7 @@ public partial class WorldArt
         const string metal="bf9157",gold="ffd065";
         Vector3 At(float x,float y,float z) => center+new Vector3(x,y,z);
         Vector3 axis=At(0,16,1);
+        using var sculpture=BrokenOrreryArt.Enabled?new BrokenOrreryArt.Builder():null;
 
         // Three precessing brass circles. The large gaps are missing
         // segments, so the inner eclipse is visible from all approaches.
@@ -92,29 +93,52 @@ public partial class WorldArt
                 var foot=At(Mathf.Sin(a)*s*20,0,Mathf.Cos(a)*20);
                 if(Mathf.Abs(foot.Z-center.Z)<5) continue;
                 float h=26-i*3.5f;
-                Box(foot.X,h/2,foot.Z,3.16f,h,3.16f,HmIvory,true);
-                Box(foot.X,h-.68f,foot.Z,3.36f,.54f,3.36f,HmVoid);
-                Box(foot.X,.63f,foot.Z,4.4f,1.26f,4.4f,HmIce,true);
-                Box(foot.X,h*.47f,foot.Z,.66f,h*.63f,3.22f,HmDusk);
+                if(sculpture!=null)
+                {
+                    // Keep the old solid shaft and plinth in exactly the
+                    // original order, while sculpting their visible faces.
+                    Collider(foot+Vector3.Up*(h/2),new(3.16f,h,3.16f));
+                    Collider(foot+Vector3.Up*.63f,new(4.4f,1.26f,4.4f));
+                    sculpture.Column(foot-center,h,s,i,HmIvory,HmIce,HmDusk,HmVoid,metal);
+                }
+                else
+                {
+                    Box(foot.X,h/2,foot.Z,3.16f,h,3.16f,HmIvory,true);
+                    Box(foot.X,h-.68f,foot.Z,3.36f,.54f,3.36f,HmVoid);
+                    Box(foot.X,.63f,foot.Z,4.4f,1.26f,4.4f,HmIce,true);
+                    Box(foot.X,h*.47f,foot.Z,.66f,h*.63f,3.22f,HmDusk);
+                }
                 GlowBox(foot.X,h*.44f,foot.Z,.16f,h*.49f,3.28f,gold);
                 if(i==0)
                 {
-                    Crystal(foot+Vector3.Up*h,foot+new Vector3(1.3f*s,h+7,0),2.97f,HmIvory);
-                    Box(foot.X,h+1,foot.Z,3.61f,.28f,3.61f,metal);
+                    if(sculpture==null)
+                    {
+                        Crystal(foot+Vector3.Up*h,foot+new Vector3(1.3f*s,h+7,0),2.97f,HmIvory);
+                        Box(foot.X,h+1,foot.Z,3.61f,.28f,3.61f,metal);
+                    }
+                    else sculpture.Crown(foot-center,h,s,HmIvory,metal);
                 }
                 if(i>2)
                 {
                     for(int k=0;k<3;k++)
                     {
                         float y=h+2.58f+3.68f*k;
-                        Piece(0,foot+new Vector3(s*k*.55f,y,.61f*k),
-                            new(2.93f-k*.51f,1.83f,2.55f),k==1?metal:HmIvory,
-                            new Basis(Vector3.Back,s*.26f*(k+1)));
+                        var p=foot+new Vector3(s*k*.55f,y,.61f*k);
+                        var size=new Vector3(2.93f-k*.51f,1.83f,2.55f);
+                        var turn=new Basis(Vector3.Back,s*.26f*(k+1));
+                        string tone=k==1?metal:HmIvory;
+                        if(sculpture==null)Piece(0,p,size,tone,turn);
+                        else sculpture.Fragment(p-center,size,turn,s,i,k,tone,HmDusk);
                     }
                 }
             }
         }
-        Box(center.X,23.57f,center.Z+19.63f,8,1.74f,2.54f,HmIvory);
+        if(sculpture==null)Box(center.X,23.57f,center.Z+19.63f,8,1.74f,2.54f,HmIvory);
+        else
+        {
+            sculpture.Crosspiece(HmIvory,HmDusk,metal);
+            sculpture.Mount(_solid,center,HuecoBoneArt?HuecoBoneStone():null);
+        }
         GlowBox(center.X,23.58f,center.Z+19.63f,8,.17f,2.74f,gold);
     }
 }

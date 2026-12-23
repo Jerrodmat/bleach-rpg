@@ -19,6 +19,8 @@ internal sealed partial class SkillBook : Control
     Journey j=null!;
     Func<bool> busy=null!;
     Func<int,string> roost=null!, petName=null!;
+    Func<int,bool> routeToRoost=null!;
+    Func<Talent,bool> routeToCourier=null!;
     Action save=null!, exit=null!;
 
     static StyleBoxFlat Skin(Color fill,Color line) => new(){BgColor=fill,BorderColor=line,BorderWidthBottom=2};
@@ -48,11 +50,13 @@ internal sealed partial class SkillBook : Control
     }
 
     public void Open(Journey journey,Color tone,Func<bool> locked,Action commit,
-        Func<int,string> location,Func<int,string> spirit,Action arts,Action builds,Action close)
+        Func<int,string> location,Func<int,string> spirit,Func<int,bool> trackRoost,Func<Talent,bool> trackCourier,
+        Action arts,Action builds,Action close,int? selectedCore=null)
     {
-        j=journey; busy=locked; save=commit; exit=close; roost=location; petName=spirit;
+        j=journey; busy=locked; save=commit; exit=close; roost=location; petName=spirit;routeToRoost=trackRoost;routeToCourier=trackCourier;
         tint=tone.Lightened(.45f);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        sheet.Name="SkillHotbarSheet";
         var mask=new ColorRect{Color=new("040a14dd")};
         AddChild(mask);mask.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(sheet);
@@ -67,7 +71,8 @@ internal sealed partial class SkillBook : Control
         Copy($"{Journey.RouteName(j.Route).ToUpperInvariant()}     /     LV {j.Level}",34,17,335,22,14,Gold);
         Copy("Skills & hotbar",32,39,335,44,32,Paper,true);
         current=Copy("",350,19,398,28,17,tint);
-        Copy("During V, this stat scales your strikes and arts.",350,49,398,26,15,Muted);
+        current.Name="ReleaseStageSummary";
+        Copy("Each V stage uses its shown stat for strikes and arts.",350,49,398,26,15,Muted);
         Add("Schools & perks",760,27,170,44,()=>Library(0));
         Add("Esc   Return",944,27,142,44,exit);
         for(int i=0;i<slots.Length;i++)
@@ -93,6 +98,8 @@ internal sealed partial class SkillBook : Control
         {
             int id=order[i];
             var b=choices[id]=Add("",34+267*(i%2),230+48*(i/2),257,41,()=>Select(id));
+            b.Name="SkillChoice"+id;
+            if(id is >=5 and <=10)b.TooltipText=NameOf(id);
             b.Draw+=()=>{
                 bool learned=j.LearnedSkill(id);
                 SkillGlyph.Draw(b,new(24,20),15,j.Route,id,learned?tint:Muted.Darkened(.45f),Icon(id));
@@ -105,17 +112,17 @@ internal sealed partial class SkillBook : Control
         }
         Add("Reset layout",905,617,181,39,()=>{if(CanEdit()){j.ResetBar(); Commit("Default layout restored.");}});
         Copy("SELECTED SKILL",603,192,470,28,14,Gold);
-        title=Copy("",602,227,485,39,27,Paper,true);
+        title=Copy("",602,227,485,39,27,Paper,true);title.Name="SelectedSkillTitle";
         detail=Copy("",603,271,483,119,17,Paper);
-        hint=Copy("",603,397,483,81,16,tint);
-        remove=Add("Unequip",603,518,151,41,Unbind);
+        hint=Copy("",603,397,483,81,16,tint);hint.Name="SelectedSkillHint";
+        remove=Add("Unequip",603,518,151,41,ContextAction);remove.Name="SkillContextAction";
         Add("Art mastery",764,518,154,41,arts);
         Add("Training",928,518,158,41,builds);
-        message=Copy("",34,578,1052,32,17,Gold);
+        message=Copy("",34,578,1052,32,17,Gold);message.Name="SelectedSkillMessage";
         companion=Add("",34,617,355,39,NextSpirit);
         Copy("Select a skill, then press 1–0 or click a slot to swap.",414,617,482,39,16,Muted);
         Refresh();
-        Select(j.ReleaseUnlocked?12:j.Awakened?11:1);
+        Select(selectedCore is >=1 and <=4 ? selectedCore.Value : j.ReleaseUnlocked?12:j.Awakened?11:1);
     }
 
     Motif? Icon(int id)=>id==14?j.ActiveDiscipline?.Motif:j.ActiveSchool?.Motif;
@@ -133,7 +140,7 @@ internal sealed partial class SkillBook : Control
     void Refresh()
     {
         layout=j.EquippedSkills();
-        current.Text=$"{j.ReleaseStyleName}    /    {j.ReleaseStat}   +{j.Stats.Bonus(j.ReleaseStat)}%";
+        current.Text=j.ReleaseBuildCaption(j.Stats);
         int size=17;
         while(size>12 && ThemeDB.FallbackFont.GetStringSize(current.Text,fontSize:size).X>392)size--;
         current.AddThemeFontSizeOverride("font_size",size);
@@ -147,18 +154,45 @@ internal sealed partial class SkillBook : Control
     {
         selected=id;
         title.Text=NameOf(id);
+        detail.AddThemeFontSizeOverride("font_size",id==12 && j.ReleaseBuildStages().Split?15:17);
         detail.Text=id>4?j.TechniqueGuide(id):
             $"{10*id} SP   ·   {id switch{1=>2,2=>5,3=>12,_=>16}} s cooldown\n"+
-            (id==1&&!j.Awakened?"Fire a bolt at an enemy up to 20 m away. On awakening this becomes "+Journey.ArtName(j.Route,0)+".":ArtsBook.Lesson(j.Route,id));
+            (id==1&&!j.Awakened?"Fire a bolt at an enemy up to 20 m away. On awakening this becomes "+Journey.ArtName(j.Route,0)+".":ArtsBook.Lesson(j,id));
         int n=Array.IndexOf(layout,id);
         hint.Text=!j.LearnedSkill(id)?"Unlock   /   "+Gate(id):id==14?"Discipline   /   Change in Schools & perks":
             id is 11 or 12 && j.ActiveSchool is {} school?$"{school.Starter.Name} → {school.Finale.Name} within 5 s\n{school.Combo}":id==12?
             $"This slot follows {j.ReleaseStyleName}.\n{ReleaseStyle.For(j).Cue} → {ReleaseStyle.For(j).Reward(j).Text(j)}":
             id is >=5 and <=10?"Spirit roost   /   "+petName((id-5)/2+1):
             id==11?Journey.RouteName(j.Route)+"   /   Awakening":id==13?"Guardian   /   The Tollkeeper":"Core art   /   L to view mastery bonuses";
-        remove.Disabled=n<0;
-        message.Text=busy()?"Finish combat and wait for release to end before editing.":!j.LearnedSkill(id)?"Select a learned skill to equip it.":
-            n<0?$"{title.Text}   /   Choose a slot to equip.":$"{title.Text}   /   Equipped on {Journey.KeyLabel(n)}";
+        var route=id is >=5 and <=10&&!j.LearnedSkill(id)?j.RoostRoute(id-5):RoostRouteAction.None;
+        remove.Text=route switch
+        {
+            RoostRouteAction.Here=>"Track roost",
+            RoostRouteAction.RealmGate=>"Track realm gate",
+            RoostRouteAction.Sealed=>"Realm sealed",
+            RoostRouteAction.Opening=>"Finish opening",
+            _=>"Unequip"
+        };
+        bool track=route is RoostRouteAction.Here or RoostRouteAction.RealmGate;
+        remove.Disabled=route==RoostRouteAction.None?n<0:!track;
+        remove.TooltipText=route switch
+        {
+            RoostRouteAction.Here=>"Set the green map pin to this roost. E beside the spirit learns the move. Replaces the current pin.",
+            RoostRouteAction.RealmGate=>"Mark this realm's gate. Choose the destination with E, then open F1 there.",
+            RoostRouteAction.Sealed=>"Follow story guardians to open the sealed realm.",
+            RoostRouteAction.Opening=>"Complete the opening before exploring realm roosts.",
+            _=>"Remove the equipped skill from its hotbar slot."
+        };
+        Highlight(remove,track,tint);
+        message.Text=route switch
+        {
+            RoostRouteAction.Here=>"Track this roost · Q follows the green pin · E beside the spirit learns the move.",
+            RoostRouteAction.RealmGate=>$"Use the realm gate to enter {Journey.RealmLabel((id-5)/2)}, then track the roost in F1.",
+            RoostRouteAction.Sealed=>$"{Journey.RealmLabel((id-5)/2)} is sealed · Follow the story guardians to open it.",
+            RoostRouteAction.Opening=>"Finish the opening to explore the realm and its spirit roosts.",
+            _=>busy()?"Finish combat and wait for release to end before editing.":!j.LearnedSkill(id)?"Select a learned skill to equip it.":
+                n<0?$"{title.Text}   /   Choose a slot to equip.":$"{title.Text}   /   Equipped on {Journey.KeyLabel(n)}"
+        };
         for(int i=0;i<slots.Length;i++)Highlight(slots[i],i==n,Gold);
         for(int i=1;i<choices.Length;i++)Highlight(choices[i],i==id,tint);
     }
@@ -176,6 +210,17 @@ internal sealed partial class SkillBook : Control
     {
         if(!CanEdit()||!j.LearnedSkill(selected))return;
         if(j.BindSkill(index,selected))Commit(NameOf(selected)+"   /   Equipped on "+Journey.KeyLabel(index));
+    }
+    void ContextAction()
+    {
+        // Only this explicit native button can change a waypoint. Numeric
+        // assignment and Delete retain their existing learned-skill behavior.
+        if(selected is >=5 and <=10&&!j.LearnedSkill(selected))
+        {
+            if(routeToRoost(selected-5))return;
+            Select(selected);return;
+        }
+        Unbind();
     }
     void Unbind()
     {

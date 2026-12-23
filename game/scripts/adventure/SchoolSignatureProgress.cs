@@ -5,9 +5,17 @@ namespace Adventure;
 // and the unknown Kyoka Suigetsu Bankai is never presented as official lore.
 internal static class SchoolSignatureTitles
 {
-    internal static string? Name(string? school,int id,bool bankai)
+    internal static string? Name(string? school,int id,bool bankai,bool legacy=false,bool trueTwin=false,bool demi=false,bool reforged=false)
     {
         if(id is not (11 or 12))return null;
+        if(school=="Night Arc" && bankai && reforged)
+            return id==11?"Reforged Getsuga (game)":"Reforged Getsuga: Surge (game)";
+        if(school=="Night Arc" && !bankai && trueTwin && demi)
+            return id==11?"Getsuga Tenshō":"Demi-Hollow: Cero Getsuga (game)";
+        if(school=="Night Arc" && !bankai && trueTwin)
+            return id==11?"Getsuga Tenshō":"Getsuga Jūjishō";
+        if(school=="Spine Whip" && bankai && legacy)
+            return id==11?"Hihiō: Coil (game)":"Hihiō: Serpent Sweep (game)";
         return (school,id,bankai) switch
         {
             ("Night Arc",11,false)=>"Getsuga Tensho",
@@ -45,7 +53,7 @@ internal static class SchoolSignatureTitles
             ("Ember Compass",11,false)=>"Ryujin Jakka: Flame Sweep",
             ("Ember Compass",12,false)=>"Taimatsu",
             ("Ember Compass",11,true)=>"Zanka no Tachi: Heat Sweep",
-            ("Ember Compass",12,true)=>"Zanka no Tachi: East",
+            ("Ember Compass",12,true)=>"Zanka: East (game line)",
             _=>null
         };
     }

@@ -109,10 +109,15 @@ public partial class Expedition
         {
             Notify("Keep the marked foe in sight within 12 m");return true;
         }
+        bool mistShield=false,mirrorRecall=false;
+        int returnedWound=0;
         switch(play.Trick)
         {
             case Adventure.Trick.Recall:
-                Drive(Flat(playOrigin-body.Position).LimitLength(6));break;
+                var offset=Flat(playOrigin-body.Position).LimitLength(6);
+                mirrorRecall=BeginKyokaRecall(target,offset);
+                returnedWound=ArmAntithesis(target);
+                Drive(offset);break;
             case Adventure.Trick.Feint:
                 Drive(aim.Cross(Vector3.Up)*(MovementInput().X<0?-3:3));
                 evadeUntil=time+.16f;break;
@@ -123,7 +128,9 @@ public partial class Expedition
                 break;
             case Adventure.Trick.Guard:
                 if(energy<10){Notify("Need 10 SP");return true;}
-                energy-=10;ward=Mathf.Max(ward,2);break;
+                energy-=10;ward=Mathf.Max(ward,2);
+                mistShield=BeginBenihimeWard(2);
+                break;
             case Adventure.Trick.Catapult:
                 if(AirWalking || WallRunning){Notify("Leave the foothold to spring upward");return true;}
                 SchoolJump();break;
@@ -138,8 +145,18 @@ public partial class Expedition
         if(flow.Attacking)CancelBasic();
         recovery=.18f;
         PlayReward(play);
-        Pulse(body.Position,.95f,SpiritTone,.19f);
-        audio.Play(AnimeSfxKind.ShunpoZip,1.15f,-12);
+        if(mistShield)
+        {
+            hud.TrainingHint="Blood Mist Shield · 2 s ward";
+            audio.Play(AnimeSfxKind.KidoChime,.85f,-10);
+        }
+        else
+        {
+            Pulse(body.Position,.95f,SpiritTone,.19f);
+            audio.Play(AnimeSfxKind.ShunpoZip,1.15f,-12);
+            if(mirrorRecall)hud.TrainingHint="Hypnosis Recall · leaving a false image";
+            if(returnedWound>0)hud.TrainingHint=$"Antithesis armed · return up to {returnedWound} HP to that foe";
+        }
         return true;
     }
 

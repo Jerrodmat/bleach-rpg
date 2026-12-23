@@ -42,7 +42,21 @@ public sealed partial class Journey
     internal int TrophyRank(int realm) => (RaidFlags & (1<<realm))!=0
         ? 2+DreadWins[realm] : Cleared>realm ? 1 : 0;
     internal BossTrophy Trophy => TrophySlot==0 ? default : new(TrophySlot,TrophyRank(TrophySlot-1));
-    internal string TrophyNotice => $"{new BossTrophy(Realm+1,TrophyRank(Realm)).Name} {TrophyRank(Realm)}/5 · I";
+    // This is a derived display list, not a new inventory, save field or
+    // reward. Existing clears and raid flags remain the only source.
+    internal BossTrophy[] OwnedTrophies()=>Enumerable.Range(1,3)
+        .Select(id=>new BossTrophy(id,TrophyRank(id-1)))
+        .Where(item=>item.Rank>0).ToArray();
+
+    internal string TrophyNotice
+    {
+        get
+        {
+            var item=new BossTrophy(Realm+1,TrophyRank(Realm));
+            return $"{item.Name} {item.Rank}/5 · {item.Effect} · "+
+                (Trophy.Id==item.Id?"Equipped upgrade":"J · Boss trophies");
+        }
+    }
 
     internal bool EquipTrophy(int id)
     {

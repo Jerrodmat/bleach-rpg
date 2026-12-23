@@ -78,8 +78,12 @@ public sealed class SchoolTests
                 float range=s.Pattern switch { Pattern.Barrage=>8,Pattern.Ambush when !closeIn=>7,Pattern.Siege=>6,_=>3 };
                 Assert.InRange(range,0,s.Finale.Range);
                 var hit=new SchoolCast(2.6f,range,s.Pattern==Pattern.Pursuit,s.Pattern==Pattern.Rampart,.7f,.4f,35,default);
+                Assert.True(seq.Qualifies(s,foe,hit),s.Name);
+                Assert.Equal("",seq.Missing(s,foe,hit));
+                Assert.True(seq.Marked(foe,hit.Time),"Read-only preview consumed mark");
                 int bonus=seq.Cast(s,12,foe,hit);
                 Assert.True(s.Bonus==bonus,s.Name);
+                Assert.False(seq.Qualifies(s,foe,hit));
                 Assert.Equal(0,seq.Cast(s,12,foe,hit));
                 int burst=s.Starter.Damage(100)+SchoolSequence.Damage(s,12,100,hit,bonus);
                 Assert.InRange(burst,390,s.Finale.Shape==TechniqueShape.Shot?750:625);
@@ -153,7 +157,11 @@ public sealed class SchoolTests
                 Pattern.Sting=>early with {Warded=true},
                 _=>early
             };
-            Assert.Equal(0,seq.Cast(s,12,s.Pattern==Pattern.Echo?new object():foe,miss));
+            var target=s.Pattern==Pattern.Echo?new object():foe;
+            Assert.False(seq.Qualifies(s,target,miss),s.Name);
+            Assert.NotEmpty(seq.Missing(s,target,miss));
+            Assert.True(seq.Marked(foe,miss.Time),"Read-only preview consumed premature mark");
+            Assert.Equal(0,seq.Cast(s,12,target,miss));
             Assert.False(seq.Marked(foe,miss.Time));
         }
     }

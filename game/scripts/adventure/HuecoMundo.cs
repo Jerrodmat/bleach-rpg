@@ -4,8 +4,15 @@ namespace Adventure;
 
 public partial class WorldArt
 {
-    const string HmIvory="e7eeff", HmIce="a2badd", HmBone="f2ece4",
-        HmDusk="525c81", HmVoid="12162e", HmLight="83e5ff";
+    // Exact v60 color fallback for matched rendered A/B. Only Hueco calls
+    // these finishes; the original geometry and collider positions remain.
+    internal static readonly bool HuecoBoneArt=!OS.GetCmdlineUserArgs().Contains("--hueco-bone-off");
+    static string HmIvory=>HuecoBoneArt?"e5e2db":"e7eeff";
+    static string HmIce=>HuecoBoneArt?"a5a3aa":"a2badd";
+    static string HmBone=>HuecoBoneArt?"eae3d9":"f2ece4";
+    static string HmDusk=>HuecoBoneArt?"514e59":"525c81";
+    static string HmVoid=>HuecoBoneArt?"17131c":"12162e";
+    static string HmLight=>HuecoBoneArt?"b9e3e5":"83e5ff";
 
     private void HuecoBlock(Vector2I key)
     {
@@ -30,6 +37,7 @@ public partial class WorldArt
             if(key==Vector2I.Zero && sx<0 && sz<0) continue;
             int cx=key.X*BlockSize+sx*38, cz=key.Y*BlockSize+sz*38;
             if(Math.Abs(cx)>Limit || Math.Abs(cz)>Limit) continue;
+            if(ChronicleVista(2,key,sx,sz))continue;
             if(HuecoDistrict(cx,cz)) continue;
             bool approach=fortress && sz>0;
             float amp=approach ? 4.7f : 2.4f+rng.NextSingle()*6.7f;
@@ -97,10 +105,11 @@ public partial class WorldArt
 
     private void QuartzHollow()
     {
-        CrystalTree(new(-48,0,-53),2.12f,933);
-        CrystalTree(new(-24,0,-28),1.42f,96);
-        CrystalTree(new(-54,0,-23),.98f,72);
-        CrystalTree(new(-20,0,-57),.7f,14);
+        using var art=QuartzHollowArt.Enabled?new QuartzHollowArt.Builder():null;
+        CrystalTree(new(-48,0,-53),2.12f,933,art,0);
+        CrystalTree(new(-24,0,-28),1.42f,96,art,1);
+        CrystalTree(new(-54,0,-23),.98f,72,art,2);
+        CrystalTree(new(-20,0,-57),.7f,14,art,3);
         // An exposed geode around a flat, walk-in clearing.
         for(int i=0; i<19; i++)
         {
@@ -110,9 +119,13 @@ public partial class WorldArt
             var foot=new Vector3(-38,0,-41)+dir*(8+1.3f*Mathf.Sin(i*8));
             float h=.57f+.28f*(i%4);
             if(i is 8 or 14 or 16)h*=3.2f;
-            Crystal(foot,foot+dir*.45f+Vector3.Up*h,.62f+h*.18f,HmIce);
+            var tip=foot+dir*.45f+Vector3.Up*h;
+            float width=.62f+h*.18f;
+            if(art==null)Crystal(foot,tip,width,HmIce);
+            else art.Form(foot,tip,width,HmIce,new(4,i),i is 8 or 14 or 16);
             if(h>1) Collider(foot+Vector3.Up*h*.42f,new(.57f,h*.84f,.57f));
         }
+        art?.Mount(_solid,HuecoBoneArt?HuecoBoneStone():null,HmLight);
     }
 
     // Batch 4 has its wide face at local +Y. Point that face at the root,
@@ -125,16 +138,25 @@ public partial class WorldArt
             new Basis(right,up,right.Cross(up)));
     }
 
-    private void CrystalTree(Vector3 ground,float scale,int seed)
+    private void CrystalTree(Vector3 ground,float scale,int seed,QuartzHollowArt.Builder? art=null,int tree=-1)
     {
+        int segment=0;
+        // One authored centerline and identical RNG traversal for both
+        // the original primitives and the Quartz-only mineral sculpture.
+        void Form(Vector3 a,Vector3 b,float width,string color)
+        {
+            if(art==null)Crystal(a,b,width,color);
+            else art.Form(a,b,width,color,new Vector2(tree,segment),false);
+            segment++;
+        }
         var rng=new Random(seed);
         var trunk=ground-Vector3.Up*(scale*.48f);
         Vector3 At(float x,float y,float z) => trunk+new Vector3(x,y,z)*scale;
         var pivot=At(.6f,5.3f,-.17f);
         var crown=At(-.82f,9.1f,.38f);
-        Crystal(trunk,At(.65f,5.7f,-.2f),2.13f*scale,HmIce);
-        Crystal(pivot,At(-.9f,9.4f,.43f),1.17f*scale,HmIvory);
-        Crystal(crown,At(.2f,13.9f,1),.69f*scale,HmIvory);
+        Form(trunk,At(.65f,5.7f,-.2f),2.13f*scale,HmIce);
+        Form(pivot,At(-.9f,9.4f,.43f),1.17f*scale,HmIvory);
+        Form(crown,At(.2f,13.9f,1),.69f*scale,HmIvory);
         Collider(At(.18f,2.8f,0),new(1.24f*scale,6.4f*scale,1.24f*scale));
         for(int i=0; i<7; i++)
         {
@@ -145,12 +167,12 @@ public partial class WorldArt
             var foot=pivot.Lerp(crown,i/7f);
             var elbow=foot+dir*(2.8f+rng.NextSingle()*1.3f)+up*(.43f+rng.NextSingle()*1.7f);
             var wrist=elbow+dir*.68f+up*(2.29f+rng.NextSingle()*1.6f);
-            Crystal(foot,elbow+dir*.16f,.82f*scale,HmIvory);
-            Crystal(elbow,wrist+up*.12f,.51f*scale,HmIce);
-            Crystal(wrist,wrist+dir*1.78f+up*1.25f,.29f*scale,HmIvory);
-            Crystal(elbow+up*.4f,elbow+side*1.7f+dir*1.7f+up*1.8f,.38f*scale,HmIvory);
-            if(i%2==0)Crystal(wrist,wrist-dir*.54f+up*1.9f,.21f*scale,HmIvory);
-            Crystal(ground+up*.81f,ground+dir*2.4f-up*.44f,.88f*scale,HmIce);
+            Form(foot,elbow+dir*.16f,.82f*scale,HmIvory);
+            Form(elbow,wrist+up*.12f,.51f*scale,HmIce);
+            Form(wrist,wrist+dir*1.78f+up*1.25f,.29f*scale,HmIvory);
+            Form(elbow+up*.4f,elbow+side*1.7f+dir*1.7f+up*1.8f,.38f*scale,HmIvory);
+            if(i%2==0)Form(wrist,wrist-dir*.54f+up*1.9f,.21f*scale,HmIvory);
+            Form(ground+up*.81f,ground+dir*2.4f-up*.44f,.88f*scale,HmIce);
         }
     }
 

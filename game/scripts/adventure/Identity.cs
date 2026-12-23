@@ -115,7 +115,7 @@ public partial class Expedition
             $"\n\nFinish within {IdentityProgress.Window} seconds. The bonus recharges in {IdentityProgress.Recovery} seconds. Hits can land on different enemies.\n\n"+
             note+"\n\n"+j.ReleaseTitle+"\n"+(j.ReleaseUnlocked?"":j.Route==5 && j.OriginComplete ?
                 j.ArrancarQuestHint+"\n":"Complete your origin trial first.\n")+j.ReleaseStyleGuide);
-        Button(list,$"Train {j.ReleaseStat}   ·   B",OpenTraining);
+        Button(list,j.ReleaseBuildStages().Split?"Train both V disciplines   ·   B":$"Train {j.ReleaseStat}   ·   B",OpenTraining);
         Button(list,"Back to journal",Journal);
         Button(list,"Return to the field",Close);
     }

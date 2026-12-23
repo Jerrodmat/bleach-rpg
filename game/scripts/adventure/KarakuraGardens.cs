@@ -5,9 +5,11 @@ namespace Adventure;
 public partial class WorldArt
 {
     Node3D? teaTray;
+    bool teaGardenReunited;
 
     internal void TeaGardenMemory(bool reunited)
     {
+        teaGardenReunited=reunited;
         if (IsInstanceValid(teaTray) && teaTray!.Visible!=reunited) teaTray.Visible=reunited;
     }
 
@@ -73,18 +75,23 @@ public partial class WorldArt
         for(int i=-8;i<=8;i++)
         {
             float x=-14+i*.77f,y=1.39f-.0227f*i*i;
-            B(x,y,0,.8f,.19f,3.2f,"a85032");
+            if(!IrisGardenArt.Enabled)B(x,y,0,.8f,.19f,3.2f,"a85032");
             for(int s=-1;s<=1;s+=2)
             {
                 float z=s*1.5f;
                 if (i%2==0)
                 {
-                    B(x,y+.48f,z,.14f,1.2f,.14f,Red,true);
-                    B(x,y+1.12f,z,.18f,.12f,.19f,Gold);
+                    if(IrisGardenArt.Enabled)
+                        Collider(new(lotX+x,y+.48f,lotZ+z),new(.14f,1.2f,.14f));
+                    else
+                    {
+                        B(x,y+.48f,z,.14f,1.2f,.14f,Red,true);
+                        B(x,y+1.12f,z,.18f,.12f,.19f,Gold);
+                    }
                 }
                 if(i==8)continue;
                 float ny=1.39f-.0227f*(i+1)*(i+1);
-                L(new(x,y+.96f,z),new(x+.77f,ny+.96f,z),.13f,Red);
+                if(!IrisGardenArt.Enabled)L(new(x,y+.96f,z),new(x+.77f,ny+.96f,z),.13f,Red);
                 if(s<0)continue;
                 float angle=Mathf.Atan2(ny-y,.77f);
                 var rot=new Basis(Vector3.Back,angle);
@@ -94,25 +101,32 @@ public partial class WorldArt
                 });
             }
         }
+        if(IrisGardenArt.Enabled)IrisGardenArt.MountBridge(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         // Shoji panels, polished veranda and hanging paper shades.
         B(0,.34f,-15,15,.68f,8,Wood,true);
         B(0,2.34f,-16,13,3.45f,5.7f,Plaster,true);
         B(0,4.18f,-15,16,.35f,9.26f,Wood,true);
-        for(int j=0;j<7;j++) B(0,4.49f+j*.27f,-15,16.6f-j*.87f,.29f,9.74f-j*.83f,Tile);
+        if(!IrisGardenArt.Enabled)
+            for(int j=0;j<7;j++) B(0,4.49f+j*.27f,-15,16.6f-j*.87f,.29f,9.74f-j*.83f,Tile);
         for(int i=-3;i<=3;i++)
         {
             float x=1.96f*i;
             Glazing(x,2.38f,-13.06f,1.88f,2.84f,.14f,"ffce8d");
-            for(int n=-3;n<=3;n++)Detail(x+n*.29f,2.38f,-12.96f,.035f,2.91f,.055f,Wood);
-            for(int n=-2;n<=2;n++)Detail(x,2.38f+n*.46f,-12.94f,1.91f,.04f,.052f,Wood);
+            if(!IrisGardenArt.Enabled)
+            {
+                for(int n=-3;n<=3;n++)Detail(x+n*.29f,2.38f,-12.96f,.035f,2.91f,.055f,Wood);
+                for(int n=-2;n<=2;n++)Detail(x,2.38f+n*.46f,-12.94f,1.91f,.04f,.052f,Wood);
+            }
             if(i%2!=0) continue;
             B(x,2.4f,-11.52f,.26f,3.64f,.26f,Wood,true);
             PaperLamp(x,3.23f,-11.12f,true);
         }
+        if(IrisGardenArt.Enabled)IrisGardenArt.MountPavilion(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         PlaceLight(0,3.3f,-10.74f);
         // Mio's two empty cups remain by the door after the rescue.
         teaTray=Mechanism("Homecoming",new(1.88f,.681f,-11.62f));
-        teaTray.Hide();
+        teaTray.Visible=teaGardenReunited;
+        if(IrisGardenArt.Enabled)IrisGardenArt.MountMemory(teaTray);
         MovingPart(teaTray,new(0,.044f,0),new(1.34f,.088f,.77f),"9b2f23");
         var cup=new CylinderMesh{BottomRadius=.115f,TopRadius=.148f,Height=.255f,RadialSegments=14};
         var lip=new TorusMesh{InnerRadius=.124f,OuterRadius=.15f,Rings=14,RingSegments=6};

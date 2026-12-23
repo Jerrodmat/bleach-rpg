@@ -125,6 +125,7 @@ public class DreadRaidTests
             """{"Route":1,"Level":100,"Training":3,"Awakened":true,"Cleared":3,"RaidFlags":1}""")!;
         Assert.NotNull(Journey.ValidateSave(j));
         Assert.Equal(default,j.Trophy);
+        Assert.Equal(new[]{new BossTrophy(1,2),new BossTrophy(2,1),new BossTrophy(3,1)},j.OwnedTrophies());
         Assert.False(j.EquipTrophy(4));
         Assert.True(j.EquipTrophy(1));
         Assert.Equal(2,j.Trophy.Rank);
@@ -133,6 +134,8 @@ public class DreadRaidTests
         Assert.Equal(1,j.Trophy.Rank);
         j.WinRaid();
         Assert.Equal(2,j.Trophy.Rank);
+        Assert.Contains("+6% art damage",j.TrophyNotice);
+        Assert.Contains("Equipped upgrade",j.TrophyNotice);
         for(int i=0;i<4;i++)
         {
             string result=j.WinRaid(true);

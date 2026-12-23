@@ -6,10 +6,13 @@ namespace Adventure;
 
 public partial class Expedition
 {
+    readonly TechniqueDiscoveries newTechniques=new();
     string CombatTechniqueName(int id)
     {
         if(Form==1 && j.ActiveSchool is {} school && id is 11 or 12)
-            return SchoolSignatureTitles.Name(school.Name,id,Released && release.Bankai) ?? j.TechniqueName(id);
+            return SchoolSignatureTitles.Name(school.Name,id,Released && release.Bankai,
+                Released && release.LegacyZabimaru,Released && release.TrueTwin,Released && release.DemiActive,
+                Released && release.ReforgedBankai) ?? j.TechniqueName(id);
         if(Form==5 && id==12)return j.TechniqueFor(id,release.Segunda).Name ?? "Release art";
         return j.TechniqueName(id);
     }
@@ -17,6 +20,7 @@ public partial class Expedition
     void RefreshSkills()
     {
         if (duel) return;
+        newTechniques.Observe(j);
         // The opening teaches the default attacks before hotbar editing becomes available.
         hud.SkillIds=j.OpeningActive ? [1,2] : j.EquippedSkills();
         hud.SchoolIcon=j.ActiveSchool?.Motif;
@@ -41,20 +45,25 @@ public partial class Expedition
         int id=hud.SkillIds[index];
         if (id==0) { Notify("Empty slot   ·   F1 to assign a skill"); return; }
         if (id<=4) InputStrike(id);
-        else if (j.LearnedSkill(id)) CastTechnique(id);
+        else if (j.LearnedSkill(id)) InputTechnique(id);
     }
 
-    void OpenSkills()
+    bool SkillEditLocked()=>Released||MovementCombat||
+        foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f));
+
+    void OpenSkills()=>OpenSkills(false);
+    void OpenSkills(bool inspectNew,int? selectedCore=null,Talent? selectedPassive=null)
     {
         if (duel || j.Route==0) return;
         Close();
-        Input.MouseMode=Input.MouseModeEnum.Visible;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         var book=new SkillBook();
         menus.AddChild(book);
         panel=book;
-        book.Open(j,SpiritTone,()=>Released||MovementCombat||
-            foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f)),
-            ()=>{ClearSetup(); RefreshSkills(); SaveJourney();},RoostHint,CompanionName,OpenArts,OpenTraining,Close);
+        book.Open(j,SpiritTone,SkillEditLocked,
+            ()=>{ClearSetup(); RefreshSkills(); SaveJourney();},RoostHint,CompanionName,TrackRoost,TrackCourierMemory,OpenArts,OpenTraining,Close,selectedCore);
+        book.TrackDiscoveries(newTechniques,selectedCore==null&&selectedPassive==null&&inspectNew&&!SkillEditLocked()&&!j.OpeningActive&&!j.IsTestRun);
+        if(selectedPassive is {} perk)book.InspectPassive(perk);
     }
 }
 

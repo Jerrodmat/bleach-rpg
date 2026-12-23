@@ -60,14 +60,22 @@ public sealed partial class Journey
 {
     [JsonInclude] private int RepairedPosts { get; set; }
     [JsonInclude] private bool Provisioned { get; set; }
+    // Zero is the legacy native-origin recipe. Unknown or unearned values
+    // resolve to that safe fallback; older saves keep their one charge.
+    [JsonInclude] private int ProvisionOrigin { get; set; }
     public int SettlementCount => BitOperations.PopCount((uint)RepairedPosts & 31);
     public bool Settled(int origin) => origin is >=1 and <=5 && (RepairedPosts & (1 << (origin-1))) != 0;
     public bool SupplyPacked => Awakened && Provisioned && SettlementCount>0;
+    internal bool SupplyRecipe(int origin)=>Awakened&&origin is >=1 and <=5&&(origin==Route||Settled(origin));
+    internal int SupplyOrigin=>SupplyPacked&&SupplyRecipe(ProvisionOrigin)?ProvisionOrigin:Route;
+    internal FieldSupply PackedSupply=>FieldSupply.For(SupplyOrigin);
 
     internal bool RestorePost(Settlement post,int choice)
     {
         if (!Awakened || post.Realm!=Realm || Settled(post.Origin) || choice!=post.Correct) return false;
+        bool alreadyPacked=SupplyPacked;
         RepairedPosts |= 1 << (post.Origin-1);
+        if(!alreadyPacked)ProvisionOrigin=0;
         Provisioned=true;
         return true;
     }
@@ -75,6 +83,19 @@ public sealed partial class Journey
     internal bool PackSupply(Settlement post)
     {
         if (!Awakened || post.Realm!=Realm || !Settled(post.Origin) || SupplyPacked) return false;
+        ProvisionOrigin=0;
+        Provisioned=true;
+        return true;
+    }
+
+    // Explicit choice at an already-restored keeper; the field controller
+    // owns physical proximity and the existing combat/activity lock.
+    // Replacement changes the same single packed item, never its count.
+    internal bool ChooseSupply(Settlement post,int origin)
+    {
+        if(!Awakened||post.Realm!=Realm||!Settled(post.Origin)||!SupplyRecipe(origin)||
+            (SupplyPacked&&SupplyOrigin==origin))return false;
+        ProvisionOrigin=origin==Route?0:origin;
         Provisioned=true;
         return true;
     }
@@ -83,6 +104,7 @@ public sealed partial class Journey
     {
         if (!SupplyPacked || !(hp>0 && hp<=MaxHp*.5f)) return false;
         Provisioned=false;
+        ProvisionOrigin=0;
         return true;
     }
 }

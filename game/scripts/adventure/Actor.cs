@@ -12,11 +12,22 @@ internal sealed partial class Actor
     public bool Dashing;
     readonly Node3D[] tails=new Node3D[2], ribbons=new Node3D[2], knees=new Node3D[2];
     readonly Node3D fringe=new(), head;
+    readonly Node3D?[] hollowBaseHorns=new Node3D?[2];
+
+    // Presentation only. Suppress these actual original base horns in the
+    // single Menos silhouette; never hide monsters or any other gear.
+    internal void SetMenosBaseSilhouette(bool enabled)
+    {
+        if(beast || race!=3)return;
+        foreach(var horn in hollowBaseHorns)
+            if(GodotObject.IsInstanceValid(horn))horn!.Visible=!enabled;
+    }
     readonly bool beast;
     readonly bool female;
     readonly bool school;
     float wind, rush, block, stride, motion, arc;
     readonly int race;
+    internal int MovementAudioForm=>race; // Actual constructor origin, never the player or the current realm.
     readonly Color spiritColor;
     internal readonly int PressureStyle;
     Pressure? pressure;
@@ -94,7 +105,7 @@ internal sealed partial class Actor
 
     // Blender assets are authored in joint space. Enemies retain the exaggerated
     // monster silhouette, and the procedural surfaces remain the asset fallback.
-    Mesh? Garment(string name)=>beast ? null : Sculpt(name);
+    Mesh? Garment(string name)=>beast ? null : HeroAtelierMesh(name)??Sculpt(name);
     Mesh? Cut(string name)=>Garment((female?"Female":"Male")+name);
 
     // These measurements only fit the visual rig. The character controller,
@@ -125,6 +136,11 @@ internal sealed partial class Actor
         school=look?.Outfit==Look.School;
         figure=Proportions(female,look?.Build??Look.Athletic);
         useSkeleton=!monster && !Classic && Sculpt(female?"FemaleTorso":"MaleTorso")!=null;
+        heroAtelier2=useSkeleton&&SelectHeroAtelier(look);
+        // The portrait study is deliberately separate from the earlier
+        // optional Hero Atelier import and old-eye A/B.
+        heroPortraitV3=useSkeleton&&!heroAtelier2&&MangaEyeArtEnabled&&HeroPortraitV3Enabled&&
+            race==1&&!female&&look is {Hair:12,Outfit:7};
         Color ink=new("18202e"), ivory=new("f8ecd1"), red=new("e44736"), teal=new("43cfcc");
         Color trim=route switch {1=>ivory,2=>new("285896"),3=>red,_=>new("df4536")};
         trim=look?.TrimColor??trim;
@@ -140,6 +156,7 @@ internal sealed partial class Actor
         var coat=Rig.BodyMaterial;
         coat.Shader=GD.Load<Shader>("res://shaders/portrait.gdshader");
         coat.SetShaderParameter("pigment",look?.ClothColor??(route==2?ivory:ink));
+        ApplyHeroPaint(coat,3);
         ((ShaderMaterial)coat.NextPass).SetShaderParameter("outline_width",.008f);
         var upper=Rig.UpperBodyPivot;
         // Keep weapon thickness consistent across different shoulder and forearm builds.
@@ -226,6 +243,11 @@ internal sealed partial class Actor
                 new(.22f,.096f,.099f,.094f,.142f),new(0,.108f,.101f),new(-.08f,0,0));
             foreach(int s in new[]{-1,1}){
                 var h=Part(head,bone,horn,new(.17f*s,.102f,-.135f));
+                if(!monster && route==3)
+                {
+                    hollowBaseHorns[s>0?1:0]=h;
+                    h.Name=s>0?"HollowBaseHornRight":"HollowBaseHornLeft";
+                }
                 if(look?.Detail==2)h.RotationDegrees=new(-30,0,-48*s);
                 else if(female)h.RotationDegrees=new(9,0,-17*s);
                 h.Scale=new Vector3(s,1,1)*(boss?1.36f:monster?.87f:.62f);

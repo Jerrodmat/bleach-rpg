@@ -6,8 +6,7 @@ public partial class Expedition
 {
     void JourneyOverview()
     {
-        var list=Menu("Journey",j.ChapterHeading);
-        panel!.Name="JourneyOverview";
+        var list=LedgerShell("JourneyOverview","Journey   /   Soul ledger",j.ChapterHeading,out var surface);
         var info=new HBoxContainer();
         info.AddThemeConstantOverride("separation",12);
         list.AddChild(info);
@@ -30,17 +29,12 @@ public partial class Expedition
             label.AddThemeConstantOverride("line_spacing",3);
             box.AddChild(label);
         }
-        VBoxContainer Section(string caption,string title,string body,string color)
+        var grid=LedgerColumns(list,surface);
+        var main=LedgerColumn(grid,"JourneyMain");
+        var kit=LedgerColumn(grid,"JourneyKit");
+        VBoxContainer Section(VBoxContainer column,string caption,string title,string body,string color,Motif motif,string name)
         {
-            var frame=new PanelContainer();
-            frame.AddThemeStyleboxOverride("panel",new StyleBoxFlat{
-                BgColor=new Color("192638"),BorderColor=new Color(color),BorderWidthLeft=3,
-                ContentMarginLeft=17,ContentMarginRight=16,ContentMarginTop=13,ContentMarginBottom=14});
-            list.AddChild(frame);
-            var section=new VBoxContainer();
-            section.AddThemeConstantOverride("separation",5);
-            frame.AddChild(section);
-            Copy(section,caption,13,color);
+            var section=LedgerCard(column,caption,color,motif,name);
             Copy(section,title,20,"fff4df");
             Copy(section,body,16,"d8e4ee");
             return section;
@@ -50,43 +44,121 @@ public partial class Expedition
         // resolved objective, including co-op targets and current key bindings.
         var step=hud.Tracked;
         string counter=step is {} task ? $"     {task.Done} / {task.Total}" : "";
-        var current=Section("ACTIVE OBJECTIVE"+counter,hud.QuestTitle,hud.Objective,"f4c574");
+        var current=Section(main,"ACTIVE OBJECTIVE"+counter,hud.QuestTitle,hud.Objective,"f4c574",Motif.Bell,"CurrentObjective");
+        if(step is {} progress)LedgerProgress(current,"ObjectiveProgress",progress.Done,progress.Total,new Color("f4c574"));
         if(hud.Bearing.Length>0)Copy(current,hud.Bearing,16,"9de9da");
-        Button(list,"My path   ·   "+Journey.ArsenalTitle(j.Route)+" & focus   /   G",()=>OpenPath());
+
+        // A ready main chapter is the next campaign action, especially
+        // between realm clears. Keep the optional commissions immediately
+        // below it, rather than taking the player away from the story.
+        bool chapterReady=!j.OpeningActive && j.StoryReady;
+        if(courseGate!=null)Button(current,"Course map   /   Z",OpenTownMap);
+        else if(chapterReady)Button(current,$"Read chapter {j.StoryChapter+1}   ·   {j.SceneAt(j.StoryChapter).Title}",OpenStory);
+        else if(j.OpeningActive)Button(current,"Face the objective",()=>{Close();FaceOpeningTarget();});
+        else if(!HasFieldActivity && step is { BindArt:>0 } proof &&
+            j.KeyForArt(proof.BindArt)=="Equip via F1")
+        {
+            Button(current,(SkillEditLocked()?"View ":"Bind ")+j.Skill(proof.BindArt)+"   /   F1",
+                ()=>OpenSkills(false,proof.BindArt));
+            current.GetChild<Button>(-1).Name="JourneyBindRequiredArt";
+        }
+        else if(!HasFieldActivity&&hud.Bearing.Length>0)Button(current,"Map & current route   /   Z",OpenTownMap);
+        if(GuardianPatternKnown && j.BossReady && !HasFieldActivity)
+            OfferPatternGuide(current,JourneyOverview);
+        string offer=j.PendingReleaseQuest;
+        if(offer.Length>0)
+        {
+            Copy(current,"NEXT RELEASE QUEST",13,"89dfd4");
+            Copy(current,"Accept the quest before attempting its required hits.",15,"d8e4ee");
+            if(j.Route==1)Button(current,"Begin Bankai quest   /   "+Journey.BankaiQuestName,BankaiQuest);
+            else if(j.Route==2)Button(current,offer+"   /   "+j.SurveyTitle,QuincyQuest);
+            else if(j.Route==5)Button(current,offer+"   /   "+j.ArrancarQuestTitle,ArrancarQuest);
+        }
+        AddPinnedSchoolCard(main);
         var unlock=j.NextUnlock();
-        var next=Section(unlock.Complete ? "ADVENTURE" : "NEXT UNLOCK",
-            unlock.Title,unlock.Requirement,"89dfd4");
+        var next=Section(main,unlock.Complete ? "ADVENTURE" : "NEXT UNLOCK",
+            unlock.Title,unlock.Requirement,"89dfd4",j.ActiveSchool?.Motif??Motif.Star,"NextUnlockCard");
         if(j.ReleaseUnlocked)
-            Copy(next,$"V   {(Released?ReleaseVisual.Label(CurrentVisual.At(ReleaseAge)):j.ReleaseTitle)}    ·    "+(Released ? "Active" : release.Charge>=100 ? "Ready" :
+            Copy(next,$"V   {(Released?(release.ReforgedBankai?"Reforged Bankai · Tensa Zangetsu":
+                release.DemiActive?"Demi-Hollowfied Zangetsu · Shikai":
+                release.DemiPath?"Twin · Demi-Hollow path":
+                release.TrueTwin?"Zangetsu · reforged twin Shikai":release.LegacyZabimaru?"Hihiō Zabimaru · solo recall":
+                release.RimeComplete?"Daiguren · Complete Bankai":
+                release.RimeCompletionPath?$"Daiguren · {release.RimeFlowers} flowers":ReleaseVisual.Label(CurrentVisual.At(ReleaseAge))):j.ReleaseTitle)}    ·    "+(Released ? "Active" : release.Charge>=100 ? "Ready" :
                 $"Charge with live hits   {release.Charge}%"),15,"9de9da");
         if(j.ReleasePath.Length>0)Copy(next,j.ReleasePath,15,"f4d49f");
 
         if(j.OpeningActive)
         {
-            Button(list,"Face the objective",()=>{Close();FaceOpeningTarget();});
-            Button(list,"Mission details & checkpoint",OpeningJournal);
+            Button(main,"Mission details & checkpoint",OpeningJournal);
         }
         else
         {
             if(j.StoryChapter<Journey.StoryLength)
-                Button(list,j.StoryFirst?"Show optional form goals on HUD":"Prioritize the story over optional form goals",()=>{
+                Button(main,j.StoryFirst?"Show optional form goals on HUD":"Prioritize the story over optional form goals",()=>{
                     j.ToggleStoryFirst();
                     SaveJourney();
                     Close();
                 });
-            if(j.ShikaiUnlocked && !j.BankaiUnlocked)
-                Button(list,(j.BankaiQuestStarted?"Bankai quest":"Begin Bankai quest")+"   /   "+Journey.BankaiQuestName,BankaiQuest);
-            if(j.CanSurvey && !j.VollstandigUnlocked)
-                Button(list,j.SurveyForm+"   /   "+j.SurveyTitle,QuincyQuest);
-            if(Form==5 && !j.SegundaEtapa)
-                Button(list,(j.ResurreccionUnlocked?"Segunda Etapa":"Resurrección")+"   /   "+j.ArrancarQuestTitle,ArrancarQuest);
-            if(Form==3 && !j.HollowEvolutionComplete)Button(list,"Evolution   ·   M   /   "+j.HollowQuestName,OpenMastery);
-            AddPlatformJournal(list);
-            AddEchoJournal(list);
-            Button(list,j.StoryReady ? j.StoryLabel : "Story & chapter history",OpenStory);
-            AddLocalStory(list);
-            if(j.Cleared==3)Button(list,$"Contracts   ·   Lv {j.ContractTier}   /   F2",OpenContracts);
-            Button(list,"Map, skills & activities",JournalTools);
+            if(offer.Length==0 && j.ShikaiUnlocked && !j.BankaiUnlocked)
+                Button(main,(j.BankaiQuestStarted?"Bankai quest":"Begin Bankai quest")+"   /   "+Journey.BankaiQuestName,BankaiQuest);
+            if(offer.Length==0 && j.CanSurvey && !j.VollstandigUnlocked)
+                Button(main,j.SurveyForm+"   /   "+j.SurveyTitle,QuincyQuest);
+            if(offer.Length==0 && Form==5 && !j.SegundaEtapa)
+                Button(main,(j.ResurreccionUnlocked?"Segunda Etapa":"Resurrección")+"   /   "+j.ArrancarQuestTitle,ArrancarQuest);
+            if(Form==3 && !j.HollowEvolutionComplete)Button(main,"Evolution   ·   M   /   "+j.HollowQuestName,OpenMastery);
+            AddPlatformJournal(main);
+            AddEchoJournal(main);
+            if(!chapterReady)Button(main,"Story & chapter history",OpenStory);
+            AddLocalStory(main);
+            if(j.Cleared==3)Button(main,$"Contracts   ·   Lv {j.ContractTier}   /   F2",OpenContracts);
+            Button(main,"Map, skills & activities",JournalTools);
+        }
+        var combat=LedgerCard(kit,"COMBAT KIT","89dfd4",j.ActiveSchool?.Motif??Motif.Star,"CombatKitCard");
+        Copy(combat,j.ActiveSchool?.Title??j.ReleaseTitle,20,"fff4df");
+        if(!j.OpeningActive)
+        {
+            Copy(combat,$"Build {(j.UsingB?"B":"A")}   ·   {j.ActivePlan.Signature}   ·   {j.ActiveDiscipline?.Name??"No race technique"}",15,"d8e4ee");
+            LedgerHotbar(combat,j.EquippedSkills(),"JourneyHotbar");
+            if(j.ReleaseUnlocked && j.ActiveSchool==null)
+            {
+                Button(combat,"Choose your first school",FirstSchool);
+                combat.GetChild<Button>(-1).Name="JourneyFirstSchool";
+            }
+            Button(combat,"Skills & hotbar   /   F1",OpenSkills);
+            Button(combat,"Training & builds   /   B",OpenTraining);
+        }
+        Button(combat,"My path   ·   "+Journey.ArsenalTitle(j.Route)+" & focus   /   G",()=>OpenPath());
+        if(j.CanManageBattleSets)Button(combat,$"Battle sets   ·   {Enumerable.Range(0,Journey.BattleSetCount).Count(j.BattleSetAvailable)}/{Journey.BattleSetCount} recorded",OpenBattleSets);
+        // A guardian's trophy is earned but not auto-equipped. Keep the
+        // loadout choice reachable here after the short victory notice ends.
+        var owned=j.OwnedTrophies();
+        if(!j.OpeningActive && owned.Length>0)
+        {
+            var active=j.Trophy;
+            string title=active.Id==0?"No trophy equipped":active.Name+" · Rank "+active.Rank+"/5";
+            string detail=string.Join("\n",owned.Select(item=>
+                (item.Id==active.Id?"Equipped: ":"Available: ")+item.Name+" · "+item.Effect));
+            var trophy=Section(kit,"BOSS TROPHIES",title,detail+"\nGuardians, raid bosses and contract elites only.","f4c574",Motif.Fang,"TrophyCard");
+            Button(trophy,active.Id==0?"Equip a boss trophy":"Change or remove boss trophy",()=>OpenTrophies(true));
+        }
+
+        if(!j.OpeningActive)
+        {
+            var exploration=LedgerCard(kit,"THREE REALMS","f4c574",Motif.Wing,"RealmProgressCard");
+            Copy(exploration,$"Story guardians   {j.Cleared}/3",18,"fff4df");
+            LedgerRealmTrail(exploration);
+            if(j.ChronicleOpen)
+            {
+                Copy(exploration,$"Spirit Chronicle   ·   {j.ChronicleTotal}/9   /   {j.ChronicleCount(j.Realm)}/3 here",15,"d8e4ee");
+                LedgerProgress(exploration,"ChronicleProgress",j.ChronicleTotal,9,new Color("89dfd4"));
+                Button(exploration,"Outer atlas   /   Spirit Chronicle",OpenChronicle);
+            }
+            // Only an accepted, unfinished optional story gets a ledger shortcut.
+            // Keep the main chapter and release unlock cards unchanged.
+            if(NameTrailLive&&j.NameTrail is not (NameTrailStage.Offered or NameTrailStage.Complete))
+                Button(exploration,"Optional story   /   "+NameTrailTitle,OpenNameTrail);
+            Button(exploration,"Realm map   /   Z",OpenTownMap);
         }
         Button(list,"Resume   ·   J",Close);
     }

@@ -44,6 +44,8 @@ internal sealed partial class ReleaseRegalia
                 Shards(MotionKind.Tail,Peak?6:3,.47f,.93f,-.65f,.073f);
                 break;
             case "Night Arc":
+                if(Visual.IsReforgedBankai){ReforgedTensa(edgework);break;}
+                if(Visual.IsTrueTwin){NightArcTwinBlades(edgework);break;}
                 // Minimal forged handle; never reuse the gold fantasy grip here.
                 edgework.Stroke(Vector3.Down*.25f,Vector3.Up*.16f,.046f,.048f,new("181c23"),new("333842"),Vector3.Right);
                 for(int wrap=0;wrap<5;wrap++)edgework.Arc(Vector3.Up*(.12f-wrap*.066f),Vector3.Right*.047f,Vector3.Back*.045f,.009f,Peak?new("272a33"):new("deded6"),count:12);
@@ -78,20 +80,16 @@ internal sealed partial class ReleaseRegalia
                 break;
             case "Orchid Rain":
                 Handle();
-                BladePetalStorm();
+                if(Peak) OrchidBankaiStreams();
+                else BladePetalStorm();
                 break;
             case "Winter Veil":
-                Handle(.21f); Cut((.13f,0,.03f),(.88f,-.045f,.059f),(1.27f,.025f,.038f),(Peak?1.83f:1.40f,.074f,0));
-                Rail(.058f,(.39f,0,.017f),(.77f,.14f,.036f),(1.03f,.17f,0));
-                if(Peak) Rail(-.064f,(.67f,0,.034f),(1.18f,-.22f,.042f),(1.59f,-.28f,0));
-                Shards(MotionKind.Drift,Peak?9:5,Peak?1.16f:.65f,1.90f,-.88f,.08f);
-                if(Peak) Seal(MotionKind.Crown,6,.54f,2.32f);
+                WinterVeilCanon(edgework);
                 break;
             case "Spine Whip":
-                Handle(.30f); BladeChain(edgework,Peak?13:8,Peak?.14f:.11f,.13f,.52f);
-                Cut((.58f,0,.035f),(.94f,.18f,.10f),(1.19f,.31f,.074f),(Peak?1.52f:1.28f,.18f,0));
-                if(Peak) Cut((.38f,0,.035f),(.96f,-.25f,.095f),(1.35f,-.56f,.073f),(1.54f,-.48f,0));
-                BladeTails(MotionKind.Coil,Peak?3:1,Peak?1.55f:.92f,.21f,.86f,true);
+                if(Peak && Visual.IsLegacyZabimaru) SpineWhipLegacyBankai(edgework);
+                else if(Peak) SpineWhipTrueBankai(edgework);
+                else SpineWhipShikai(edgework);
                 break;
             case "Plum Spark":
                 Handle(); Cut((.16f,0,.033f),(.67f,-.03f,.047f),(.85f,.045f,.03f),(1.18f,.14f,0));
@@ -208,22 +206,15 @@ internal sealed partial class ReleaseRegalia
                 BladeRimeDragon(edgework);
                 break;
             case "Viper Reed":
-                Handle(); Cut((.08f,0,.047f),(.45f,0,.041f),(Peak?2.37f:1.30f,Peak?.035f:.12f,0));
-                if(Peak) Rail(.087f,(.20f,0,.031f),(.87f,.12f,.042f),(1.48f,.19f,0));
-                BladeTails(MotionKind.Coil,Peak?3:1,Peak?1.70f:1.02f,.25f,.88f,false);
-                if(Peak) Shards(MotionKind.Drift,5,.69f,1.76f,.38f,.069f);
+                ShinsoCanon(edgework);
                 break;
             case "Red Loom":
-                Handle(.34f); Cut((.10f,0,.061f),(.76f,0,.054f),(1.31f,0,.039f),(1.55f,.19f,0));
-                Loop(.70f,.31f,.42f,-.31f,5.91f);
-                if(Peak){Loop(1.06f,.37f,.62f,.24f,6f);Cut((.4f,0,.04f),(1.04f,-.26f,.061f),(1.46f,-.36f,0));}
-                BladeLattice(MotionKind.Shield,Peak?5:3,Peak?.98f:.57f,1.29f,false);
-                break;
+                BenihimeHeldEdge();
+                if(Peak) BenihimeBankaiAvatar();
+                else BladeLattice(MotionKind.Shield,3,.57f,1.29f,false);
+                return; // the indexed held edge already has its real socket owner
             case "Iron Regent":
-                BladeGauntlet(edgework,Peak?5:4,Peak?.81f:.43f,.25f,.13f,.13f);
-                if(Peak) Head(.38f,.23f);
-                Mantle(MotionKind.Shield,Peak?4:2,Peak?1.09f:.61f,-.35f,.23f);
-                if(Peak) Shards(MotionKind.Float,5,1.14f,1.98f,.49f,.17f);
+                IronRegentCanon(edgework);
                 break;
             case "Mute Bell":
                 Handle(.28f); Cut((.10f,0,.047f),(.64f,0,.045f),(1.23f,0,.043f));
@@ -232,15 +223,10 @@ internal sealed partial class ReleaseRegalia
                 BladeBells(MotionKind.Drift,Peak?5:2,Peak?1.16f:.68f,1.78f,.11f);
                 break;
             case "Gold Miasma":
-                Handle(.27f); Cut((.07f,0,.052f),(.64f,.04f,.081f),(1.15f,.28f,.084f),(1.50f,.25f,0));
-                BladeCorolla(edgework,new(0,.43f,0),Peak?9:4,Peak?.32f:.21f,Vector3.Up);
-                if(Peak) Head(1.20f,.19f);
-                BladePods(MotionKind.Coil,Peak?10:4,Peak?1.27f:.67f,.91f,Peak?.16f:.097f,.61f);
+                AshisogiCanon(edgework);
                 break;
             case "Twin Rivers":
-                Handle(.37f);
-                foreach(int side in new[]{-1,1}) Rail(side*.045f,(.12f,0,.048f),(.47f,side*.21f,.083f),(.93f,side*.31f,.083f),(Peak?1.65f:1.29f,side*.18f,0));
-                if(Peak) Loop(.98f,.49f,.38f);
+                SogyoPair(edgework);
                 BladeTails(MotionKind.Orbit,Peak?4:2,Peak?1.51f:.85f,.8f,1.40f,false);
                 break;
             case "Blast Cuffs":
@@ -331,21 +317,24 @@ internal sealed partial class ReleaseRegalia
                 if(Peak) BladePods(MotionKind.Orbit,5,.98f,1.08f,.126f,-.32f);
                 break;
             case "Wild Cleaver":
-                Handle(.55f); Cut((.12f,0,.10f),(.64f,.02f,.23f),(1.13f,.17f,.28f),(1.42f,.16f,.19f),(1.64f,.33f,0));
-                if(Peak) Rail(.09f,(.17f,.05f,.14f),(.69f,-.16f,.32f),(1.61f,-.17f,.21f),(2.17f,-.44f,0));
-                Shards(MotionKind.Rise,Peak?5:2,Peak?1.31f:.70f,1.41f,Peak?1.21f:.61f,.203f);
+                if(Peak) WildCleaverUnnamedBankai(edgework);
+                else WildCleaverShikai(edgework);
                 break;
             case "Shadow Play":
-                Handle(.29f);
-                foreach(int side in new[]{-1,1}) Rail(side*.08f,(.09f,0,.053f),(.63f,side*.07f,.12f),(1.08f,side*.19f,.106f),(Peak?1.71f:1.39f,side*.32f,0));
+                KatenKyokotsuPair(edgework);
                 BladeLattice(MotionKind.Drift,Peak?6:2,Peak?1.24f:.68f,1.65f,true);
                 if(Peak) BladeTails(MotionKind.Tail,4,1.39f,.75f,1.10f,false);
                 break;
             case "Still Mirror":
-                Handle(.40f); Cut((.10f,0,.035f),(.73f,0,.037f),(1.12f,.05f,.042f),(1.49f,.08f,0));
-                Loop(.85f,Peak?.35f:.20f,Peak?.57f:.34f);
-                if(Peak) Rail(.07f,(.59f,0,.044f),(.92f,-.21f,.13f),(1.27f,.12f,.16f),(1.55f,.24f,0));
-                BladeMirrors(MotionKind.Orbit,Peak?5:2,Peak?1.19f:.66f,1.47f,0);
+                if(!Peak)KyokaShikaiCanon(edgework);
+                else
+                {
+                    // Explicit fan-concept Bankai, not Hogyoku evolution.
+                    Handle(.40f); Cut((.10f,0,.035f),(.73f,0,.037f),(1.12f,.05f,.042f),(1.49f,.08f,0));
+                    Loop(.85f,.35f,.57f);
+                    Rail(.07f,(.59f,0,.044f),(.92f,-.21f,.13f),(1.27f,.12f,.16f),(1.55f,.24f,0));
+                    BladeMirrors(MotionKind.Orbit,5,1.19f,1.47f,0);
+                }
                 break;
             case "Sacred Mirror":
                 Handle(.32f); Cut((.12f,0,.061f),(.64f,0,.073f),(1.31f,0,.06f),(Peak?1.91f:1.48f,0,0));
@@ -373,17 +362,15 @@ internal sealed partial class ReleaseRegalia
                 BladeCanopy(Peak?10:6,Peak?1.52f:.82f,Peak?2.27f:1.91f);
                 break;
             case "Ember Compass":
-                Handle(.51f); Cut((.11f,0,.10f),(.51f,.04f,.13f),(1.09f,.02f,.14f),(Peak?2.02f:1.54f,.22f,0));
-                BladePolygon(edgework,new(0,.36f,0),Vector3.Back,Vector3.Up,Peak?.34f:.23f,4,.025f);
-                if(Peak) BladeTeeth(edgework,6,.48f,1.68f,.187f,.13f);
-                Seal(MotionKind.Spin,4,Peak?1.32f:.72f,1.55f,.49f,.78f);
-                if(Peak) BladeTails(MotionKind.Rise,6,1.37f,.87f,.88f,false);
+                if(Peak) ZankaNoTachiCanon(edgework);
+                else
+                {
+                    RyujinJakkaShikai();
+                    return; // the solid katana and living flame already have their weapon owner
+                }
                 break;
             case "Black Script":
-                Handle(.55f); Cut((.11f,0,.092f),(.70f,0,.071f),(1.18f,0,.116f),(1.45f,0,.14f),(Peak?1.93f:1.61f,.04f,0));
-                if(Peak) foreach(int side in new[]{-1,1}) Cut((.58f,0,.044f),(.88f,side*.28f,.088f),(1.55f,side*.35f,0));
-                BladeLattice(MotionKind.Float,Peak?10:5,Peak?1.19f:.73f,1.51f,true);
-                if(Peak) Shards(MotionKind.Drift,6,1.14f,.77f,.45f,.096f);
+                IchimonjiCanon(edgework);
                 break;
             case "Fate Shuttle":
                 Handle(.26f); Cut((.11f,0,.058f),(.41f,.02f,.065f),(.65f,.03f,.19f),(1.02f,.11f,.14f),(1.48f,.17f,0));
@@ -494,7 +481,15 @@ internal sealed partial class ReleaseRegalia
             default:
                 throw new ArgumentOutOfRangeException(nameof(name),name,"Missing Soul Reaper model");
         }
-        edgework.Mount(weapon);
+        var model=edgework.Mount(weapon);
+        if(Visual.IsLegacyZabimaru)model.Name="Canon_Hihio_BoneSerpent";
+        if(Visual.IsTrueTwin)model.Name=Visual.IsDemiHollow?"Canon_DemiHollow_Right":"Canon_Zangetsu_TrueTwin_Right";
+        if(Visual.IsReforgedBankai)model.Name="Canon_Reforged_Tensa_Hilt";
+        if(Visual.IsRimeComplete)model.Name="Canon_CompleteDaiguren_Edge";
+        if(name=="Shadow Play")model.Name="Canon_KatenKyokotsu_Right";
+        if(name=="Still Mirror"&&!Peak)model.Name="Canon_Kyoka_Suigetsu";
+        if(name=="Twin Rivers")model.Name="Canon_Sogyo_Right";
+        if(name=="Gold Miasma")model.Name=Peak?"Canon_Konjiki_Focus":"Canon_Ashisogi_ThreeProngs";
     }
 
     void BladeCut(Forge forge,float depth,(float Height,float Offset,float Width)[] sections)
@@ -838,6 +833,11 @@ internal sealed partial class ReleaseRegalia
             BladeTails(MotionKind.Tail,1,.94f,.28f,.97f,true);
             return;
         }
+        if(Visual.IsRimeComplete)
+        {
+            CompleteDaiguren(sword,deep,ice,frost);
+            return;
+        }
         // Four fangs cup the guard. The blade's paired channels climb out of the talon.
         for(int i=0;i<4;i++)
         {
@@ -875,7 +875,9 @@ internal sealed partial class ReleaseRegalia
             for(int i=0;i<4;i++)
                 BladeIceSpar(yoke,elbow*((i+1)/5f),
                     new(side*(.61f+.225f*i),-.35f-.115f*i,.31f+.027f*i),.155f,deep,ice,frost);
-            Attach(yoke,new(.21f*side,1.43f,.36f),MotionKind.Flap,side);
+            RimeCrownWingRidges(yoke,side,elbow,wrist,deep,ice,frost);
+            SecondaryAttach(yoke,side<0?"Canon_Daiguren_LeftWing":"Canon_Daiguren_RightWing",
+                new(.21f*side,1.43f,.36f),MotionKind.Flap,side);
         }
 
         // A tapered, jointed tail follows the body as the crown and wings open.
@@ -890,8 +892,8 @@ internal sealed partial class ReleaseRegalia
             tail.Stroke(start,next+Vector3.Up*(.22f-.115f*t),width*.58f,0,ice,frost);
             start=next;
         }
-        BladeIceSpar(tail,start,start+new Vector3(-.34f,.32f,.38f),.14f,deep,ice,frost);
-        Attach(tail,new(0,.91f,.32f),MotionKind.Tail);
+        RimeCrownTailFluke(tail,start,deep,ice,frost);
+        SecondaryAttach(tail,"Canon_Daiguren_Tail",new(0,.91f,.32f),MotionKind.Tail);
 
         var dragon=new Forge();
         dragon.Stroke(new(-.34f,-.31f,.13f),new(-.04f,.09f,0),.055f,.15f,deep,ice);
@@ -903,13 +905,9 @@ internal sealed partial class ReleaseRegalia
             BladeIceSpar(dragon,new(-.09f,.12f,.085f*side),new(-.33f,.43f,.15f*side),.084f,deep,ice,frost);
             dragon.Stroke(new(.07f,.12f,.105f*side),new(.22f,.088f,.089f*side),.026f,.007f,frost,frost);
         }
-        Attach(dragon,new(.66f,1.94f,.18f),MotionKind.Float);
+        SecondaryAttach(dragon,"Canon_Daiguren_DragonHead",new(.66f,1.94f,.18f),MotionKind.Float);
 
-        var blooms=new Forge();
-        BladeCorolla(blooms,new(-.48f,-.08f,0),4,.19f,Vector3.Back);
-        BladeCorolla(blooms,new(0,.10f,0),4,.26f,Vector3.Back);
-        BladeCorolla(blooms,new(.48f,-.08f,0),4,.19f,Vector3.Back);
-        Attach(blooms,new(0,2.40f,.64f),MotionKind.Float);
+        RimeCrownPetalCrest();
     }
 
     static void BladeIceSpar(Forge forge,Vector3 root,Vector3 tip,float width,Color deep,Color ice,Color frost)

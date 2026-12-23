@@ -7,6 +7,9 @@ internal sealed class TraversalState
 {
     public const float CatchCost = 10;
     public const float CombatDuration = .65f;
+    // Read-only presentation uses the very same limit as the support timer.
+    internal static float AirWalkDuration(int control)=>CombatDuration+.15f*control;
+    internal float AirWalkRemaining(int control)=>Math.Max(0,AirWalkDuration(control)-combatTime);
     public float Exertion { get; private set; } = 100;
     public bool AirSpent { get; private set; }
     public bool AirWalking { get; private set; }
@@ -96,7 +99,7 @@ internal sealed class TraversalState
             airTime += dt;
             // Briefly leaving combat cannot renew the timer for this flight.
             if (combat) combatTime += dt;
-            if (combatTime >= CombatDuration + .15f * stats.Control) AirWalking = false;
+            if (combatTime >= AirWalkDuration(stats.Control)) AirWalking = false;
             else if (!combat && stats.Control < 3)
                 drain += (16 - 4 * stats.Control) * (form == 2 ? .6f : 1);
         }

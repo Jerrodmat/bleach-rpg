@@ -26,7 +26,7 @@ internal static class FlightProgress
     }
 
     public static Vector3 Goal(float right, float forward, int lift, float pitch,
-        float pace, float climb, float? targetHeight, bool boosting)
+        float pace, float climb, float? targetHeight, bool boosting, float? targetGap=null)
     {
         var planar = new Vector2(right, forward);
         if (planar.LengthSquared() > 1) planar = Vector2.Normalize(planar);
@@ -48,6 +48,12 @@ internal static class FlightProgress
         }
         float depth = planar.Y * pace;
         float z = MathF.Sqrt(Math.Max(0, depth*depth-verticalAim*verticalAim));
+        // Track deliberately preserves yaw inside 0.55m. Match altitude
+        // without walking forward out of that deadband and orbiting the lock.
+        // Explicit rise/dive was handled above; lateral/backward inputs keep
+        // their original freedom. The controller still sweeps every move.
+        if(planar.Y>0 && targetHeight.HasValue && targetGap is float gap && float.IsFinite(gap))
+            z=Math.Min(z,Math.Max(0,gap-.55f)*4f*planar.Y);
         return new(planar.X * pace,verticalAim,-MathF.CopySign(z,depth));
     }
 

@@ -49,32 +49,15 @@ public partial class Expedition
         var target = focus == null ? Vector3.Zero : Flat(focus.A.Pos - stepOrigin);
         stepYaw = Form != 0 && target.Length() >= .75f ? Facing(target) : yaw;
         footwork.Begin(Form, duel, MovementInput(), target.Length(), TravelStep ? j.Mobility.StepRange : 0);
-        EvadeCue(WorldMotion(footwork.Heading, stepYaw));
+        BeginStepInk(WorldMotion(footwork.Heading, stepYaw));
+        BeginKineticStepWake();
         if (!duel && Form!=0 && j.Movement.Footwork==3 && !footwork.Feinting){
             echoUntil=time+.23f;
             LeaveEcho();
         }
-        switch (Form)
-        {
-            case 2:
-                audio.Play(AnimeSfxKind.ShunpoZip, 1.28f, -10);
-                audio.Play(AnimeSfxKind.KidoChime, 1.6f, -15);
-                break;
-            case 3:
-                audio.Play(AnimeSfxKind.ShunpoZip, .66f);
-                if (footwork.Feinting) LeaveEcho();
-                break;
-            case 4:
-                audio.Play(AnimeSfxKind.KidoChime, footwork.Cooldown < .3f ? 1.29f : 1.65f, -11);
-                Pulse(stepOrigin, .64f, SpiritTone, .19f);
-                break;
-            case 5:
-                audio.Play(AnimeSfxKind.ShunpoZip, .82f, -6);
-                break;
-            default:
-                audio.Play(AnimeSfxKind.ShunpoZip);
-                break;
-        }
+        audio.PlayMovementStep(Form,Form==4 && footwork.Cooldown>=.3f);
+        if(Form==3 && footwork.Feinting)LeaveEcho();
+        if(Form==4)Pulse(stepOrigin,.64f,SpiritTone,.19f);
     }
 
     Vector3 StepVelocity(float dt, Stick input)

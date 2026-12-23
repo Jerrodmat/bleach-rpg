@@ -14,7 +14,7 @@ internal sealed partial class Actor
         var path = race == 4 ? ChainMotion : FangMotion;
         if (defense == Defense.Evade) return path.Dodge;
         if (defense == Defense.Deflect) return path.Deflect;
-        if (art) return path.Arts[Skill - 1];
+        if (art) return GinjoNamedCast?GinjoMotion:ForniNamedCast?ForniMotion:WolfPairedCast?StarrkPairMotion:path.Arts[Skill - 1];
         if (!attacking) return null;
         if (countering) return path.Counter;
         return (AirStrike ? path.Air : path.Ground)[StrikeStep - 1];

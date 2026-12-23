@@ -57,7 +57,7 @@ public sealed partial class Journey
         OpeningStep.Hunt => Route == 3 ? "Kill the Stray Hollow" : $"Defeat the {OpeningEnemy}",
         OpeningStep.Echo => $"Examine the {OpeningRelic}",
         OpeningStep.Ambush => $"Defeat the {OpeningEnemy}",
-        OpeningStep.Crossing when AcademySpar => OriginStep==2 ? "Hold LMB for a ground finisher or counter after a parry" : OriginHint,
+        OpeningStep.Crossing when AcademySpar => OriginStep==2 ? "On the ground, hold LMB for three hits. Or time RMB to parry, then LMB to counter." : OriginHint,
         OpeningStep.Crossing when AcademyLesson => "Speak to Nao for your Shikai exam",
         OpeningStep.Crossing when ShowShikai => "V   ·   Show Nao your Shikai",
         OpeningStep.Crossing when AcademyExam => "Graduate and enter Karakura",

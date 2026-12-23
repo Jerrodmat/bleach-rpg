@@ -117,8 +117,16 @@ public sealed class CombatFlow
 
     public void Cancel()
     {
-        BufferedSlot=-1;
+        ClearBuffered();
         Attacking=Confirmed=Countering=false;
+    }
+
+    // Core inputs keep their existing behavior. A newer distinct command
+    // may discard an optional hotbar technique without resetting the beat.
+    public void ClearBuffered() => BufferedSlot=-1;
+    public void DropTechnique()
+    {
+        if(BufferedSlot>4)ClearBuffered();
     }
 
     public bool CanLink(float now) => Confirmed && now<Started+Beat.Recovery &&
@@ -139,9 +147,17 @@ public sealed class CombatFlow
         expires = now + .16f;
     }
 
-    public int Take(float now)
+    public int Take(float now) => Take(now, 0f);
+
+    // FollowUp samples readiness once per 60 Hz physics tick. An input accepted
+    // at the outer edge of the existing 160 ms buffer can first become legal
+    // on the next tick after expiry. Allow at most that one dispatch tick;
+    // other consumers and the buffer acceptance window remain strict.
+    public int TakeOnPhysicsTick(float now) => Take(now, 1f / 60f);
+
+    private int Take(float now, float dispatchGrace)
     {
-        int slot = now <= expires ? BufferedSlot : -1;
+        int slot = now <= expires + dispatchGrace ? BufferedSlot : -1;
         BufferedSlot = -1;
         return slot;
     }

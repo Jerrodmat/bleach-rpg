@@ -176,11 +176,13 @@ internal sealed class SchoolSequence
         art|=coreArt;
     }
 
-    internal int Cast(School school,int id,object target,SchoolCast hit)
+    // Pure preview of the exact existing bonus predicate. The actual cast
+    // still owns clearing the setup, marking, damage and reward.
+    internal bool Qualifies(School school,object target,SchoolCast hit)
     {
         bool same=target==marked;
         bool ready=prepared==school && Left(hit.Time)>0;
-        bool qualifies=ready && school.Pattern switch
+        return ready && school.Pattern switch
         {
             Pattern.Sting => same && !hit.Warded && hit.Armor<30,
             Pattern.Pursuit => hit.Air,
@@ -200,6 +202,43 @@ internal sealed class SchoolSequence
             Pattern.Siege => !hit.Air && hit.Range>=6,
             _ => false
         };
+    }
+
+    internal string Missing(School school,object target,SchoolCast hit)
+    {
+        if(prepared!=school || Left(hit.Time)<=0)return "Setup expired";
+        if(Qualifies(school,target,hit))return "";
+        bool same=target==marked;
+        float elapsed=hit.Time-at;
+        return school.Pattern switch
+        {
+            Pattern.Sting when !same => "Target marked foe",
+            Pattern.Sting when hit.Warded => "Ward blocks link",
+            Pattern.Sting => "Armor blocks link",
+            Pattern.Pursuit => "Get airborne",
+            Pattern.Duel => $"Within 4 m · now {hit.Range:0.#}",
+            Pattern.Barrage => $"At least 8 m · now {hit.Range:0.#}",
+            Pattern.Ambush => $"Change range 4 m · Δ {Math.Abs(hit.Range-distance):0.#}",
+            Pattern.Riposte => "Land a counter",
+            Pattern.Rampart => "Gain a ward",
+            Pattern.Devour => "Below 80% HP",
+            Pattern.Weave => "Land a damaging core art",
+            Pattern.Trap when !same => "Target marked foe",
+            Pattern.Trap => $"Wait {Math.Max(.1,Math.Ceiling(Math.Max(0,1.5f-elapsed)*10-.0001)/10):0.0}s",
+            Pattern.Blitz => "Link window missed",
+            Pattern.Reap => "Foe at half HP or less",
+            Pattern.Echo => "Target marked foe",
+            Pattern.Siphon => "Reduce SP after cast to 40",
+            Pattern.Rescue => "Ward or below 80% HP",
+            Pattern.Siege when hit.Air => "Land on ground",
+            Pattern.Siege => $"At least 6 m · now {hit.Range:0.#}",
+            _ => school.Condition
+        };
+    }
+
+    internal int Cast(School school,int id,object target,SchoolCast hit)
+    {
+        bool qualifies=Qualifies(school,target,hit);
         Clear();
         if(id==11)
         {

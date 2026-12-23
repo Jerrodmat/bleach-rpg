@@ -138,6 +138,13 @@ public sealed partial class Journey
             return (id==11 ? "" : "During release (V) · ")+school.Stat+" · "+art.AreaGuide(school.Play.AreaFor(id))+
                 (id==11 ? "\n"+school.Play.Guide : "");
         if (art.Name==null) return id is 11 or 12 ? "Choose an origin to see this art." : "";
+        if(id==12 && ReleaseBuildStages().Split)
+        {
+            var stages=ReleaseBuildStages();
+            var first=TechniqueFor(12,false);
+            return $"First V · {first.Name} ({stages.First}) · {first.Guide}\n"+
+                $"Second V · {art.Name} ({stages.Second}) · {art.Guide}";
+        }
         return id==12 ? $"During release (V) · {ReleaseStat} · {art.Guide}" : art.Guide;
     }
 }

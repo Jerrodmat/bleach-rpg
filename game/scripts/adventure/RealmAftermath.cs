@@ -56,7 +56,8 @@ public partial class Expedition
                     Act(list,"The withdrawal   ·   one disc",()=>j.TraceOrder(DispatchCase.Forgery));
                     break;
                 case DispatchCase.Forgery:
-                    list=Page("The dye on the false withdrawal is still wet. At the north gate you can post the proof and bring in relief guards, or warn the watch quietly so the couriers can trace the forger.");
+                    list=Page("The dye on the false withdrawal is still wet. At the north gate you can post the proof and bring in relief guards, or warn the watch quietly so the couriers can trace the forger."+
+                        PassageChoiceReward(Journey.PassageFor(DispatchCase.Posted),Journey.PassageFor(DispatchCase.Confidential)));
                     if (site!=2) Lead(list,2);
                     else
                     {
@@ -97,7 +98,8 @@ public partial class Expedition
                     });
                     break;
                 case ScoutPack.Sheltered:
-                    list=Page("The pack huddles in the third shadow. The hunter sniffs at the ridge. Throw a singing shard to draw it away, or face it and raise the pack’s cry as one.");
+                    list=Page("The pack huddles in the third shadow. The hunter sniffs at the ridge. Throw a singing shard to draw it away, or face it and raise the pack’s cry as one."+
+                        PassageChoiceReward(Journey.PassageFor(ScoutPack.Decoy),Journey.PassageFor(ScoutPack.Defended)));
                     if (site!=3) Pin(list,new("Third rib shadow",LastShadow));
                     else
                     {

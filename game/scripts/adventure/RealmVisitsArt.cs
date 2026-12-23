@@ -20,6 +20,8 @@ public partial class Expedition
         root.AddChild(signal);
         Node3D? butterfly=null;
         MeshInstance3D[] notes=[];
+        RainMemoryArt? rainMemory=null;
+        WatchReturnArt? watchReturn=null;
         var gold=Glow(VisitColour);
         var dark=new StandardMaterial3D { AlbedoColor=new Color("292338") };
         var bronze=new StandardMaterial3D { AlbedoColor=new Color("bd874a"), Metallic=.35f };
@@ -48,6 +50,11 @@ public partial class Expedition
             Block(root,new(.89f,.14f,.77f),dark,new(0,.92f,0));
             Block(root,new(.68f,.67f,.59f),paper,new(0,1.29f,0));
             Block(restored,new(.69f,.64f,.605f),gold,new(0,1.29f,0));
+            if(WatchReturnArt.Enabled&&visit==RealmVisits.For(1)[2])
+            {
+                watchReturn=new WatchReturnArt{Name="EarnedWatchLamps"};
+                restored.AddChild(watchReturn);
+            }
             Block(root,new(.49f,.062f,.627f),dark,new(0,1.38f,0));
             foreach (int side in new[]{-1,1})
             {
@@ -94,20 +101,28 @@ public partial class Expedition
                 var pool=new StandardMaterial3D { AlbedoColor=new Color("377496"), Metallic=.5f,
                     Roughness=.12f,EmissionEnabled=true,Emission=new Color("173a56") };
                 Disc(restored,.015f,.025f,1.18f,pool);
-                var rain=new CpuParticles3D
+                if(RainMemoryArt.Enabled)
                 {
-                    Amount=110,Lifetime=.95f,Preprocess=.9f,Position=Vector3.Up*4.8f,
-                    EmissionShape=CpuParticles3D.EmissionShapeEnum.Box,
-                    EmissionBoxExtents=new(2.2f,.1f,2.2f),Gravity=new(0,-6,0),Direction=Vector3.Down,
-                    Spread=3,InitialVelocityMin=2.1f,InitialVelocityMax=2.4f,
-                    Mesh=new BoxMesh { Size=new(.012f,.165f,.012f),Material=gold }
-                };
-                restored.AddChild(rain);
+                    rainMemory=new RainMemoryArt{Name="EarnedRainMemory"};
+                    restored.AddChild(rainMemory);
+                }
+                else
+                {
+                    var rain=new CpuParticles3D
+                    {
+                        Amount=110,Lifetime=.95f,Preprocess=.9f,Position=Vector3.Up*4.8f,
+                        EmissionShape=CpuParticles3D.EmissionShapeEnum.Box,
+                        EmissionBoxExtents=new(2.2f,.1f,2.2f),Gravity=new(0,-6,0),Direction=Vector3.Down,
+                        Spread=3,InitialVelocityMin=2.1f,InitialVelocityMax=2.4f,
+                        Mesh=new BoxMesh { Size=new(.012f,.165f,.012f),Material=gold }
+                    };
+                    restored.AddChild(rain);
+                }
             }
         }
         var title=Actor.Label(root,visit.Name,2.52f,VisitColour);
         title.VisibilityRangeEnd=18;
         title.FontSize=32;
-        return new(root,restored,signal,butterfly,title,notes);
+        return new(root,restored,signal,butterfly,title,notes,rainMemory,watchReturn);
     }
 }

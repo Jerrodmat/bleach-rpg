@@ -21,18 +21,35 @@ internal static class TownPlan
 
     // The shared expedition clock advances one local minute per second.
     internal static float Hour(float seconds) => ((seconds%1440+840+1440)%1440)/60f;
+    const float AfternoonShower=16.8f, MorningShower=2.5f, ShowerHalfWidth=.62f;
+    static float Fade(float value,float start,float end)
+    {
+        float t=Math.Clamp((value-start)/(end-start),0,1);
+        return t*t*(3-2*t);
+    }
     internal static (float Dusk,float Night,float Rain,float Lights) Sky(float seconds)
     {
         float hour=Hour(seconds);
-        static float Fade(float value,float start,float end)
-        {
-            float t=Math.Clamp((value-start)/(end-start),0,1);
-            return t*t*(3-2*t);
-        }
         float daylight=MathF.Abs(hour-12);
         float dusk=1-Fade(MathF.Abs(daylight-6),.1f,2.75f);
-        float rain=1-Fade(MathF.Min(MathF.Abs(hour-16.8f),MathF.Abs(hour-2.5f)),.28f,.62f);
+        float rain=1-Fade(MathF.Min(MathF.Abs(hour-AfternoonShower),MathF.Abs(hour-MorningShower)),.28f,ShowerHalfWidth);
         return (dusk,Fade(daylight,5.95f,7.15f),rain,Fade(daylight,5,6.6f));
+    }
+    // Art-only analytical moisture after the existing two showers. A time
+    // jump/rewind/revisit gets the same result; nothing accumulates in a save.
+    internal static (float Film,float Puddles) SurfaceWetness(float seconds)
+    {
+        float hour=Hour(seconds);
+        static (float Film,float Puddles) Surface(float hour,float center)
+        {
+            float age=(hour-(center-ShowerHalfWidth)+24)%24;
+            float dry=1-Fade(age,1.4f,2.45f);
+            return(Fade(age,0,.55f)*dry,Fade(age,.1f,.65f)*dry);
+        }
+        var a=Surface(hour,AfternoonShower);
+        var b=Surface(hour,MorningShower);
+        float film=MathF.Max(MathF.Max(a.Film,b.Film),Sky(seconds).Rain);
+        return(film,MathF.Min(film,MathF.Max(a.Puddles,b.Puddles)));
     }
     internal static string Clock(float seconds)
     {

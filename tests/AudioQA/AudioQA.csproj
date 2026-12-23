@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/scripts/audio/InkSoundSynth.cs" Link="InkSoundSynth.cs" />
+    <Compile Include="../../game/scripts/audio/InkSoundBank.cs" Link="InkSoundBank.cs" />
+    <Compile Include="../../game/scripts/audio/InkCinematicSynth.cs" Link="InkCinematicSynth.cs" />
+    <Compile Include="../../game/scripts/audio/InkFoleyAir.cs" Link="InkFoleyAir.cs" />
+    <Compile Include="../../game/scripts/audio/InkFoleyContact.cs" Link="InkFoleyContact.cs" />
+  </ItemGroup>
+</Project>

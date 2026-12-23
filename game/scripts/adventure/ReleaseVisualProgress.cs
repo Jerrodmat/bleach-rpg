@@ -9,15 +9,24 @@ internal enum Manifestation
 
 internal readonly record struct ReleaseVisual(int Race, Motif Theme, Pattern Pattern, int Aspect,
     int Index=-1, bool Bankai=false, bool FinalForm=false, bool Vollstandig=false, bool Segunda=false,
-    int Progress=0)
+    int Progress=0,bool LegacyZabimaru=false,bool TrueTwin=false,
+    bool RimeCompletionPath=false,bool RimeComplete=false,bool DemiActive=false,bool ReforgedBankai=false)
 {
     internal School? Equipped => School.Find(Race,Index);
+    // Solo-only visual choice. Party Flags intentionally encode ordinary Bankai.
+    internal bool IsLegacyZabimaru => Race==1 && Bankai && LegacyZabimaru && Equipped?.Name=="Spine Whip";
+    internal bool IsTrueTwin => Race==1 && !Bankai && TrueTwin && Equipped?.Name=="Night Arc";
+    internal bool IsRimePath => Race==1 && Bankai && RimeCompletionPath && Equipped?.Name=="Rime Crown";
+    internal bool IsRimeComplete => IsRimePath && RimeComplete;
+    internal bool IsDemiHollow => IsTrueTwin && DemiActive;
+    internal bool IsReforgedBankai => Race==1 && Bankai && ReforgedBankai && Equipped?.Name=="Night Arc";
     internal SchoolLight? Light => Equipped is {} s ? SchoolLight.Designs[s.Name] : null;
     // Visual intensity above the base release. Evolution and attunement are
     // independent of the selected school, weapon and combat multipliers.
     internal float BurstPower => Race switch
     {
         1 when Bankai => 1f,
+        1 when IsDemiHollow => .65f, // presentation intensity only
         2 when Vollstandig => 1f,
         2 when FinalForm => .55f,
         3 => Math.Clamp(Progress,0,5)/5f,

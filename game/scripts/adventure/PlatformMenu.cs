@@ -39,7 +39,12 @@ public partial class Expedition
     void ReturnRelic()
     {
         Close();
-        Progress(j.Collect(false));
+        bool earned=j.Errands[j.Realm]==2;
+        var quest=LocalMemory;
+        string result=j.Collect(false);
+        if(earned&&j.Errands[j.Realm]==3)
+            result+=" · "+quest.Reward.Name+(j.HasTalent(quest.Perk)?" learned · F1 Passives":" · Awaken to use");
+        Progress(result);
         if (j.Realm == 0 && j.HasStub && j.Platform == PlatformStage.Blank) PlatformJournal();
     }
 

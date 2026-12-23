@@ -91,6 +91,9 @@ public sealed partial class Journey
         ArrancarAspect.Escorpion=>Memory.Sting,
         _=>Memory.Horn
     };
+    // Read-only distinction between a recovered memory and Vela’s matched-aspect signature.
+    internal bool HasArrancarSignature(ArrancarAspect aspect) => ResurreccionUnlocked &&
+        System.Enum.IsDefined(aspect) && (Signatures & BeastMark(aspect))!=0;
     private ArrancarAspect NextAspect => (Signatures & BeastMark(Aspect))==0 ? Aspect :
         (Signatures & Memory.Sky)==0 ? ArrancarAspect.Halcon :
         (Signatures & Memory.Sting)==0 ? ArrancarAspect.Escorpion : ArrancarAspect.Toro;
