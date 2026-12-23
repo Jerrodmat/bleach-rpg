@@ -25,6 +25,8 @@ public partial class QaCapture : Node
     QaPhaseTape? phaseTape;
     PipelineCounters? pipelineStart;
     QaDojoMsaa.Evidence? msaaStart;
+    QaRenderMetricsTape? renderTape;
+    bool renderMetricsRequested;
     readonly record struct FrameInterval(ulong ElapsedUsec,ulong IntervalUsec);
     // Global cumulative render diagnostics only; never read during the timed
     // frame loop. Not GPU elapsed time or proof of why one frame hitch occurred.
@@ -63,6 +65,9 @@ public partial class QaCapture : Node
     {
         var args=OS.GetCmdlineUserArgs();
         if(!args.Contains(Switch,StringComparer.Ordinal))return false;
+        // PIPE03 is one root capture that measures its actual child room
+        // separately. Don't attach a second F9 owner inside that room.
+        if(QaRenderMetricsTape.Requested(args)&&parent.GetViewport()!=parent.GetTree().Root)return false;
         var custom=ProjectSettings.GetSetting("application/config/use_custom_user_dir",false).AsBool();
         var name=ProjectSettings.GetSetting("application/config/custom_user_dir_name","").AsString();
         var userDir=OS.GetUserDataDir();
@@ -122,6 +127,10 @@ public partial class QaCapture : Node
         startUsec=lastUsec=0;
         pipelineStart=ReadPipelines(); // outside measured FramePostDraw intervals
         msaaStart=QaDojoMsaa.Observe(this);
+        renderMetricsRequested=QaRenderMetricsTape.HasRequest(OS.GetCmdlineUserArgs());
+        renderTape=renderMetricsRequested?QaRenderMetricsTape.TryStart(this):null;
+        if(renderMetricsRequested&&renderTape==null)
+            GD.Print("PIPE03 unavailable: requires exact opt-in and a real hardware rendering device; ordinary F9 continues.");
         phaseTape=new QaPhaseTape();
         if(!phaseTape.Arm()){phaseTape=null;GD.Print("QA phase tape unavailable: another sample is active.");}
         recording=true;
@@ -142,6 +151,7 @@ public partial class QaCapture : Node
         if(now<=lastUsec)return;
         intervals.Add(new(now-startUsec,now-lastUsec));
         lastUsec=now;
+        renderTape?.Sample(intervals.Count,now-startUsec);
         if(now-startUsec>=WindowUsec||intervals.Count>=MaxIntervals)
             FinishTiming(now-startUsec>=WindowUsec?"complete":"sample-limit");
     }
@@ -183,6 +193,11 @@ public partial class QaCapture : Node
         var marker=phaseTape;
         phaseTape=null;
         var markerCounts=marker?.Stop();
+        var render=renderTape;
+        renderTape=null;
+        render?.Dispose(); // no render timing remains enabled outside F9
+        bool requestedRender=renderMetricsRequested;
+        renderMetricsRequested=false;
         var pipelineEnd=ReadPipelines(); // interval already ended
         var msaaEnd=QaDojoMsaa.Observe(this);
         var pipelineDelta=pipelineStart is {} before&&pipelineEnd is {} after?after.Difference(before):null;
@@ -203,6 +218,9 @@ public partial class QaCapture : Node
             if(marker!=null)
                 WriteNew(Path.Combine(output,prefix+"-phases.csv"),
                     marker.Csv(startUsec,intervals.Select(v=>v.ElapsedUsec).ToArray()));
+            var renderReport=render?.Summary();
+            if(renderReport is {Rows:>0})
+                WriteNew(Path.Combine(output,prefix+"-render.csv"),render!.Csv());
             string data=JsonSerializer.Serialize(new {
                 Method="RenderingServer.FramePostDraw monotonic interval, not GPU-only time",
                 Reason=reason, ViewportWidth=GetViewport().GetVisibleRect().Size.X,
@@ -216,7 +234,10 @@ public partial class QaCapture : Node
                 PipelineAvailable=pipelineDelta!=null,PipelineBefore=pipelineStart,PipelineAfter=pipelineEnd,PipelineDelta=pipelineDelta,
                 PipelineMethod="Global cumulative Forward+/Mobile mesh/surface/draw/specialization counters, sampled outside interval; no GPU timing or per-event attribution.",
                 DojoMsaaBefore=msaaStart,DojoMsaaAfter=msaaEnd,
-                DojoMsaaMethod=msaaStart!=null||msaaEnd!=null?"PIPE02 requested viewport settings and global allocation counters at capture boundaries; not effective hardware samples or GPU-only timing.":null
+                DojoMsaaMethod=msaaStart!=null||msaaEnd!=null?"PIPE02 requested viewport settings and global allocation counters at capture boundaries; not effective hardware samples or GPU-only timing.":null,
+                RenderMetricsRequested=requestedRender,RenderMetricsAvailable=renderReport?.Views.Any(v=>v.Gpu.Valid>0)==true,
+                RenderMetricsFile=renderReport is {Rows:>0}?prefix+"-render.csv":null,RenderMetrics=renderReport,
+                RenderMetricsMethod=requestedRender?"PIPE03 sparse approximately 10 Hz viewport last-render measurements after warm-up; blank means unavailable. Root/MirrorLake separately (MirrorLake epochs distinguish rooms); global setup CPU and engine video/texture/buffer allocations on root rows only. Visible/shadow/canvas draw and primitive counters are render passes, not unique model triangles. Renderer CPU excludes scripts; other portrait viewports are not measured, so these timings are not total GPU or presented-frame time. No forced synchronization or readback; instrumentation can add overhead. Compare ordinary F9 and this diagnostic arm separately.":null
             },new JsonSerializerOptions{WriteIndented=true});
             WriteNew(Path.Combine(output,prefix+"-summary.json"),data+"\n");
             GD.Print($"QA timing saved {prefix}: {summary.FrameIntervals} intervals, avg {summary.AverageFps:F1} FPS, p95 {summary.P95Ms:F2} ms.");

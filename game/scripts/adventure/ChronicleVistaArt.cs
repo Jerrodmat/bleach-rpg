@@ -2,6 +2,11 @@ using Godot;
 
 namespace Adventure;
 
+internal static class MoonOssuaryArchArt
+{
+    internal static bool Enabled=OS.GetCmdlineUserArgs().Contains("moon-ossuary-arches");
+}
+
 public partial class WorldArt
 {
     // Original game landmarks alongside the nine optional chronicle sites.
@@ -132,7 +137,7 @@ public partial class WorldArt
 
         // Closed faceted taper. Convex hull uses the same real surface vertices,
         // not a misleading broad box on the traversable crystal silhouettes.
-        internal void Taper(Vector3 a,Vector3 b,float radiusA,float radiusB,string ink,bool solid=false,int sides=6)
+        internal void Taper(Vector3 a,Vector3 b,float radiusA,float radiusB,string ink,bool solid=false,int sides=6,bool draw=true)
         {
             var axis=(b-a).Normalized();
             var x=axis.Cross(Mathf.Abs(axis.Z)>.95f?Vector3.Right:Vector3.Back).Normalized();
@@ -141,7 +146,7 @@ public partial class WorldArt
             var low=Enumerable.Range(0,sides).Select(i=>Pin(i,radiusA,a)).ToArray();
             var top=Enumerable.Range(0,sides).Select(i=>Pin(i,radiusB,b)).ToArray();
             var c=new Color(ink);
-            for(int i=0;i<sides;i++)
+            if(draw)for(int i=0;i<sides;i++)
             {
                 int j=(i+1)%sides;
                 Quad(low[i],top[i],top[j],low[j],i%3==0?c.Darkened(.23f):i%3==1?c:c.Lightened(.26f));
@@ -149,6 +154,71 @@ public partial class WorldArt
             }
             if(solid)Shape(new ConvexPolygonShape3D{Points=low.Concat(top).ToArray()},Vector3.Zero,Basis.Identity);
         }
+        // One connected, weather-worn rib surface through the actual old
+        // articulated centerline. Original individual convex shapes are
+        // still created separately by Taper with draw=false; no new hull.
+        internal void OssuaryRib(Vector3[] centers,int steps,int arch,int side)
+        {
+            const int around=10;
+            int spans=(centers.Length-1)*2;
+            (float A,float B) Radii(int segment)=>segment==steps?
+                (1.55f-.08f*steps,.06f):(1.78f-.10f*segment,1.60f-.10f*segment);
+            Vector3 Axis(int row)
+            {
+                int i=row/2;
+                if(row%2==1)return (centers[i+1]-centers[i]).Normalized();
+                if(i==0)return (centers[1]-centers[0]).Normalized();
+                if(i==centers.Length-1)return (centers[i]-centers[i-1]).Normalized();
+                // Joint bisector bridges the actual old ring centers; the
+                // broken upward tip retains its separate abrupt direction.
+                return ((centers[i]-centers[i-1]).Normalized()+(centers[i+1]-centers[i]).Normalized()).Normalized();
+            }
+            Vector3 C(int row)=>row%2==0?centers[row/2]:(centers[row/2]+centers[row/2+1])*.5f;
+            float Radius(int row)
+            {
+                int i=row/2;
+                if(row%2==1){var r=Radii(i);return (r.A+r.B)*.5f;}
+                if(i==0)return Radii(0).A;
+                if(i==centers.Length-1)return Radii(i-1).B;
+                return (Radii(i-1).B+Radii(i).A)*.5f;
+            }
+            Vector3 P(int row,int k)
+            {
+                var axis=Axis(row);
+                var x=axis.Cross(Mathf.Abs(axis.Z)>.95f?Vector3.Right:Vector3.Back).Normalized();
+                var z=x.Cross(axis).Normalized();
+                int index=k%around;
+                float a=Mathf.Tau*index/around;
+                // Ten sample points retain the old broad pentagonal
+                // footprint, with two recessed longitudinal marrow flutes
+                // and subtle alternating wear. Never inflate the solid.
+                float profile=index%2==0?.99f:.804f;
+                if(index is 3 or 7)profile*=.84f+.04f*Mathf.Sin(row*.82f+arch+side);
+                if(row%2==1&&row<spans-1)profile*=.965f+.025f*Mathf.Cos(row*.9f+arch);
+                return C(row)+Radius(row)*profile*(x*Mathf.Cos(a)+z*Mathf.Sin(a));
+            }
+            Color Pigment(int row,int k)
+            {
+                var warm=new Color("e5dccd");var moon=new Color("a7b6cd");
+                var marrow=new Color("696775");var sand=new Color("a29597");
+                float age=Mathf.Clamp(row/5f,0,1);
+                var tone=sand.Lerp(warm,age);
+                tone=tone.Lerp(moon,k%2==0?.13f:.32f);
+                if(k is 2 or 3 or 6 or 7)tone=tone.Lerp(marrow,.28f+.12f*Mathf.Sin(row*.76f+arch));
+                if(row%4==0&&row<spans-2)tone=tone.Lerp(sand,.22f);
+                if(row>=spans-2)tone=tone.Lerp(new Color("b4a9b1"),.47f);
+                return tone;
+            }
+            for(int row=0;row<spans;row++)
+            for(int k=0;k<around;k++)
+                Quad(P(row,k),P(row+1,k),P(row+1,k+1),P(row,k+1),Pigment(row,k));
+            for(int k=0;k<around;k++)
+            {
+                Tri(C(0),P(0,k+1),P(0,k),Pigment(0,k).Darkened(.18f));
+                Tri(C(spans),P(spans,k),P(spans,k+1),Pigment(spans,k).Lightened(.10f));
+            }
+        }
+
         internal void Gem(Vector3 at,Vector3 size,string ink)
         {
             var c=new Color(ink);
@@ -558,6 +628,7 @@ public partial class WorldArt
 
     static void OssuaryVista(VistaPainter p)
     {
+        bool sculpt=MoonOssuaryArchArt.Enabled;
         for(int i=0;i<5;i++)
         {
             float z=-11.5f+i*4.3f, h=28.5f-i*2.2f, span=9.8f-i*.48f;
@@ -572,9 +643,11 @@ public partial class WorldArt
                 for(int k=0;k<steps;k++)
                 {
                     var a=Point(k);var b=Point(k+1);
-                    p.Taper(a,b,1.78f-.10f*k,1.60f-.10f*k,k%3==0?"9d9eaf":"e4d9c9",true,5);
+                    p.Taper(a,b,1.78f-.10f*k,1.60f-.10f*k,k%3==0?"9d9eaf":"e4d9c9",true,5,!sculpt);
                 }
-                p.Taper(Point(steps),Point(steps)+Vector3.Up*1.58f,1.55f-.08f*steps,.06f,"c2b2b3",true,5);
+                var tip=Point(steps)+Vector3.Up*1.58f;
+                p.Taper(Point(steps),tip,1.55f-.08f*steps,.06f,"c2b2b3",true,5,!sculpt);
+                if(sculpt)p.OssuaryRib(Enumerable.Range(0,steps+1).Select(Point).Append(tip).ToArray(),steps,i,s);
             }
         }
         // Low fragmented jaw stones frame the foreground, never substitute

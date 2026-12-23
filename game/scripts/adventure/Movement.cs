@@ -10,6 +10,8 @@ public partial class Expedition
     bool shiftPending, shifting, trackStep;
     int verticalStep;
     float stepLift;
+    const float CombatStepInputWindow=.10f;
+    float bufferedCombatStepUntil;
     bool CommittedToCombat => duel || focus != null || time < combatUntil || CanPursue ||
         recovery > 0 || guard || flow.ChainUntil > time || InsideRaid(body.Position);
     bool MovementCombat => CommittedToCombat || foes.Exists(f => f.Windup > 0 && f.Hp > 0 && InsideAttack(f) ||
@@ -19,6 +21,7 @@ public partial class Expedition
     void ResetMovement()
     {
         ResetTraversal();
+        DropBufferedCombatStep();
         ClearKineticStepWake();
         if (wake!=null) wake.Emitting=false;
         lastPace=0;
@@ -32,13 +35,49 @@ public partial class Expedition
         StopCourse();
     }
 
+    // One local combat input edge may wait for the final six 60 Hz
+    // ticks of the original step lockout. No travel tap/boost, shared
+    // authority, tutorial, exchange or beam-struggle control is changed.
+    bool CombatStepBufferContext=>Form!=0&&life>0&&panel==null&&!duel&&!Online&&!OnlineBusy&&
+        !PartyJoined&&PartyMembers.Count<=1&&!inDojo&&dojo==null&&!j.OpeningActive&&
+        practice==null&&!Participating&&clash==null&&MovementCombat;
+
+    void DropBufferedCombatStep()=>bufferedCombatStepUntil=0;
+
+    void DispatchBufferedCombatStep()
+    {
+        if(bufferedCombatStepUntil<=0)return;
+        if(time>bufferedCombatStepUntil||!CombatStepBufferContext)
+        {
+            DropBufferedCombatStep();return;
+        }
+        if(dash>0||dodge>0)return;
+        DropBufferedCombatStep();
+        // The existing input uses current directional controls and lock
+        // bearing when it actually becomes legal. Never spend early or
+        // retry if another current gate (such as SP) rejects the step.
+        Dodge();
+    }
+
     void PressShift()
     {
-        // In a fight the press must still hit the original 190 ms dodge window.
+        DropBufferedCombatStep();
+        // In a fight an already-legal press still immediately reaches
+        // the original 190 ms dodge window.
         shifting = true;
         shiftAt = time;
         shiftPending = !MovementCombat;
-        if (!shiftPending) Dodge();
+        if (shiftPending)return;
+        float lockedFor=Mathf.Max(dash,dodge);
+        if(lockedFor>0&&lockedFor<=CombatStepInputWindow+AttackBeat.KeyTolerance&&
+            CombatStepBufferContext&&energy>=StepCost)
+        {
+            // One existing physics dispatch tick tolerates the edge of
+            // the admitted input window; the cooldown is still exact.
+            bufferedCombatStepUntil=time+CombatStepInputWindow+1f/60f;
+            return;
+        }
+        Dodge();
     }
 
     void ReleaseShift()

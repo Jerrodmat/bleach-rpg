@@ -5,11 +5,11 @@ namespace Adventure;
 
 public partial class Expedition
 {
-    string? DraftRehearsalLock()
+    string? DraftRehearsalLock(bool requireCurrentSchool=true)
     {
         if(duel||Online||OnlineBusy||PartyJoined||inDojo||dojo!=null||j.IsTestRun)
             return "Rehearsal is solo only.";
-        if(j.OpeningActive||!j.ReleaseUnlocked||j.ActiveSchool==null)
+        if(j.OpeningActive||!j.ReleaseUnlocked||requireCurrentSchool&&j.ActiveSchool==null)
             return "Earn a release and equip a school in G first.";
         if(HasFieldActivity||j.Invasion!=RiftPhase.Quiet||Participating||Released||Flying||InFlight||
             MovementCombat||foes.Exists(f=>f.Hp>0&&Engaged(f)))

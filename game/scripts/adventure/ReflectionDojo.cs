@@ -12,6 +12,7 @@ public partial class Expedition
     QaReleaseWarmup? dojoWarmup;
     bool inDojo, dojoDuel;
     int dojoDamage, dojoCombos;
+    string? dojoPracticeLabel;
     float dojoCelebration;
 
     void TrySchool(int index)
@@ -22,7 +23,7 @@ public partial class Expedition
         MountRehearsal(j.Rehearsal(index));
     }
 
-    void MountRehearsal(Journey guest,Action? returnToDraft=null)
+    void MountRehearsal(Journey guest,Action? returnToDraft=null,string? practiceLabel=null)
     {
         Close();
         dojoReturn=returnToDraft;
@@ -39,6 +40,7 @@ public partial class Expedition
         frame.Texture=room.GetTexture();
         panel=frame;
         dojo=new Expedition{inDojo=true,j=guest,wardrobe=guest.IsDraftRehearsal?wardrobe.Draft():wardrobe,
+            dojoPracticeLabel=practiceLabel,
             swordStyle=guest.IsDraftRehearsal?swordStyle:0,cinematic=guest.IsDraftRehearsal?cinematic:true};
         room.AddChild(dojo);
         var rehearsal=dojo;
@@ -183,7 +185,8 @@ public partial class Expedition
     void DojoHud()
     {
         var s=j.ActiveSchool!;
-        hud.Zone=j.IsDraftRehearsal?$"Mirror lake   /   Draft {(j.UsingB?"B":"A")}":"Mirror lake   /   Practice";
+        hud.Zone=dojoPracticeLabel!=null?"Mirror lake   /   "+dojoPracticeLabel:
+            j.IsDraftRehearsal?$"Mirror lake   /   Draft {(j.UsingB?"B":"A")}":"Mirror lake   /   Practice";
         hud.PlayerName=wardrobe.Name;
         hud.PressureHint=hud.MovementLine=hud.MasteryLabel=hud.FieldNotice=hud.GuardianHint="";
         hud.BuildHint=$"R Reset · F {(dojoDuel?"Pause":"Spar")} · "+(j.IsDraftRehearsal?"B Back":"H Lesson");

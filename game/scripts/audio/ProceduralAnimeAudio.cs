@@ -36,6 +36,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _basicStreams=new();
     AudioStreamWav? _nightDemi,_nightReforged,_quincyRoyalPeak,_granReyDischarge,_nightJujisho,_nightDemiFinale;
     readonly AudioStreamWav?[] _tollBells=new AudioStreamWav?[3];
+    readonly AudioStreamWav?[] _groundFootfalls=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
@@ -87,6 +88,11 @@ public partial class ProceduralAnimeAudio : Node
             if(InkTollBellCue.Compose(i) is {} pcm)
                 _tollBells[i]=new AudioStreamWav
                 {Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,Data=pcm};
+        // Four short ordinary native-footfall PCM resources, not a loop.
+        for(int i=0;i<_groundFootfalls.Length;i++)
+            _groundFootfalls[i]=new AudioStreamWav
+            {Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkGroundFootfallCue.Compose(i)};
         // All named signature material families are baked up front. Each has
         // a normal, finale and release for ordinary/advanced forms; shared
         // material families avoid generating redundant clips for 209 schools.
@@ -468,6 +474,17 @@ public partial class ProceduralAnimeAudio : Node
         if(_pool.Count==0||beat<0||beat>=_tollBells.Length||_tollBells[beat] is not {} clip)return false;
         PlayStream(clip,1,-5);
         return true;
+    }
+
+    internal void PlayGroundFootfall(bool granular,bool right,bool sprint,bool guard)
+    {
+        if(_pool.Count==0||_groundFootfalls[(granular?2:0)+(right?1:0)] is not {} clip)return;
+        // The existing ordinary pool cannot evict protected releases.
+        // At a dense mix, do not steal an already audible combat transient
+        // just to report a low-priority sole. No new pool or voice.
+        bool free=false;foreach(var p in _pool)if(!p.Playing){free=true;break;}
+        if(!free)return;
+        PlayStream(clip,guard?.92f:sprint?1.08f:1f,guard?-23:sprint?-16:-19);
     }
 
     public void Play(AnimeSfxKind kind,float pitchScale=1f,float volumeDb=-5f)

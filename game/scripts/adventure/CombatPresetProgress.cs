@@ -158,6 +158,21 @@ public sealed partial class Journey
         return true;
     }
 
+    // Rehearse the exact legal selection on a separate, unsaveable copy
+    // before touching either parent build, origin item, or hotbar. An
+    // ordinary saved set intentionally retains the current shared gear.
+    internal Journey? RehearseBattleSet(int slot)
+    {
+        if(!CanManageBattleSets||CombatLevel!=Level||!BattleSetAvailable(slot)||
+            SavedBattleSet(slot) is not {SchoolKey:not null})return null;
+        var copy=ValidateSave(System.Text.Json.JsonSerializer.Deserialize<Journey>(
+            System.Text.Json.JsonSerializer.Serialize(this,SaveOptions),SaveOptions));
+        if(copy==null||!copy.EquipBattleSet(slot,UsingB)||copy.ActiveSchool==null)return null;
+        copy.IsTestRun=true;
+        copy.IsDraftRehearsal=true; // same frozen mastery / reward rules as the real build draft
+        return copy;
+    }
+
     internal void ValidateBattleSets()
     {
         if(BattleSets is not {Length:BattleSetCount})

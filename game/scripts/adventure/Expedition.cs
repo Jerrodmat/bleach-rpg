@@ -220,6 +220,13 @@ public partial class Expedition : Node3D
         var t=fx.CreateTween();t.TweenProperty(fx,"scale",new Vector3(.01f,.01f,1),.18f);t.TweenCallback(Callable.From(fx.QueueFree));
     }
     public override void _UnhandledInput(InputEvent e){
+        // A newer explicit command wins over an unspent combat step.
+        // Direction keys and Shift release are not new commands.
+        if(bufferedCombatStepUntil>0&&
+            (e is InputEventKey {Pressed:true,Echo:false} next&&next.Keycode is not
+                (Key.Shift or Key.W or Key.A or Key.S or Key.D or Key.Ctrl)||
+             e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left or MouseButton.Right or MouseButton.Middle}))
+            DropBufferedCombatStep();
         if(dojo!=null){DojoInput(e);return;}
         if(e is InputEventKey { Keycode:Key.Shift, Pressed:false })ReleaseShift();
         if(DuelContestInput(e))return;
@@ -293,6 +300,10 @@ public partial class Expedition : Node3D
     }
     Vector3 Forward=>Vector3.Forward.Rotated(Vector3.Up,yaw);
     public override void _PhysicsProcess(double delta){
+        // The solo clock can pause in menus or special control modes.
+        // Drop the queued edge even while that clock is stopped.
+        if(bufferedCombatStepUntil>0&&(panel!=null||dojo!=null||duel||Online||OnlineBusy||
+            PartyJoined||clash!=null||Participating))DropBufferedCombatStep();
         if(hangingChime is WindChimeArt chime&&(panel!=null||duel||dojo!=null||j.Realm!=0||j.OpeningActive))
             chime.Silence();
         if(railPanel!=null&&(panel!=null||duel||dojo!=null||j.Realm!=0||j.OpeningActive)&&
@@ -314,6 +325,7 @@ public partial class Expedition : Node3D
             for(int i=0;i<4;i++)cooldown[i]=Mathf.Max(0,cooldown[i]-dt);
             for(int id=5;id<extraCooldowns.Length;id++)extraCooldowns[id]=Mathf.Max(0,extraCooldowns[id]-dt);
             if(!duel)Track(dt);
+            DispatchBufferedCombatStep();
             guard=panel==null&&dodge<=0&&Input.IsMouseButtonPressed(MouseButton.Right)&&energy>0 &&
                 (!Participating || !exchange!.PlayerAttacks);
             var field=FieldAtPlayer();
@@ -370,7 +382,9 @@ public partial class Expedition : Node3D
             player.VerticalSpeed=body.Velocity.Y;
             player.LocalMotion=Flat(body.GetRealVelocity()-FloorMotion).Rotated(Vector3.Up,-player.Root.Rotation.Y);
             if(!duel&&!Participating)player.ObserveGroundedTouchdown(wasAirborne,actualFloor,guard);
+            float priorGroundStride=player.GroundAudioStride;
             player.Pose(time,dt,player.LocalMotion.LengthSquared()>.03f,guard);
+            ObserveGroundFootfall(priorGroundStride,before,dir,dt,wasAirborne,actualFloor,approached);
             if(!duel)Contact();
             if(panel==null)FollowUp();
             worldActors.Visible=!duel;

@@ -15,6 +15,23 @@ public partial class Expedition
         return null;
     }
 
+    string? BattleSetRehearsalLock(int slot)
+    {
+        if(BattleSetLock() is {} locked)return locked;
+        if(DraftRehearsalLock(requireCurrentSchool:false) is {} reason)return reason;
+        if(j.CombatLevel!=j.Level)return "Return to your ordinary level before rehearsing.";
+        if(!j.BattleSetAvailable(slot)||j.SavedBattleSet(slot) is not {SchoolKey:not null})
+            return "Record a valid kit with an earned school to rehearse.";
+        return null;
+    }
+
+    void TryBattleSet(int slot)
+    {
+        if(BattleSetRehearsalLock(slot) is {} reason){Notify(reason);return;}
+        if(j.RehearseBattleSet(slot) is not {} copy){Notify("This recorded kit cannot be rehearsed.");return;}
+        MountRehearsal(copy,OpenBattleSets,$"Battle set {slot+1:00}");
+    }
+
     string SetSummary(BattleSet set)
     {
         var school=j.SetSchool(set);
@@ -52,7 +69,7 @@ public partial class Expedition
         string? locked=BattleSetLock();
         var list=LedgerShell("BattleSets","Battle sets   /   Soul ledger",
             "Record up to three combat kits. Equip into A or B without changing the other training draft. Focus, training, school, race technique, passive, trophy choice and hotbar travel together. No cooldowns reset.\n"+
-            (locked??"Choose a fighting style and keep it ready for your next hunt."),out var surface);
+            (locked??"Choose a fighting style and keep it ready for your next hunt. Test a recorded, earned school at Mirror Lake before equipping."),out var surface);
         var grid=LedgerColumns(list,surface);
         static Label Line(VBoxContainer box,string text,int size,string tone)
         {
@@ -105,6 +122,12 @@ public partial class Expedition
                     else if(j.CanCaptureOriginGear)
                         Line(group,"Origin equipment stays shared",14,"becfe0").Name=$"BattleSetOriginGear{slot+1}";
                     LedgerHotbar(group,saved.Bar,$"SetHotbar{slot+1}",saved);
+                    Button(group,"Try this kit at Mirror Lake",()=>TryBattleSet(slot));
+                    var trial=group.GetChild<Button>(-1);
+                    trial.Name=$"RehearseBattleSet{slot+1}";
+                    string? trialLock=BattleSetRehearsalLock(slot);
+                    trial.Disabled=trialLock!=null;
+                    trial.TooltipText=trialLock??"Practice a separate copy of this kit. No changes, mastery or rewards are saved.";
                     var row=new HBoxContainer();row.AddThemeConstantOverride("separation",7);group.AddChild(row);
                     for(int b=0;b<2;b++)
                     {
