@@ -26,7 +26,7 @@ public partial class Expedition
         f.SaltChargeDestination=f.ContractCenter+dir*(f.Pattern.Depth-.5f);
         var end=f.SaltChargeDestination;
         f.SaltChargeBlocked=Mathf.Abs(end.X)>=WorldArt.Limit||Mathf.Abs(end.Z)>=WorldArt.Limit||
-            !ClearContractMovementSegment(f.SaltChargeOrigin,end);
+            !ClearPhysicalMovementSegment(f.SaltChargeOrigin,end);
     }
 
     static void CancelSaltJackalCharge(Foe f)
@@ -54,7 +54,7 @@ public partial class Expedition
         float t=Mathf.Clamp(1-f.Windup/.35f,0,1);
         var next=f.SaltChargeOrigin.Lerp(f.SaltChargeDestination,Mathf.SmoothStep(0,1,t));
         var start=a.Pos;
-        if(!ClearContractMovementSegment(start,next))
+        if(!ClearPhysicalMovementSegment(start,next))
         {
             f.SaltChargeBlocked=true;
             a.Dashing=false;a.LocalMotion=Vector3.Zero;

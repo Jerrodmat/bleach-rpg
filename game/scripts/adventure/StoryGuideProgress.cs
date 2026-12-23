@@ -88,7 +88,8 @@ public sealed partial class Journey
                 if (Jobs[Realm] == 3)
                     return new("Bounty complete", "Collect at the job board", StoryTarget.Board);
                 if (Jobs[Realm] >= 0)
-                    return new("Bounty", $"Hunt {EnemyName}", StoryTarget.Enemy,Jobs[Realm],3);
+                    return PrecisionBounty(Realm)?new("Precision patrol","Perfect defense → same-foe LMB counter",StoryTarget.Enemy,Jobs[Realm],3):
+                        new("Bounty", $"Hunt {EnemyName}", StoryTarget.Enemy,Jobs[Realm],3);
                 if(ContractLadderComplete)
                     return new("Contract ladder complete",ContractChampionGoal,
                         Done:Contracts.Count,Total:Contracts.Count);

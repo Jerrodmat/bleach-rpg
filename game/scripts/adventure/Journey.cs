@@ -144,6 +144,7 @@ public sealed partial class Journey
     {
         if (job && Jobs[Realm] == 3) {
             Jobs[Realm] = -1;
+            ClearPrecisionBounty(Realm);
             return Reward(36, 18, "Contract complete");
         }
         if (!job && Errands[Realm] == 2) {
@@ -313,6 +314,7 @@ public sealed partial class Journey
         saved.ValidateMovement();
         saved.ValidateTrophies();
         saved.ValidateBattleSets();
+        saved.ValidatePrecisionBounties();
         return saved;
     }
 

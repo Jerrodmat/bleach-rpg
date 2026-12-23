@@ -30,13 +30,14 @@ public partial class Expedition
 
     // Navigation can point around corners. Attack targeting requires a clear shot
     // and also includes practice dummies and bosses, which don't count as hunt kills.
-    Foe? HuntMark()
+    Foe? HuntMark(bool forPrecisionBounty=false)
     {
         Foe? best = null;
         float nearest = float.MaxValue;
         foreach (var foe in foes)
         {
-            if (foe.WorldId is < 1 or > 6 || foe.Hp <= 0 || Friendly(foe)) continue;
+            if (foe.WorldId is < 1 or > 6 || foe.Hp <= 0 || Friendly(foe) ||
+                forPrecisionBounty&&j.PrecisionPatrolProved(foe.WorldId)) continue;
             if (foe == focus) return foe;
             float gap = foe.A.Pos.DistanceSquaredTo(body.Position);
             if (gap >= nearest) continue;
@@ -124,7 +125,7 @@ public partial class Expedition
             StoryTarget.Guardian => Guardian?.A.Pos,
             StoryTarget.Board => boardPos,
             StoryTarget.Invader => invader?.A.Pos ?? breachSite,
-            StoryTarget.Enemy => HuntMark()?.A.Pos,
+            StoryTarget.Enemy => HuntMark(step.Heading=="Precision patrol")?.A.Pos,
             _ => null
         });
         trackedMapGoal=destination;

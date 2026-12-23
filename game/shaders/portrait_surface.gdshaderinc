@@ -24,6 +24,8 @@ uniform bool academy_blue=false;
 uniform bool academy_tailor_v2=false;
 // Coherent original full uniform/model study; false on old shaders/actors.
 uniform bool hero_cut_v4=false;
+uniform bool hero_cut_v5_lock=false;
+uniform bool hero_cut_v5_face=false;
 uniform bool short_jaw=false;
 uniform vec3 face_shape=vec3(0.); // jaw width change, chin extension, bridge projection
 uniform sampler2D face_planes : filter_linear, repeat_disable;
@@ -334,6 +336,11 @@ void fragment(){
             warm=base*vec3(1.025,1.012,1.0);
             shadow=base*vec3(.59,.385,.49)+vec3(.001,.001,.004);
         }
+        if(hero_cut_v5_face){
+            // Less red-black nose cast; the actual sculpt carries eye and
+            // cheek planes instead of doubling them with heavy pigment.
+            shadow=mix(shadow,base*vec3(.74,.56,.60),.38);
+        }
         value=mix(warm,shadow,max(cheek,cast));
         value*=1.-.19*cast*cheek;
         float bounce=cheek*(1.-cast)*(1.-edge(.207,facing));
@@ -367,6 +374,15 @@ void fragment(){
             value*=mix(.89,1.02,smoothstep(-.12,.16,p.y));
         }
         vec3 reflection=vec3(.093,.125,.201)+base*vec3(.21,.24,.27);
+        if(hero_cut_v5_lock){
+            // Strand-space UV follows the actual closed curved loft. One
+            // tapered directional highlight across each lock and no noisy
+            // cross-head highlight band. Keep the selected hair dye.
+            float strand=smoothstep(.18,.39,UV.x)*(1.-smoothstep(.58,.79,UV.x));
+            float taper=smoothstep(.09,.22,UV.y)*(1.-smoothstep(.61,.88,UV.y));
+            float diffuse_strand=strand*taper*edge(.41,layer)*edge(.24,facing);
+            glint=.13*glint+.43*diffuse_strand;
+        }
         value+=reflection*glint*(reaper_ink?.62:1.);
         float rim=(1.-edge(.32,facing))*edge(-.04,n.y)*edge(-.48,layer);
         value+=rim*(vec3(.041,.062,.113)+.105*base);

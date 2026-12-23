@@ -5,6 +5,9 @@ namespace Adventure;
 public partial class WorldArt
 {
     const float TrackX=48;
+    // Presentation-only experiment, captured once with this world.
+    readonly bool platformClueKit=PlatformClueArt.Enabled;
+    internal bool PlatformClueKit=>platformClueKit;
     AnimatableBody3D train=null!;
     TownAmbience ambience=null!;
     DirectionalLight3D sun=null!;
@@ -68,8 +71,12 @@ public partial class WorldArt
         }
         if(key==Vector2I.Zero){
             for(int s=-1;s<=1;s+=2){
-                Box(TrackX+s*3.34f,6.42f,0,.16f,1.46f,9,"224779");
-                Box(TrackX+s*3.45f,5.84f,0,.1f,.13f,9,"36d2bc");
+                if(platformClueKit)PlatformClueArt.MountSign(_solid,s,
+                    new Transform3D(new Basis(Vector3.Up,s*Mathf.Pi*.5f),new(TrackX+s*3.34f,6.42f,0)));
+                else{
+                    Box(TrackX+s*3.34f,6.42f,0,.16f,1.46f,9,"224779");
+                    Box(TrackX+s*3.45f,5.84f,0,.1f,.13f,9,"36d2bc");
+                }
                 var name=new Label3D{Text="K A R A K U R A    /    01",Position=new(TrackX+s*3.45f,6.57f,0),
                     Rotation=new(0,s*Mathf.Pi*.5f,0),PixelSize=.011f,FontSize=58,OutlineSize=0,
                     Modulate=new Color("fffbe5"),VisibilityRangeEnd=94};

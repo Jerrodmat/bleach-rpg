@@ -37,6 +37,7 @@ internal sealed partial class Actor
 
     internal void ClearRelease()
     {
+        ClearReleaseCharacterActing();
         if(twinTraceOwner!=null)ClearTrails();
         RegaliaFx?.Dispose();
         RegaliaFx=null;
@@ -120,6 +121,7 @@ internal sealed partial class ReleaseRegalia
         ClearUryuPeak();
         ClearJilliel();
         ClearGerard();
+        ClearTatarforas();
         ClearFullbringLimbs();
         ClearOrihimeRegalia();
         ClearCompletedFullbring();
@@ -194,6 +196,7 @@ internal sealed partial class ReleaseRegalia
         MoveUryuPeak(size,speed);
         MoveJilliel(size,speed);
         MoveGerard(size,speed);
+        MoveTatarforas(size,speed);
         ScaleFullbringLimbs(size);
         MoveOrihimeRegalia(size,speed);
         MoveCompletedFullbring(size);
@@ -245,6 +248,7 @@ internal sealed partial class ReleaseRegalia
         ClearUryuPeak();
         ClearJilliel();
         ClearGerard();
+        ClearTatarforas();
         ClearFullbringLimbs();
         ClearOrihimeRegalia();
         ClearCompletedFullbring();

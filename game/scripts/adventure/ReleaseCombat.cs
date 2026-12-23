@@ -140,11 +140,14 @@ public partial class Expedition
 
     void TickRelease(float dt)
     {
+        if(player.ReleaseCharacterActingArmed&&!ReleaseCharacterActingLocal)
+            player.ClearReleaseCharacterActing();
         if (!Released) { if(!duel)AnimateRegalia(dt); return; }
         release.Tick(dt);
         if (!Released) {
             releaseRevealPower=-1;
             player.RegaliaFx?.Fold();
+            if(ReleaseCharacterActingLocal)player.CueReleaseCharacterFold();
             audio.Play(AnimeSfxKind.KidoChime,.67f,-13);
             spirit.Scale=Vector3.One;
             spirit.InRelease(false);

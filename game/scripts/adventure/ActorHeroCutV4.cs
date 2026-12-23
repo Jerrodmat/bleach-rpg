@@ -82,7 +82,7 @@ internal sealed partial class Actor
     Mesh HeroCutHead(Mesh source)
     {
         if(!heroCutV4)return source;
-        return HeroCutWarp((female?"female":"male")+":face4",source,p=>{
+        return HeroCutWarp((female?"female":"male")+(heroCutV5?":face5":":face4"),source,p=>{
             // Stronger deliberate cheek, brow and nose planes. The width
             // cut is owned by FaceShape; this only sculpts local depth.
             // Crown, ear and eyelid anchors remain in their old x/y positions.
@@ -91,6 +91,13 @@ internal sealed partial class Actor
             float cheek=CutBell((Mathf.Abs(p.X)-.105f)/.040f)*CutBell((p.Y+.058f)/.037f);
             float brow=CutBell((Mathf.Abs(p.X)-.071f)/.036f)*CutBell((p.Y-.033f)/.018f);
             float hollow=CutBell((Mathf.Abs(p.X)-.087f)/.043f)*CutBell((p.Y+.098f)/.031f);
+            if(heroCutV5){
+                // Orbital furrow and cheek plane stay continuous. A little
+                // less brow overhang and hollow depth reduce harsh nose/eye
+                // contrast while preserving the existing ink projection.
+                float lid=CutBell((Mathf.Abs(p.X)-.077f)/.043f)*CutBell((p.Y-.006f)/.018f);
+                return new Vector3(p.X,p.Y,p.Z-face*outside*(.007f*cheek+.003f*brow-.0018f*hollow-.0025f*lid));
+            }
             return new Vector3(p.X,p.Y,p.Z-face*outside*(.010f*cheek+.005f*brow-.004f*hollow));
         });
     }
@@ -98,7 +105,7 @@ internal sealed partial class Actor
     Mesh HeroCutHair(int style,string layer,Mesh source)
     {
         if(!heroCutV4)return source;
-        return HeroCutWarp("Hair"+style+":"+layer+":cut4",source,p=>{
+        return HeroCutWarp("Hair"+style+":"+layer+(heroCutV5&&layer=="Glint"?":cut5":":cut4"),source,p=>{
             // Keep the actual scalp/part, facial locks, ear clips, ponytail
             // roots and ties. Crown tips sweep rearward in a stronger single
             // mass; the long lower curtain separates away from the neck.

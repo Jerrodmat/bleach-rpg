@@ -149,6 +149,7 @@ internal sealed partial class Actor
         var underLid=Ink(new Color("9890ad"));
         var highlight=Ink(skinTone.Lerp(Colors.White,.36f));
         var shadow=Ink(skinTone.Lerp(new Color("782e36"),.47f));
+        var eyeShade=heroCutV5?Ink(skinTone.Lerp(new Color("533947"),.24f)):shadow;
         var lip=Ink(skinTone.Lerp(new Color("32131e"),.81f));
         var white=Ink(new Color("fff6f0"));
         var brow=Ink(locks.Lerp(new Color("1d1321"),.78f));
@@ -333,13 +334,18 @@ internal sealed partial class Actor
             Paint(eyes,line,s,.007f,MangaUpperLash(false,new(.02f,-.012f),new(.051f,.007f),new(.091f,.016f),
                 new(.123f,.018f),new(.143f,.025f),new(.121f,.005f),new(.11f,.008f),
                 new(.078f,.005f),new(.049f,-.001f)));
-            Paint(eyes,line,s,.007f,new(.105f,-.014f),new(.127f,.011f),new(.14f,.019f),
+            if(!heroCutV5)Paint(eyes,line,s,.007f,new(.105f,-.014f),new(.127f,.011f),new(.14f,.019f),
                 new(.121f,-.005f));
             if(HeroWideEye)
             {
                 Paint(eyes,contour,s,.0035f,new(.028f,-.015f),new(.06f,-.020f),new(.093f,-.019f),
                     new(.124f,-.011f),new(.134f,.006f),new(.119f,-.015f),new(.093f,-.023f),new(.054f,-.023f));
-                Paint(head,shadow,s,.002f,new(.065f,-.041f),new(.13f,-.020f),new(.107f,-.045f),new(.083f,-.053f));
+                if(heroCutV5)
+                    // Tapered under-eye plane on the actual reshaped cheek.
+                    // Keep optional marks/scars and iris/lid morphs intact.
+                    Paint(head,eyeShade,s,.0017f,new(.066f,-.031f),new(.123f,-.018f),
+                        new(.107f,-.032f),new(.083f,-.036f));
+                else Paint(head,shadow,s,.002f,new(.065f,-.041f),new(.13f,-.020f),new(.107f,-.045f),new(.083f,-.053f));
             }
             else
             {
@@ -347,7 +353,8 @@ internal sealed partial class Actor
                     new(.115f,-.008f),new(.094f,-.019f),new(.053f,-.022f));
                 Paint(head,shadow,s,.002f,new(.062f,-.029f),new(.123f,-.012f),new(.097f,-.026f));
             }
-            if(race is 1 or 2 or 5)
+            if(heroCutV5)Paint(head,eyeShade,s,.002f,new(.083f,-.030f),new(.119f,-.018f),new(.101f,-.026f));
+            else if(race is 1 or 2 or 5)
                 Paint(head,contour,s,.0026f,new(.081f,-.033f),new(.12f,-.017f),new(.101f,-.028f));
         }
         foreach(int s in new[]{-1,1}){
@@ -401,7 +408,8 @@ internal sealed partial class Actor
                 Paint(head,lip,1,.003f,new(-.054f,-.137f),new(-.023f,-.131f),new(.002f,-.132f),
                     new(.021f,-.131f),new(.053f,-.136f),new(.017f,-.135f),new(-.026f,-.135f));
             region=StrokePart.LowerLip;
-            if(HeroWideEye)Paint(head,shadow,1,.002f,new(-.020f,-.143f),new(.022f,-.140f),new(.010f,-.145f));
+            if(heroCutV5)Paint(head,eyeShade,1,.0017f,new(-.015f,-.142f),new(.018f,-.140f),new(.006f,-.144f));
+            else if(HeroWideEye)Paint(head,shadow,1,.002f,new(-.020f,-.143f),new(.022f,-.140f),new(.010f,-.145f));
             else Paint(head,shadow,1,.002f,new(-.018f,-.152f),new(.022f,-.151f),new(.007f,-.156f));
         }
         region=StrokePart.Bite;

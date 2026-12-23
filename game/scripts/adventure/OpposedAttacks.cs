@@ -8,6 +8,7 @@ public partial class Expedition
     sealed partial class Foe
     {
         public float CastUntil, NextCast;
+        public bool OrdinaryCastAudioOwned; // presentation-only commitment, cleared with the existing cast
         public MeshInstance3D? HadoWarning;
         public Vector3 HadoOrigin,HadoAxis;
         public float HadoReach;
@@ -19,6 +20,7 @@ public partial class Expedition
     static void ClearEnemyCast(Foe f)
     {
         f.CastUntil=0;
+        f.OrdinaryCastAudioOwned=false;
         f.HadoWarning?.QueueFree();
         f.HadoWarning=null;
     }
@@ -102,6 +104,10 @@ public partial class Expedition
         OnWatch(f)&&f.InvasionRole==RiftPhase.Quiet&&
         EnemyProgress.Role(f.WorldId)!=EnemyRole.None;
 
+    bool FieldCastAudioEligible(Foe foe)=>FieldCastActor(foe)&&!OnlineBusy&&
+        !WarActive&&!RaidActive&&!ContractActive&&!Participating&&foe.Hp>0&&
+        foe.A.MovementAudioForm==3&&!Friendly(foe)&&Engaged(foe)&&ClearTownPath(foe.A.Pos,body.Position);
+
     bool FieldCastReserved(Foe foe)
     {
         if(!FieldCastActor(foe)&&!RiftRivalFight(foe))return false;
@@ -129,6 +135,8 @@ public partial class Expedition
             foe.NextCast=time+9;
             Pulse(foe.A.Pos,1.3f,ember,.45f);
             if(hado)MarkHado(foe,delta);
+            foe.OrdinaryCastAudioOwned=FieldCastAudioEligible(foe);
+            if(foe.OrdinaryCastAudioOwned)audio.PlayOrdinaryCast(hado,false);
         }
         if(!aggro||distance>21){ClearEnemyCast(foe);return false;}
         bool lane=foe.HadoWarning!=null;
@@ -146,12 +154,16 @@ public partial class Expedition
         var start=lane?foe.HadoOrigin:foe.A.Pos;
         var end=lane?foe.HadoOrigin+foe.HadoAxis*foe.HadoReach:body.Position;
         bool hit=!lane || InHado(foe,body.Position)&&ClearTownPath(start,body.Position);
+        bool ordinaryCastAudio=foe.OrdinaryCastAudioOwned&&FieldCastAudioEligible(foe);
         ClearEnemyCast(foe);
         foe.A.Swing=.34f;
         foe.Delay=1.3f;
         bool rival=RiftRivalFight(foe)&&lane;
         if(rival)RiftCeroImpact(start,end,hit);
         else Beam(start,end,lane?new Color("b8e4f8"):ember,foe.Boss?.56f:.25f);
+        // Actual visual discharge, including a valid sidestep miss. The
+        // separate real Hurt below still owns any accepted body contact.
+        if(ordinaryCastAudio)audio.PlayOrdinaryCast(lane,true);
         float before=life;var playerBefore=body.Position;
         if(hit)Hurt(IncomingDamage(foe),foe);
         if(rival)RiftRivalMiss(foe,before,playerBefore);

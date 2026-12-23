@@ -44,6 +44,7 @@ public partial class ProceduralAnimeAudio : Node
     AudioStreamWav? _acceptedBladeContact;
     readonly AudioStreamWav?[] _acceptedCounters=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _ordinaryThreats=new AudioStreamWav?[3];
+    readonly AudioStreamWav?[] _ordinaryFieldCasts=new AudioStreamWav?[4];
     const int PoolSize=8;
     readonly List<AudioStreamPlayer> _pool=new();
     // Metadata is fixed to the existing eight voices; no allocations per cue.
@@ -210,6 +211,15 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        byte[] fieldSonic=_signatureStreams[new(InkSoundSynth.Voice.ArrancarSonic,false,false,false,0)].Data;
+        byte[] fieldMirror=_signatureStreams[new(InkSoundSynth.Voice.Mirror,false,false,false,0)].Data;
+        byte[] fieldNeedle=_signatureStreams[new(InkSoundSynth.Voice.Needle,false,false,false,0)].Data;
+        for(int family=0;family<_ordinaryFieldCasts.Length;family++)
+            _ordinaryFieldCasts[family]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkOrdinaryCastCue.Compose(family,pressureAir,inwardPressure,fieldSonic,fieldMirror,fieldNeedle,swordWind)
+            };
         byte[] ordinaryClaw=_basicStreams[InkSoundSynth.Voice.BasicClaw].Data;
         byte[] ordinaryEdge=_signatureStreams[new(InkSoundSynth.Voice.HollowClaw,false,false,false,0)].Data;
         byte[] ordinaryMaw=_signatureStreams[new(InkSoundSynth.Voice.HollowMaw,false,false,false,0)].Data;
@@ -348,6 +358,15 @@ public partial class ProceduralAnimeAudio : Node
     {
         if(_pool.Count>0&&_streams.TryGetValue(kind,out AudioStreamWav? stream))
             PlayStream(stream,pitchScale,volumeDb,kind is AnimeSfxKind.CeroCharge or AnimeSfxKind.BankaiBurst);
+    }
+
+    // Real ordinary field ignition/discharge only; existing ordinary pool
+    // budget, never a protected boss warning or a body-contact substitute.
+    internal void PlayOrdinaryCast(bool hado,bool discharge)
+    {
+        int family=(hado?2:0)+(discharge?1:0);
+        if(_pool.Count==0||_ordinaryFieldCasts[family] is not {} stream)return;
+        PlayStream(stream,1f,family switch{0=>-12f,1=>-9f,2=>-13f,_=>-10f});
     }
 
     // Quiet ordinary near threat. The existing regular pool cannot steal a

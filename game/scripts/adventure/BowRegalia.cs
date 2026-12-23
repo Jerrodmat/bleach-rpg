@@ -131,6 +131,8 @@ internal sealed partial class ReleaseRegalia
             JillielRegalia();
         else if(Visual.Equipped?.Name=="Giant Heart"&&stage>0)
             GerardCanon();
+        else if(Visual.Equipped?.Name=="Dread Briar"&&Stage==Manifestation.Vollstandig)
+            TatarforasCanon();
         else BowAdornment(frame.Crest,frame.Inlay,frame.Motion,frame.Span,frame.Rise,frame.Lead,stage);
     }
 

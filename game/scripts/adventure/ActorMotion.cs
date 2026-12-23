@@ -439,6 +439,10 @@ internal sealed partial class Actor
         Rig.UpperBodyPivot.Rotation=new(pitch,chestTurn,bank);
         if(!beast&&mix>0)SightLine(mix,pitch,chestTurn,bank);
         if(!beast)ActWithFace(dt);
+        var characterActing=ReleaseCharacterActing(moving,guarding,
+            authored&&age<beat.Recovery+.12f||art||defense!=Defense.None,mix);
+        if(characterActing.Active)
+            head.Quaternion=(head.Quaternion*Quaternion.FromEuler(characterActing.Head)).Normalized();
         float reach=motion*(1-rush);
         float shoulderLift=overhead?2.53f-1.62f*cut:1.31f;
         float shoulderRoll=overhead?.25f:direction*(1.18f-2.01f*cut);
@@ -595,7 +599,7 @@ internal sealed partial class Actor
         if(race==2)BowShot(age,beat,authored||art&&Skill is 1 or 2?mix:0,art);
         else if(!panteraTrace)Trace(dt,traceDrawing);
         ClothMotion(dt,wind,Mathf.Max(rush,tuck),compression);
-        UpdateExpression(time,dt,Mathf.Max(motion,mix),block>.5f);
+        UpdateExpression(time,dt,Mathf.Max(motion,mix),block>.5f,characterActing);
         FollowFringe(dt);
         DriveSkeleton(dt);
         if(panteraTrace)Trace(dt,traceDrawing); // exact same contact window, freshly solved fingertips

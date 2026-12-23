@@ -238,7 +238,7 @@ internal sealed partial class Actor
     float focusAmount,voiceAmount,gaze,painAmount,smileAmount,blinkAmount;
     internal int ExpressionPreview;
 
-    void UpdateExpression(float time,float dt,float intensity,bool guard)
+    void UpdateExpression(float time,float dt,float intensity,bool guard,ReleaseCharacterFrame acting)
     {
         if(expression==null)return;
         // Let the eyes lead the corresponding idle head turn in Bearing().
@@ -290,6 +290,18 @@ internal sealed partial class Actor
         float blink=blinkAmount*rest*(1-Ramp(strain,.09f,.45f));
         float grin=smileAmount*(rest-blink);
         float offsetX=gaze*(rest-blink-grin);
+        if(acting.Active&&ExpressionPreview==0)
+        {
+            // Convex mix of the final authored facial keys only. Keep the
+            // actual pain channel and all ordinary smoothing state intact;
+            // a new attack, recoil or defense immediately owns the face.
+            float available=1-painAmount;
+            float keep=1-acting.Weight;
+            focus=focus*keep+available*acting.Focus*acting.Weight;
+            shout=shout*keep+available*acting.Exert*acting.Weight;
+            grin=grin*keep+available*acting.Resolve*acting.Weight;
+            blink*=keep;offsetX*=keep;
+        }
         void Apply(MeshInstance3D drawing){
             drawing.SetBlendShapeValue(0,focus);
             drawing.SetBlendShapeValue(1,blink);

@@ -30,8 +30,7 @@ internal sealed class SharedStoryProgress
 
         bool guardian = deed == SharedDeed.Guardian;
         bool consumed = j.ConsumeHollow(releasedKill);
-        bool bounty = !guardian && j.Jobs[realm] is >=0 and <3;
-        if (bounty) j.Jobs[realm]++;
+        bool bounty = !guardian && j.RecordBountyKill(realm);
         string gain = guardian ? (j.BossReady ? j.Defeat(true) : "Guardian assist   ·   Finish your own hunt to open the gate")
             : j.Kills < j.Goal ? j.Defeat() : bounty ? $"Bounty   ·   {j.Jobs[realm]}/3" : "";
         if (consumed && j.CanEvolve) gain = $"M   ·   Evolve into {j.NextStage}";

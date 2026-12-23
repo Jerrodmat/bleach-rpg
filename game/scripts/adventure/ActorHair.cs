@@ -12,12 +12,21 @@ internal sealed partial class Actor
            Sculpt(id+"Glint") is not Mesh glint)return false;
 
         bool hero=race==1&&style==12;
-        if(hero)glint=ReaperGale(heroPortraitV3||heroCutV4); // Original angular Gale silhouette.
+        if(hero)glint=heroCutV5?SculptGaleV5():ReaperGale(heroPortraitV3||heroCutV4); // Original angular Gale silhouette.
         crown=HeroCutHair(style,"Crown",crown); glint=HeroCutHair(style,"Glint",glint); back=HeroCutHair(style,"Back",back);
         if(hair is ShaderMaterial hairPaint){ApplyHeroPaint(hairPaint,2);HeroCutPaint(hairPaint);}
         if(sheen is ShaderMaterial sheenPaint){ApplyHeroPaint(sheenPaint,2);HeroCutPaint(sheenPaint);}
         crownLocks=Part(head,hair,FittedLocks(heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
-        forelock=Part(head,hero?hair:sheen,FittedLocks(heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
+        Material glintPaint=hero?hair:sheen;
+        if(heroCutV5&&glintPaint is ShaderMaterial strandPaint){
+            // This single material owner carries the actual strand UV.
+            // Other crown, nape and saved styles retain their old paint.
+            var strand=(ShaderMaterial)strandPaint.Duplicate();
+            strand.SetShaderParameter("hero_cut_v5_lock",true);
+            strand.NextPass=Stroke(.94f);
+            glintPaint=strand;
+        }
+        forelock=Part(head,glintPaint,FittedLocks(heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
         if(hero && hair is ShaderMaterial ink)ink.NextPass=Stroke(heroCutV4?.94f:1.16f);
         Part(fringe,hair,back,default).Name="Nape";
         if(style is 1 or 8 or 10)TieHair(style,hair,cloth,metal);

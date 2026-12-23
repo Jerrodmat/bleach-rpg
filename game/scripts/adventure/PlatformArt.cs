@@ -34,9 +34,12 @@ public partial class Expedition
         worldActors.AddChild(railPanel);
         var blue = new StandardMaterial3D { AlbedoColor=new Color("224779") };
         var dark = new StandardMaterial3D { AlbedoColor=new Color("17263c") };
-        RailBox(railPanel,new(0,.48f,0),new(.35f,.96f,.29f),dark);
-        RailBox(railPanel,new(0,1.35f,0),new(1.42f,1.09f,.34f),blue);
-        RailBox(railPanel,new(0,1.32f,.18f),new(1.16f,.18f,.04f),dark);
+        if(world.PlatformClueKit)PlatformClueArt.MountReader(railPanel);
+        else{
+            RailBox(railPanel,new(0,.48f,0),new(.35f,.96f,.29f),dark);
+            RailBox(railPanel,new(0,1.35f,0),new(1.42f,1.09f,.34f),blue);
+            RailBox(railPanel,new(0,1.32f,.18f),new(1.16f,.18f,.04f),dark);
+        }
         panelLight = RailBox(railPanel,new(0,1.83f,.18f),new(1.45f,.055f,.045f),Glow(cyan));
         railPanel.AddChild(new Label3D { Text="01    /    SERVICE",PixelSize=.003f,FontSize=42,
             Position=new(0,1.62f,.19f),OutlineSize=0 });
@@ -62,7 +65,8 @@ public partial class Expedition
             RotationDegrees=new(-90,0,0),OutlineSize=10,Modulate=new Color("ffedc6") });
         trace.AddChild(new MeshInstance3D { Mesh=new TorusMesh { InnerRadius=.98f,OuterRadius=1.02f },
             Position=new(0,.01f,1.15f),MaterialOverride=wet });
-        for (int step=0;step<3;step++)
+        if(world.PlatformClueKit)PlatformClueArt.MountPrints(trace,wet,PrintPosition(0),PrintPosition(1),PrintPosition(2));
+        else for (int step=0;step<3;step++)
         {
             var pair = new Node3D { Position=PrintPosition(step) };
             trace.AddChild(pair);
@@ -75,10 +79,13 @@ public partial class Expedition
         if (paintedStage == PlatformStage.Safe)
         {
             var ink = new StandardMaterial3D { AlbedoColor=new Color("422338") };
-            RailBox(trace,new(-.98f,1.84f,0),new(.7f,.065f,.1f),ink);
-            RailBox(trace,new(-1.16f,1.33f,0),new(.5f,.86f,.47f),paper);
-            for (int rim=-1;rim<=1;rim+=2)
-                RailBox(trace,new(-1.16f,1.33f+rim*.415f,0),new(.55f,.06f,.51f),ink);
+            if(world.PlatformClueKit)PlatformClueArt.MountLantern(trace,paper,ink);
+            else{
+                RailBox(trace,new(-.98f,1.84f,0),new(.7f,.065f,.1f),ink);
+                RailBox(trace,new(-1.16f,1.33f,0),new(.5f,.86f,.47f),paper);
+                for (int rim=-1;rim<=1;rim+=2)
+                    RailBox(trace,new(-1.16f,1.33f+rim*.415f,0),new(.55f,.06f,.51f),ink);
+            }
             trace.AddChild(new Label3D { Text=paintedEnding ? "Neri\n"+wardrobe.Name : "Neri",
                 FontSize=42,PixelSize=.0013f,Position=new(-1.16f,1.33f,.245f),Modulate=new Color("442137"),OutlineSize=0 });
             trace.AddChild(new OmniLight3D { Position=new(-1.16f,1.25f,.38f),LightColor=new Color("ffb666"),OmniRange=3 });

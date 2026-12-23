@@ -93,6 +93,7 @@ public partial class Expedition
         releaseRevealPower=cinematic?CurrentVisual.BurstPower:-1f;
         releaseRevealAt=ageOffset;
         ArmReleaseSilhouetteFraming();
+        CueReleaseCharacterActing();
     }
 
     void EvadeCue(Vector3 dodgeDirection){

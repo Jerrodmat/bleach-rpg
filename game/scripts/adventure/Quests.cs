@@ -115,10 +115,32 @@ public partial class Expedition
             Button(list,"Leave",Close);
         }else if(Near(boardPos)){
             int n=j.Jobs[r];
-            var list=Menu("Job board  /  "+j.RealmName,"Clear the roads of three "+j.EnemyName+" Hollows. Return here for 36 XP and 18 coins. This posting repeats.");
-            if(n<0)Button(list,"Accept bounty",()=>{Close();j.Jobs[r]=0;Progress("Bounty accepted");});
+            bool precisionJob=j.PrecisionBounty(r);
+            var list=Menu("Job board  /  "+j.RealmName,precisionJob?
+                "Precision patrol · Prove three DIFFERENT hostile road patrols. Dodge or parry just before a real attack, then land LMB counter on that same foe. A miss, ordinary hit or repeat on the same patrol does not count. Solo only. Return for the same 36 XP and 18 coins.":
+                "Clear the roads of three "+j.EnemyName+" Hollows. Return here for 36 XP and 18 coins. This posting repeats.");
+            if(n<0)
+            {
+                Button(list,"Accept bounty",()=>{if(j.Realm!=r||!j.BeginBounty(false))return;Close();Progress("Bounty accepted");});
+                if(j.Awakened&&!Online&&!OnlineBusy&&!duel)
+                {
+                    LedgerText(list,"ALTERNATIVE ASSIGNMENT · Precision patrol",18,"f4c574");
+                    LedgerText(list,"Choose instead to prove your timing against three different hostile patrols: perfect defense, then land the counter on the same foe. Kills are not required. Same reward, one active bounty.",16,"d8e4ee");
+                    Button(list,"Accept precision patrol",()=>{
+                        if(j.Realm!=r||Online||OnlineBusy||!j.BeginBounty(true))return;
+                        ResetPrecisionBountyWitness();Close();Progress("Precision patrol accepted · 0/3");
+                    });
+                }
+            }
             else if(n==3)Button(list,"Collect reward",()=>{Close();Progress(j.Collect(true));});
-            else Button(list,$"In progress   ·   {n} / 3",Close);
+            else
+            {
+                Button(list,$"In progress   ·   {n} / 3",Close);
+                if(precisionJob)Button(list,"Abandon precision patrol",()=>{
+                    if(j.Realm!=r||!j.AbandonPrecisionBounty())return;
+                    ResetPrecisionBountyWitness();Close();Progress("Precision patrol abandoned · No reward");
+                });
+            }
             Button(list,"Hunt contracts   ·   F2",OpenContracts);
             Button(list,"Leave",Close);
         }else if(Near(courierPos)){
@@ -203,7 +225,8 @@ public partial class Expedition
             $"You’ll learn {Journey.ArtName(j.Route,0)} and {Journey.ArtName(j.Route,1)}.\n\n"+
             "Follow the diamond. Use WASD to close in and Tab to lock on. Hold LMB to chain three strikes. Dodge with Shift as the red ring closes. Return here to heal.");
         if(j.Jobs[0]<0)Button(list,"Take Nao’s bounty and hunt   ·   36 XP + 18 coins",()=>{
-            Close();j.Jobs[0]=0;Progress("Defeat three Bell Thieves, then collect at the job board.");
+            if(!j.BeginBounty(false))return;
+            Close();Progress("Defeat three Bell Thieves, then collect at the job board.");
         });
         Button(list,"Head out",Close);
         Button(list,"Spend focus   ·   B",OpenTraining);
@@ -228,7 +251,7 @@ public partial class Expedition
     }
     string Extras(){
         int n=j.Jobs[j.Realm];
-        string job=n<0?"":n==3?"\nClaim your bounty   "+BearingTo(boardPos):$"\nBoard · Hollows {n}/3";
+        string job=n<0?"":n==3?"\nClaim your bounty   "+BearingTo(boardPos):j.PrecisionBounty(j.Realm)?$"\nBoard · Precision patrol {n}/3":$"\nBoard · Hollows {n}/3";
         string errand=j.Errands[j.Realm] switch{
             1=>"\nRecover the "+Relic+"   "+BearingTo(memoryPos),
             2=>"\nReturn to "+Courier+"   "+BearingTo(courierPos),_=>""};

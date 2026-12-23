@@ -230,7 +230,7 @@ public partial class Expedition
             var landing=f.Aim-f.StrikeAxis*Mathf.Min(1.5f,Flat(f.Aim-f.Takeoff).Length());
             var next=f.Takeoff.Lerp(landing,Mathf.SmoothStep(.18f,1,t));
             next.Y=AerialProgress.DiveHeight(f.Takeoff.Y,f.Aim.Y,t);
-            if (!ClearFlightPath(start,next))
+            if (!ClearPhysicalMovementSegment(start,next))
             {
                 ClearWarning(f);
                 f.Delay=.65f;

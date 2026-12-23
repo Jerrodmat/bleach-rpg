@@ -110,6 +110,15 @@ internal sealed partial class ReleaseRegalia
             Need(part.Joint==joint,"Wrong Miracle fitted joint");
             External(part.Mesh,joint,body);
         }
+        bool tatar=Visual.Race==2&&school=="Dread Briar"&&Stage==Manifestation.Vollstandig;
+        Need(tatar==(tatarMask!=null)&&tatar==(tatarOriginal.Count>0)&&tatarParts.Count==(tatar?3:0),
+            "Actual Tatar Foras fitted form ownership");
+        if(tatar)
+        {
+            External(tatarMask,head,body);
+            Need(tatarParts.Select(x=>x.Side).OrderBy(x=>x).SequenceEqual(new[]{-1,0,1}),"Tatar Foras part identity");
+            foreach(var part in tatarParts)External(part.Part,upper,body);
+        }
         bool giant=Visual.Race==4&&school=="Giant Cuff";
         bool devil=Visual.Race==4&&school=="Skull Glove";
         bool boots=Visual.Race==4&&school=="Storm Boots";
@@ -374,7 +383,8 @@ public partial class Expedition
             (5,"Pink Marionette","base"),(5,"Pink Marionette","segunda"),
             (5,"Many Eyes","base"),(5,"Many Eyes","segunda"),
             (5,"Grey Breath","base"),(5,"Grey Breath","segunda"),
-            (2,"Giant Heart","base"),(2,"Giant Heart","final"),(2,"Giant Heart","voll")
+            (2,"Giant Heart","base"),(2,"Giant Heart","final"),(2,"Giant Heart","voll"),
+            (2,"Dread Briar","base"),(2,"Dread Briar","final"),(2,"Dread Briar","voll")
         ];
         int passed=0;
         foreach(var (race,key,mode) in cases)
@@ -407,6 +417,8 @@ public partial class Expedition
                         throw new Exception(key+" "+mode+": actual royal torso and facial owners mismatch");
                     if((key is "Cross Pendant" or "Empty Pendant")&&(result.WeaponMeshes!=1||result.BodyMeshes!=1))
                         throw new Exception(key+" "+mode+": actual necklace / native greatsword ownership mismatch");
+                    if(key=="Dread Briar"&&(result.WeaponMeshes!=1||result.BodyMeshes!=(mode=="voll"?4:1)))
+                        throw new Exception(key+" "+mode+": actual Tatar Foras fitted silhouette and original bow ownership mismatch");
                     if(key=="Many Eyes"&&(result.WeaponMeshes!=1||result.BodyMeshes!=2))
                         throw new Exception(key+" "+mode+": actual Brujeria shell/torso and unchanged weapon ownership mismatch");
                     if(key=="Pink Marionette"&&(result.WeaponMeshes!=2||result.BodyMeshes!=(mode=="segunda"?6:5)))

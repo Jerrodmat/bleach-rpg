@@ -648,7 +648,10 @@ public partial class Expedition : Node3D
             }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
             if(!Guest && !extra && slot==0 && f==target && dealt>0)
+            {
                 IndigoContact(f,flow.Countering,flow.Aerial);
+                PrecisionBountyContact(f);
+            }
             if(!Online && !inDojo && !extra && slot==0 && f==target && f!=practice && f!=bladeShadow && dealt>0 && !Friendly(f))
                 legacyPrimary=true;
             if(Released && release.DemiPath && !Online && !OnlineBusy && !inDojo &&
@@ -738,7 +741,7 @@ public partial class Expedition : Node3D
                     fade.TweenCallback(Callable.From(f.A.Root.QueueFree));
                 }
             }
-            else if(j.Jobs[j.Realm] is >=0 and <3)j.Jobs[j.Realm]++;
+            else j.RecordBountyKill(j.Realm);
             string outcome=j.SoloKillReward(f.Boss);
             if(outcome.Length>0)reward=reward.Length>0?reward+" · "+outcome:outcome;
         }
