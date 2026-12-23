@@ -256,7 +256,8 @@ public partial class Expedition : Node3D
                 case Key.V: ActivateRelease();break;
                 case Key.B: OpenTraining();break;
                 case Key.N: if(!duel)OpenMovement();break;
-                case Key.Backspace: if(courseGate!=null){StopCourse();Notify("Course canceled");}break;
+                case Key.Backspace: if(courseGate!=null){StopCourse();Notify("Course canceled");}
+                    else if(roostLead!=null)StopRoostLead("Paper Swallow returned");break;
                 case Key.K: OpenKendo();break;
                 case Key.F:
                     if(practice==null)ToggleFlight();
@@ -971,7 +972,7 @@ public partial class Expedition : Node3D
         UpdateFocusLockMark();
         hud.Race=Form==3&&!duel?j.HollowTitle:j.Race;hud.Level=j.Level;
         hud.Zone=duel?j.RealmName:DistrictLabel(body.Position);
-        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();}
+        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();}
         hud.MasteryLabel=duel||!j.Awakened?"":MasteryName;
         hud.PressureHint=j.OpeningActive?"":ReiatsuHint();
         hud.ReleaseLabel=duel||!j.ReleaseUnlocked?"":Released && player.RegaliaFx is {} fx

@@ -28,7 +28,8 @@ internal sealed partial class Actor
     {
         skin.NextPass=Stroke(.95f);
         bool hero=race==1&&haircut==12;
-        var key=(heroCutV5?haircut+5000:heroCutV4?haircut+4000:heroPortraitV3?haircut+3000:heroAtelier2?haircut+2000:haircut,hero);
+        bool strand6=HeroHairV6Active;
+        var key=(strand6?haircut+6000:heroCutV5?haircut+5000:heroCutV4?haircut+4000:heroPortraitV3?haircut+3000:heroAtelier2?haircut+2000:haircut,hero);
         ApplyHeroPaint(skin,1);
         HeroCutPaint(skin);
         if(heroCutV5)skin.SetShaderParameter("hero_cut_v5_face",true);
@@ -36,7 +37,8 @@ internal sealed partial class Actor
             string id=$"Hair{haircut:D2}";
             if((HeroAtelierMesh(id+"Crown")??Sculpt(id+"Crown")) is not Mesh crown || Sculpt(id+"Glint") is not Mesh glint)return;
             if(hero)glint=heroCutV5?SculptGaleV5():ReaperGale(heroPortraitV3||heroCutV4);
-            crown=HeroCutHair(haircut,"Crown",crown); glint=HeroCutHair(haircut,"Glint",glint);
+            if(strand6){crown=HeroHairV6Fit(haircut,"Crown");glint=HeroHairV6Fit(haircut,"Glint");}
+            else{crown=HeroCutHair(haircut,"Crown",crown); glint=HeroCutHair(haircut,"Glint",glint);}
             FringeDepth[key]=depth=BakeFringe(crown,glint);
         }
         skin.SetShaderParameter("bang_depth",depth);

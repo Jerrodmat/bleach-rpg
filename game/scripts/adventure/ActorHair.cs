@@ -13,11 +13,14 @@ internal sealed partial class Actor
 
         bool hero=race==1&&style==12;
         if(hero)glint=heroCutV5?SculptGaleV5():ReaperGale(heroPortraitV3||heroCutV4); // Original angular Gale silhouette.
-        crown=HeroCutHair(style,"Crown",crown); glint=HeroCutHair(style,"Glint",glint); back=HeroCutHair(style,"Back",back);
+        bool strand6=HeroHairV6Active;
+        if(strand6){crown=HeroHairV6Fit(style,"Crown");glint=HeroHairV6Fit(style,"Glint");back=HeroHairV6Fit(style,"Back");}
+        else{crown=HeroCutHair(style,"Crown",crown);glint=HeroCutHair(style,"Glint",glint);back=HeroCutHair(style,"Back",back);}
         if(hair is ShaderMaterial hairPaint){ApplyHeroPaint(hairPaint,2);HeroCutPaint(hairPaint);}
         if(sheen is ShaderMaterial sheenPaint){ApplyHeroPaint(sheenPaint,2);HeroCutPaint(sheenPaint);}
-        crownLocks=Part(head,hair,FittedLocks(heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
+        crownLocks=Part(head,strand6?HeroHairV6Paint(hair):hair,FittedLocks(strand6?style+6000:heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
         Material glintPaint=hero?hair:sheen;
+        if(strand6)glintPaint=HeroHairV6Paint(glintPaint);
         if(heroCutV5&&glintPaint is ShaderMaterial strandPaint){
             // This single material owner carries the actual strand UV.
             // Other crown, nape and saved styles retain their old paint.
@@ -26,9 +29,9 @@ internal sealed partial class Actor
             strand.NextPass=Stroke(.94f);
             glintPaint=strand;
         }
-        forelock=Part(head,glintPaint,FittedLocks(heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
+        forelock=Part(head,glintPaint,FittedLocks(strand6?style+6000:heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
         if(hero && hair is ShaderMaterial ink)ink.NextPass=Stroke(heroCutV4?.94f:1.16f);
-        Part(fringe,hair,back,default).Name="Nape";
+        Part(fringe,strand6?HeroHairV6Paint(hair):hair,back,default).Name="Nape";
         if(style is 1 or 8 or 10)TieHair(style,hair,cloth,metal);
         if(style==6){
             for(int i=-1;i<=1;i++)

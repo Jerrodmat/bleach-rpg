@@ -45,6 +45,8 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _acceptedCounters=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _ordinaryThreats=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _ordinaryFieldCasts=new AudioStreamWav?[4];
+    AudioStreamWav? _beamStruggle,_beamStruggleCollapse;
+    internal readonly record struct BeamStruggleLease(int Voice,ulong Sequence);
     const int PoolSize=8;
     readonly List<AudioStreamPlayer> _pool=new();
     // Metadata is fixed to the existing eight voices; no allocations per cue.
@@ -211,6 +213,16 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        _beamStruggle=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkBeamStruggleCue.Struggle(_streams[AnimeSfxKind.BeamRoar].Data)
+        };
+        _beamStruggleCollapse=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkBeamStruggleCue.Collapse(inwardPressure,pressureAir)
+        };
         byte[] fieldSonic=_signatureStreams[new(InkSoundSynth.Voice.ArrancarSonic,false,false,false,0)].Data;
         byte[] fieldMirror=_signatureStreams[new(InkSoundSynth.Voice.Mirror,false,false,false,0)].Data;
         byte[] fieldNeedle=_signatureStreams[new(InkSoundSynth.Voice.Needle,false,false,false,0)].Data;
@@ -358,6 +370,27 @@ public partial class ProceduralAnimeAudio : Node
     {
         if(_pool.Count>0&&_streams.TryGetValue(kind,out AudioStreamWav? stream))
             PlayStream(stream,pitchScale,volumeDb,kind is AnimeSfxKind.CeroCharge or AnimeSfxKind.BankaiBurst);
+    }
+
+    // One actual ordinary pool slot; no additional player, protected
+    // flag or voice stealing policy. The exact sequence is a lease, not
+    // permission to stop whichever sound later reuses this player.
+    internal BeamStruggleLease? PlayBeamStruggle()
+    {
+        if(_beamStruggle==null){Play(AnimeSfxKind.BeamRoar,1,-8);return null;}
+        int index=PlayStream(_beamStruggle,1f,-8f);
+        return index>=0?new BeamStruggleLease(index,_voiceOrder[index]):null;
+    }
+    internal void StopBeamStruggle(BeamStruggleLease? lease)
+    {
+        if(lease is not {} owner||owner.Voice<0||owner.Voice>=_pool.Count||
+            _voiceOrder[owner.Voice]!=owner.Sequence||_pool[owner.Voice].Stream!=_beamStruggle)return;
+        _pool[owner.Voice].Stop();
+        _pool[owner.Voice].Stream=null;
+    }
+    internal void PlayBeamStruggleCollapse()
+    {
+        if(_pool.Count!=0&&_beamStruggleCollapse!=null)PlayStream(_beamStruggleCollapse,1f,-12f);
     }
 
     // Real ordinary field ignition/discharge only; existing ordinary pool
@@ -767,10 +800,10 @@ public partial class ProceduralAnimeAudio : Node
         return oldest;
     }
 
-    void PlayStream(AudioStreamWav stream,float pitchScale,float volumeDb,bool committed=false)
+    int PlayStream(AudioStreamWav stream,float pitchScale,float volumeDb,bool committed=false)
     {
         int index=SelectVoice(committed);
-        if(index<0)return;
+        if(index<0)return -1;
         var voice=_pool[index];
         _poolIndex=(index+1)%_pool.Count;
         _protectedVoice[index]=committed;
@@ -786,5 +819,6 @@ public partial class ProceduralAnimeAudio : Node
         voice.PitchScale=Math.Clamp(pitchScale,.05f,4f);
         voice.VolumeDb=volumeDb+headroom;
         voice.Play();
+        return index;
     }
 }

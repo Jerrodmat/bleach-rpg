@@ -3,6 +3,8 @@ uniform int surface_kind = 0; // textile, hair, skin, metal, bone
 uniform float glow = 0.0;
 uniform float hit_flash_amount = 0.0;
 uniform int panel = 0; // 1 haori, 2 scarf, 3 hakama, 4 sleeve, 5 cowl, 6 obi, 7 mantle
+// Material-local original garment pattern study; never affects old dyes.
+uniform int hero_wardrobe_detail=0;
 // 8 split coat, 9 fitted jacket, 10 short sleeve, 11 streamer, 12 tail, 13 hip, 14 skirt
 uniform vec4 piping : source_color = vec4(1.);
 uniform bool skeletal=false;
@@ -25,6 +27,7 @@ uniform bool academy_tailor_v2=false;
 // Coherent original full uniform/model study; false on old shaders/actors.
 uniform bool hero_cut_v4=false;
 uniform bool hero_cut_v5_lock=false;
+uniform bool hero_hair_v6=false; // reviewed closed lofts only
 uniform bool hero_cut_v5_face=false;
 uniform bool short_jaw=false;
 uniform vec3 face_shape=vec3(0.); // jaw width change, chin extension, bridge projection
@@ -383,6 +386,24 @@ void fragment(){
             float diffuse_strand=strand*taper*edge(.41,layer)*edge(.24,facing);
             glint=.13*glint+.43*diffuse_strand;
         }
+        if(hero_hair_v6){
+            // Arc-space painted planes follow every curved closed loft.
+            // One broad taper and a restrained, narrower parallel stroke.
+            // Root/scalp t=0 and pinned terminal t=1 have no strand shine.
+            float arc=UV.y;
+            float curve=.08*sin(3.14159*arc)-.045*arc;
+            float u=UV.x+curve;
+            float life=smoothstep(.06,.18,arc)*(1.-smoothstep(.70,.96,arc));
+            float band=smoothstep(.13,.28,u)*(1.-smoothstep(.43,.61,u));
+            float filament=smoothstep(.61,.68,u)*(1.-smoothstep(.73,.82,u));
+            float taper=smoothstep(.22,.37,arc)*(1.-smoothstep(.62,.81,arc));
+            float plane=edge(.39,layer)*edge(.20,facing)*life;
+            float seam=(1.-smoothstep(.035,.15,u)+smoothstep(.86,.98,u))*life;
+            // A shape-defined shadow rather than a cross-head painted stripe.
+            value*=1.-.11*seam;
+            glint=.045*glint+plane*(.72*band+.24*filament*taper);
+            reflection=vec3(.105,.139,.218)+base*vec3(.17,.22,.27);
+        }
         value+=reflection*glint*(reaper_ink?.62:1.);
         float rim=(1.-edge(.32,facing))*edge(-.04,n.y)*edge(-.48,layer);
         value+=rim*(vec3(.041,.062,.113)+.105*base);
@@ -636,6 +657,39 @@ void fragment(){
             value+=scope*marks.g*(vec3(.065,.09,.145)+.08*base)*smoothstep(-.4,.45,light);
         } else value+=scope*marks.g*base*.12;
         value*=1.-scope*.05*marks.b;
+    }
+    if(hero_wardrobe_detail==1){
+        // Sewn edge stays on the original rolled lapel's pattern UV. A
+        // restrained raised thread plane, not an emissive stripe.
+        float run=smoothstep(.03,.18,UV.y)*(1.-smoothstep(.87,1.,UV.y));
+        float seam=1.-smoothstep(.007,.018,abs(UV.x-.36));
+        float welt=1.-smoothstep(.012,.029,abs(UV.x-.407));
+        float stitch=smoothstep(.18,.38,fract(UV.y*49.))*(1.-smoothstep(.75,.90,fract(UV.y*49.)));
+        value*=1.-run*(.19*seam+.11*welt);
+        value+=run*stitch*welt*lit*base*.11;
+    }else if(hero_wardrobe_detail==2){
+        float hem=1.-smoothstep(.007,.017,abs(UV.y-.944));
+        float welt=1.-smoothstep(.008,.019,abs(UV.y-.965));
+        value*=1.-.23*hem;
+        value+=welt*base*(.035+.08*lit);
+    }else if(hero_wardrobe_detail==3){
+        float edge_band=1.-smoothstep(.010,.024,min(abs(UV.y-.13),abs(UV.y-.87)));
+        value*=1.-.14*edge_band;
+        value+=edge_band*base*.05*lit;
+    }else if(hero_wardrobe_detail==4 && surface_kind==2){
+        // A small nail plate on the actual dorsal distal phalanx. The
+        // fingertip and original grip length remain physical mesh geometry.
+        float nail=smoothstep(.78,.92,UV.x)*smoothstep(.79,.87,UV.y)*(1.-smoothstep(.955,.987,UV.y));
+        value=mix(value,value*vec3(1.05,.96,.96)+base*.046,nail*.72);
+        float fold=(1.-smoothstep(.014,.034,abs(UV.y-.47)))*smoothstep(.55,.85,UV.x);
+        value*=1.-.07*fold;
+    }else if(hero_wardrobe_detail==5){
+        // Subtle directional woven rattan/cloth grain only on sole/ties.
+        float braid=.5+.5*sin(UV.x*TAU*9.+UV.y*TAU*13.);
+        value*=.94+.06*braid;
+    }else if(hero_wardrobe_detail==6 && surface_kind==2){
+        float fold=(1.-smoothstep(.014,.035,abs(UV.y-.78-.08*UV.x)))*(1.-smoothstep(.60,.82,UV.x));
+        value*=1.-.08*fold;
     }
     // The nib narrows into the light. Keep the face contours fine and
     // put the heavier weight under locks, folded hems and armour edges.

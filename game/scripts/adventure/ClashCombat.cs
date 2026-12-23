@@ -15,6 +15,7 @@ public partial class Expedition
     MeshInstance3D clashSpark=null!, playerBeam=null!, hostileBeam=null!;
     Vector3 clashFrom, clashTo;
     Transform3D? clashView;
+    ProceduralAnimeAudio.BeamStruggleLease? struggleAudio;
 
     (Foe? Target,bool Beam) FindClash()
     {
@@ -181,7 +182,10 @@ public partial class Expedition
             player.Swing=.34f;
         }
         else player.Parry(true);
-        audio.Play(beam?AnimeSfxKind.BeamRoar:AnimeSfxKind.SwordClash,1,-8);
+        // Only the actual close solo ranged match owns the long energy
+        // field. Nonclose BreakThrough, blade and PvP retain their old cues.
+        if(beam)struggleAudio=audio.PlayBeamStruggle();
+        else audio.Play(AnimeSfxKind.SwordClash,1,-8);
         hud.Message=hud.Prompt=hud.CombatHint="";
         hud.Sensing=false;
     }
@@ -278,6 +282,9 @@ public partial class Expedition
         clashSpark.QueueFree();
         if(match.Ranged)
         {
+            audio.StopBeamStruggle(struggleAudio);
+            struggleAudio=null;
+            audio.PlayBeamStruggleCollapse(); // real terminal only; not a hit
             playerBeam.QueueFree();
             hostileBeam.QueueFree();
         }

@@ -36,18 +36,21 @@ internal sealed partial class Actor
         var baseMesh=Shape(new(.107f,.049f,.051f,.026f),new(.063f,.052f,.059f,.009f,.008f*side),
             new(.022f,.052f,.074f,0,.018f*side),new(-.012f,.037f,.077f,0,.027f*side),
             new(-.033f,.022f,.065f,0,.032f*side),new(-.038f,0,0,0,.032f*side));
-        var pad=Part(hand,flesh,baseMesh,default);
+        if(heroWardrobe6)baseMesh=(ArrayMesh)WardrobePalm(side);
+        var pad=Part(hand,heroWardrobe6?WardrobePaint(flesh,6):flesh,baseMesh,default);
         BindSurface(pad,hand,p=>new(limb.Elbow,limb.Hand,1-Ramp(p.Y,.035f,.1f)));
         var wrap=Part(hand,cuff,Shape(new(.117f,.059f,.062f,.032f),new(.094f,.066f,.066f,.022f),
             new(.068f,.064f,.062f,.015f)),default);
         BindSurface(wrap,hand,p=>new(limb.Elbow,limb.Hand,.12f));
+        var digitPaint=heroWardrobe6?WardrobePaint(flesh,4):flesh;
         for(int f=0;f<5;f++){
             float len=Lengths[f],r=f==4?.024f:f==3?.0165f:.0195f;
-            var digit=Part(hand,flesh,Profile(10,new(.018f,0,0),new(0,r,r),
+            var digitMesh=heroWardrobe6?WardrobeDigit(side,f,len,r):Profile(10,new(.018f,0,0),new(0,r,r),
                 new(-.18f*len,r*.93f,r*.96f),new(-.38f*len,r*.88f,r*.88f),
                 new(-.43f*len,r*.93f,r*.92f),new(-.55f*len,r*.79f,r*.82f),
                 new(-.745f*len,r*.78f,r*.8f),new(-.91f*len,r*.69f,r*.72f),
-                new(-len,0,0)),Knuckle(side,f));
+                new(-len,0,0));
+            var digit=Part(hand,digitPaint,digitMesh,Knuckle(side,f));
             BindSurface(digit,digit,p=>{
                 float t=-p.Y/len;
                 if(t<.22f)return new(limb.Hand,limb.Finger[f,0],Ramp(t,-.11f,.17f));

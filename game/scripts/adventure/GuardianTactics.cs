@@ -245,10 +245,22 @@ public partial class Expedition
             var landing = f.Aim - f.StrikeAxis*Mathf.Min(1.25f,Flat(f.Aim-f.Takeoff).Length());
             float t = 1-f.Windup/travel;
             var next = f.Takeoff.Lerp(landing,t);
-            if (!ClearTownPath(f.Takeoff,next)) next = Flat(f.A.Pos)+Vector3.Up*f.Takeoff.Y;
+            bool planarClear=ClearTownPath(f.Takeoff,next);
+            if (!planarClear) next = Flat(f.A.Pos)+Vector3.Up*f.Takeoff.Y;
             if (leap)
             {
                 next.Y = Mathf.Min(TraversalCeiling,next.Y+6*t*(1-t));
+                // The ordinary ground path has already been checked. A
+                // raised Pounce can still hit an overhead beam at its actual
+                // swept height. Use the existing blocked-dive exit, without
+                // changing the established horizontal obstruction branch.
+                if(planarClear&&!ClearPhysicalMovementSegment(f.A.Pos,next))
+                {
+                    ClearWarning(f);
+                    f.Delay=.65f;
+                    BossMotion(f,Vector3.Zero);
+                    return;
+                }
                 f.A.InAir = next.Y>.05f;
                 f.A.VerticalSpeed = t<1 ? 6*(1-2*t)/travel : 0;
             }

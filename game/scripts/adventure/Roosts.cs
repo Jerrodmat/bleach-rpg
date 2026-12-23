@@ -48,6 +48,7 @@ public partial class Expedition
 
     void BuildRoosts()
     {
+        ResetRoostLead();
         follower=null; // Previous world and its local companion retire together.
         for(int slot=0;slot<2;slot++){
             int index=2*j.Realm+slot;
@@ -89,17 +90,19 @@ public partial class Expedition
         return -1;
     }
 
-    string RoostPrompt()=>NearbyRoost() is >=0 and var index?"E Learn "+j.TechniqueName(5+index):"";
+    string RoostPrompt()=>NearbyRoost() is >=0 and var index?"E Learn "+j.TechniqueName(5+index):RoostLeadPrompt();
 
     bool InteractRoost()
     {
         int index=NearbyRoost();
+        if(index<0)return StartRoostLead();
         bool first=!j.HasCompanion(j.Realm+1);
         if(!j.DiscoverRoost(index))return false;
         // Normally the existing proximity check clears the pin first. If E
         // was pressed at the outer edge of its range, discovery completes
         // that same explicit destination, not any other player pin.
         if(townPin is {} pin&&pin.Point==RoostSites[index])townPin=null;
+        if(roostLead?.Target==index)StopRoostLead();
         SetRoostState(index);
         Pulse(RoostSites[index],2.6f,RoostColor);
         audio.Play(AnimeSfxKind.KidoChime);
@@ -120,7 +123,12 @@ public partial class Expedition
             spirit.Root.Position=Vector3.Up*(1.75f+.1f*Mathf.Sin(WorldTime*2));
             spirit.Animate(WorldTime);
         }
-        Follow(ref follower,j.Companion,worldActors,body.Position,player.Root.Rotation.Y,reiatsu.Hidden>0,dt);
+        // The ordinary follower owns creation/selection. During the explicit
+        // local lead or its return, retain the same model and continuous pose.
+        if((follower?.Id??0)!=j.Companion)
+            Follow(ref follower,j.Companion,worldActors,body.Position,player.Root.Rotation.Y,reiatsu.Hidden>0,dt);
+        if(!TickRoostLead(dt))
+            Follow(ref follower,j.Companion,worldActors,body.Position,player.Root.Rotation.Y,reiatsu.Hidden>0,dt);
     }
 
     void Follow(ref TrailSpirit? pet,int id,Node3D parent,Vector3 owner,float angle,bool hidden,float dt)

@@ -4,6 +4,7 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    readonly bool leviathanFossil=LeviathanFossilArt.Enabled;
     ShaderMaterial? paleRainSky,paleRainPool;
     internal void PaintPaleRain(float intensity,float elapsed)
     {
@@ -18,6 +19,7 @@ public partial class WorldArt
 
     private void LeviathanRibs()
     {
+        using var fossil=leviathanFossil?new LeviathanFossilArt.Builder(HmBone,HmIce,HmDusk):null;
         var vertices=new List<Vector3>();
         var normals=new List<Vector3>();
         var indices=new List<int>();
@@ -64,11 +66,22 @@ public partial class WorldArt
                 }
                 if(segments==3)
                 {
-                    // Close the flat fracture on the two broken ribs.
                     int edge=vertices.Count-sides;
-                    for(int k=1;k<sides-1;k++)
+                    if(fossil==null)
                     {
-                        indices.Add(edge); indices.Add(edge+k); indices.Add(edge+k+1);
+                        // Original flat cap on the two broken ribs.
+                        for(int k=1;k<sides-1;k++)
+                        {
+                            indices.Add(edge); indices.Add(edge+k); indices.Add(edge+k+1);
+                        }
+                    }
+                    else
+                    {
+                        // Actual existing nine perimeter vertices and tangent;
+                        // no change to the outer rib, normal or collider data.
+                        float t=segments/7f;
+                        fossil.Fracture(Point(t),(Point(t+.01f)-Point(t-.01f)).Normalized(),
+                            vertices.GetRange(edge,sides).ToArray(),i==4?1:0);
                     }
                 }
                 for(int j=0; j<segments; j++)
@@ -94,7 +107,11 @@ public partial class WorldArt
         bones.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         _solid.AddChild(new MeshInstance3D{Name="Leviathan",Mesh=bones,
             MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color(HmBone),Roughness=.91f}});
-        for(int j=0; j<12; j++)
+        if(fossil!=null)
+        {
+            fossil.Spine();fossil.Mount(_solid);
+        }
+        else for(int j=0; j<12; j++)
         {
             float z=-70-j*1.77f;
             Piece(2,new(38,-.48f,z),new(3.6f,1.48f,1.53f),HmIce,Basis.Identity);

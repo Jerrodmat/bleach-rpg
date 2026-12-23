@@ -107,8 +107,13 @@ internal sealed partial class Actor
     }
     void ReaperTabi(Node3D foot,int side,Material linen)
     {
-        Part(foot,linen,TabiMesh(side),default).Name="TabiSock";
-        Part(foot,Dye(new("97764c")),WarajiSole(),default).Name="WarajiSole";
-        Part(foot,Dye(new("30232f")),WarajiTies(side),default).Name="WarajiTies";
+        Part(foot,linen,heroWardrobe6?WardrobeTabi(side):TabiMesh(side),default).Name="TabiSock";
+        var solePaint=Dye(new("97764c"));var tiePaint=Dye(new("30232f"));
+        if(heroWardrobe6){
+            solePaint.SetShaderParameter("hero_wardrobe_detail",5);
+            tiePaint.SetShaderParameter("hero_wardrobe_detail",5);
+        }
+        Part(foot,solePaint,heroWardrobe6?WardrobeSole():WarajiSole(),default).Name="WarajiSole";
+        Part(foot,tiePaint,heroWardrobe6?WardrobeTies(side):WarajiTies(side),default).Name="WarajiTies";
     }
 }

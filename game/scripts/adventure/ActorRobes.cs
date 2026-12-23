@@ -45,6 +45,7 @@ internal sealed partial class Actor
         // broad pleats, sleeves and plain overlapping lapels on every build.
         bool inkHero=race==1&&outfit==7;
         heroUniformSculpt=race==1&&(outfit==7||academy)&&HeroUniformSculptEnabled;
+        heroWardrobe6=HeroWardrobe6Enabled&&heroCutV4&&heroUniformSculpt&&useSkeleton&&!heroAtelier2&&dusk;
         Color piping=new("fdf8e8");
         Color mint=sea?new("79bfaf"):new("d0e6df");
         if(trim is ShaderMaterial material){
@@ -65,6 +66,10 @@ internal sealed partial class Actor
         robeSleeve.SetShaderParameter("manga_fold_ink",inkHero);
         ApplyHeroPaint(hakama,3);ApplyHeroPaint(robeSleeve,3);
         HeroCutPaint(hakama);HeroCutPaint(robeSleeve);
+        if(heroWardrobe6){
+            hakama.SetShaderParameter("hero_wardrobe_detail",2);
+            robeSleeve.SetShaderParameter("hero_wardrobe_detail",2);
+        }
         if(academyTailorV2)
         {
             hakama.SetShaderParameter("academy_tailor_v2",true);
@@ -96,7 +101,7 @@ internal sealed partial class Actor
             if(academy)thigh.MaterialOverride=trim;
             // The inside of each leg narrows toward the inseam to prevent
             // mirrored ridges fighting across the front of the hakama.
-            var pants=ClothGrid(96,30,(u,t)=>{
+            Vector3 PantsPoint(float u,float t){
                 float a=u*Mathf.Tau;
                 float gather=Mathf.Sin(Mathf.Pi*t);
                 // Straight through the hip and thigh. Let the pleats fan
@@ -149,8 +154,28 @@ internal sealed partial class Actor
                     // sole; less regular scalloping reads like woven cloth.
                     length-=.008f*Mathf.SmoothStep(.4f,1,t)*Mathf.Abs(Mathf.Cos(a));
                 }
+                if(heroWardrobe6){
+                    // Raised pressed edge in the broad outer planes. Taper
+                    // to the original seat and outer hem so fit is unchanged.
+                    float press=Mathf.SmoothStep(.13f,.36f,t)*(1-Mathf.SmoothStep(.68f,.89f,t));
+                    float f=Mathf.PosMod(HeroCutPleatPhase(a,t,s),Mathf.Tau)/Mathf.Tau;
+                    float knife=WardrobeBell((f-.095f)/.041f)-.42f*WardrobeBell((f-.31f)/.062f);
+                    radius+=.007f*press*knife;
+                    depth+=.006f*press*knife;
+                }
                 return new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,depth*Mathf.Sin(a));
-            },s);
+            }
+            Vector3 PantsFit(float u,float v)
+            {
+                if(!heroWardrobe6)return PantsPoint(u,v);
+                if(v<=.9f)return PantsPoint(u,v/.9f);
+                return WardrobeHem(PantsPoint(u,1),(v-.9f)*10,s);
+            }
+            // Preserve physical panel UVs through the turnover as the
+            // existing sleeve construction does, so cloth motion/pleats stay
+            // in phase at the actual exterior lip instead of an open plane.
+            var pants=ClothGrid(96,30,PantsFit,s,heroWardrobe6?
+                v=>v<=.9f?v/.9f:1-.035f*((v-.9f)*10):null);
             trouser[i]=Part(thigh,hakama,pants,default);
             knees[i].GetChild<MeshInstance3D>(0).MaterialOverride=belt;
             ((MeshInstance3D)knees[i]).MaterialOverride=belt;
@@ -225,7 +250,7 @@ internal sealed partial class Actor
                 edge.X=Mathf.Lerp(edge.X,s*.014f,.078f*inward);
                 edge.Z=Mathf.Lerp(edge.Z,.102f,.081f*inward);
                 edge.Y+=.046f*Mathf.SmoothStep(.20f,1,f);
-                return edge;
+                return heroWardrobe6?WardrobeCuff(edge,u,f,s):edge;
             }
             var sleeve=heroUniformSculpt
                 ? ClothGrid(48,30,CuffedPoint,s,t=>t<=.8f?t/.8f:1-.035f*((t-.8f)*5))
@@ -234,6 +259,7 @@ internal sealed partial class Actor
             // An overlapping dark lapel ends under the sash. Only the narrow
             // neckline lining remains visible above the point of the V.
             Vector3 Lapel(float u,float t){
+                float path=t;
                 float width=.061f*(u-.5f);
                 if(dusk){
                     // Tuck the inside fold under the visible diagonal at the V.
@@ -246,14 +272,17 @@ internal sealed partial class Actor
                     // Return the outer edge to the chest so the lapel has
                     // thickness in profile, even as the torso twists.
                     float outer=Mathf.Max(0,u-1);
-                    return new(s*(center+width),drop,depth+.022f*Mathf.Min(u,1)*(1-bend)+outer*.086f
+                    var foldPoint=new Vector3(s*(center+width),drop,depth+.022f*Mathf.Min(u,1)*(1-bend)+outer*.086f
                         -.006f*Mathf.Sin(Mathf.Pi*Mathf.Clamp(u,0,1)));
+                    return heroWardrobe6?WardrobeLapel(foldPoint,u,path,s):foldPoint;
                 }
                 float x=s*(.108f-.246f*t+width);
                 return new(x,.636f-.472f*t,-.211f+.041f*t*t+.16f*x*x-.007f*s);
             }
-            var collar=ClothGrid(8,32,(u,t)=>Lapel(dusk?u*1.6f:u,t));
-            Part(upper,Dye(baseColor.Lightened(i==0?.045f:.094f)),collar,default);
+            var collar=ClothGrid(heroWardrobe6?16:8,32,(u,t)=>Lapel(dusk?u*1.6f:u,t));
+            var collarPaint=Dye(baseColor.Lightened(i==0?.045f:.094f));
+            if(heroWardrobe6)collarPaint.SetShaderParameter("hero_wardrobe_detail",1);
+            Part(upper,collarPaint,collar,default);
 
             if(dusk){
                 // Exposed kosode, with a strip of contrasting lining along each fold.
@@ -322,15 +351,27 @@ internal sealed partial class Actor
             new(.121f,.237f,.18f),new(.067f,.251f,.187f),new(.058f,.241f,.18f)),default);
         var obiEnds=Silk(new Color("f6f3e8"),6);
         obiEnds.SetShaderParameter("piping",piping);
+        Material wrapPaint=linen;
+        if(heroWardrobe6){
+            obiEnds.SetShaderParameter("hero_wardrobe_detail",3);
+            if(linen is ShaderMaterial silk)wrapPaint=WardrobePaint(silk,3);
+        }
         foreach(int s in new[]{-1,1}){
             var wrap=ClothGrid(48,6,(u,t)=>{
                 float theta=u*Mathf.Tau;
                 float y=.124f+.065f*(.5f-t)+s*(.021f+.018f*Mathf.Sin(theta));
                 float radius=(.185f-y)*.167f+.005f*Mathf.Sin(Mathf.Pi*t)+s*.003f;
+                if(heroWardrobe6){
+                    // Raised linen selvedge and diagonal tension, no extra
+                    // wraps or alteration to the waist underneath.
+                    float edge=.0038f*(WardrobeBell((t-.12f)/.08f)+WardrobeBell((t-.87f)/.08f));
+                    float tension=.0028f*WardrobeBell((t-.48f-.17f*Mathf.Sin(theta+s*.4f))/.12f);
+                    radius+=edge+tension;
+                }
                 return new Vector3((.237f+radius)*Mathf.Sin(theta),y,
                     -(.178f+radius)*Mathf.Cos(theta));
             });
-            Part(upper,linen,wrap,default);
+            Part(upper,wrapPaint,wrap,default);
             // Angled ends sit on separate depth planes. Only the trailing
             // part is free to move, so the knot cannot detach in a turn.
             var ribbon=ClothGrid(10,24,(u,t)=>{
