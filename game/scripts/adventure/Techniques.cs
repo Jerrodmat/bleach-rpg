@@ -248,6 +248,9 @@ public partial class Expedition
             9 or 10 => new Color("ff675c"), _ => SpiritTone
         };
         bool signature=Form==1 && SchoolSignatures.Has(school?.Name);
+        // Reserve only the already-admitted Rewrite finale's existing
+        // ordinary cue until that same cast knows the actual Echo payoff.
+        bool deferBookRewriteAudio=target!=null&&Form==4&&id==12&&school?.Name=="Folded Page";
         // This admitted solo Pack Salvo already gathers its real contact
         // list synchronously in ApplyDamage. Defer only its existing
         // ordinary audio owner, without any timeline or damage change.
@@ -259,7 +262,7 @@ public partial class Expedition
             // A captured Antithesis attempt is already an admitted local
             // finale. Reserve its one normal cue until the existing same
             // synchronous accepted budget knows if the return succeeded.
-            bool factionCue=(id is 11 or 12) && (antithesis!=null||deferWolfPackAudio||PlayFactionCue(school?.Name,false,id==12));
+            bool factionCue=(id is 11 or 12) && (antithesis!=null||deferWolfPackAudio||deferBookRewriteAudio||PlayFactionCue(school?.Name,false,id==12));
             if(!factionCue)audio.Play(AnimeSfxKind.KidoChime,id==12?.78f:1.12f,-8);
         }
         if(target==null)AbilityEffect(id,body.Position,body.Position,0);
@@ -293,6 +296,12 @@ public partial class Expedition
                 else ClearSetup();
                 if(id==12 && school.Pattern==Pattern.Sting)recovery=.68f;
             }
+            // The actual existing bonus also selects the already-authored
+            // divergent-book visual below. No more cue than the ordinary
+            // cast owned; a failed Echo still uses the old exact sound.
+            if(deferBookRewriteAudio&&!(bonus>0&&audio.PlayBookRewrite(j.Attunement(j.Treasure)>=Journey.AttunementGoal))&&
+                !PlayFactionCue(school?.Name,false,true))
+                audio.Play(AnimeSfxKind.KidoChime,.78f,-8);
             bool radial=area==Area.Sweep || area==null && !shot;
             bool deferRimeHoldAudio=id==12&&Form==1&&school?.Name=="Rime Crown"&&Released&&
                 release.RimeComplete&&!Online&&!OnlineBusy&&!inDojo;

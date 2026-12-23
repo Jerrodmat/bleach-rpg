@@ -110,6 +110,9 @@ public partial class WorldArt
         }
     }
 
+    partial void SpringSeedForQa(int index,float height,string tone);
+    partial void SpringBlockForQa(Vector2I key,List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void HealingSpring()
     {
         Lot(-95,33);
@@ -117,12 +120,16 @@ public partial class WorldArt
         Hall(0,-16.9f,23,9.6f,1,false);
         // Stepping stones surround a spring fed by hollow bamboo pipes. The
         // first stone is just outside the five-meter interaction radius.
-        B(0,.22f,-8.74f,16,.44f,5.98f,Shale,true);
+        bool carved=SpringBasinArt.Enabled;
+        List<(float Height,string Tone)>? seeds=carved?new(19):null;
+        if(carved)Collider(new(lotX,.22f,lotZ-8.74f),new(16,.44f,5.98f));
+        else B(0,.22f,-8.74f,16,.44f,5.98f,Shale,true);
         SpringWater();
         for(int j=-9;j<=9;j++)
         {
             float x=j*.9f,y=.49f+townRoll.NextSingle()*.26f;
-            Piece(3,new(lotX+x,y*.5f,lotZ-5.82f),new(1.54f,y,1.35f),Tone(Shale,"71766e","638176"),
+            string tone=Tone(Shale,"71766e","638176");SpringSeedForQa(j+9,y,tone);seeds?.Add((y,tone));
+            if(!carved)Piece(3,new(lotX+x,y*.5f,lotZ-5.82f),new(1.54f,y,1.35f),tone,
                 new Basis(Vector3.Up,j*.39f));
             if(j%3==0) Crown(x,.63f,-5.87f,1.25f,.54f,.81f,"859c56");
         }
@@ -130,11 +137,14 @@ public partial class WorldArt
         {
             Standard(s*5.29f,5.59f,-10.42f,3.97f,leaf);
             B(s*5.29f,5.72f,-11.32f,.14f,.14f,2.1f,Beam);
-            B(s*7.84f,.42f,-8.78f,.54f,.84f,5.56f,Shale);
-            L(new(s*3.28f,.44f,-10.68f),new(s*3.28f,2.11f,-10.68f),.26f,bamboo);
-            L(new(s*3.28f,1.92f,-11.13f),new(s*3.28f,1.66f,-9.19f),.32f,bamboo);
-            L(new(s*3.28f,1.64f,-9.23f),new(s*3.28f,1.62f,-9.11f),.19f,Jet);
-            L(new(s*3.28f,.51f,-9.08f),new(s*3.28f,1.61f,-9.13f),.105f,"a5eae6");
+            if(!carved)
+            {
+                B(s*7.84f,.42f,-8.78f,.54f,.84f,5.56f,Shale);
+                L(new(s*3.28f,.44f,-10.68f),new(s*3.28f,2.11f,-10.68f),.26f,bamboo);
+                L(new(s*3.28f,1.92f,-11.13f),new(s*3.28f,1.66f,-9.19f),.32f,bamboo);
+                L(new(s*3.28f,1.64f,-9.23f),new(s*3.28f,1.62f,-9.11f),.19f,Jet);
+                L(new(s*3.28f,.51f,-9.08f),new(s*3.28f,1.61f,-9.13f),.105f,"a5eae6");
+            }
             StoneLamp(s*8.33f,-3.55f);
             StoneLamp(s*6.85f,10.92f);
             Sakura(s*11.75f,-6.87f,1.81f);
@@ -167,6 +177,7 @@ public partial class WorldArt
                 Crown(x,.89f,14.2f,1.31f,.67f,.97f,j%2==0?"b59bd9":"ffe5cd");
             }
         }
+        if(carved)SpringBasinArt.Mount(_solid,new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)),seeds!.ToArray());
         SpringGarden();
     }
 

@@ -43,6 +43,7 @@ public partial class WorldArt
         FinishGardenBeds();
         FinishStandards();
         PlantVerge(key);
+        SpringBlockForQa(key,_instances);
         Lot(0,0);
     }
 

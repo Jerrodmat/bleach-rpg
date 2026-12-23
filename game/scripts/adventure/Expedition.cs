@@ -295,6 +295,8 @@ public partial class Expedition : Node3D
     public override void _PhysicsProcess(double delta){
         if(hangingChime is WindChimeArt chime&&(panel!=null||duel||dojo!=null||j.Realm!=0||j.OpeningActive))
             chime.Silence();
+        if(railPanel!=null&&(panel!=null||duel||dojo!=null||j.Realm!=0||j.OpeningActive)&&
+            (nearSignal||autoPlatformPulse))CancelPlatformFieldPulse();
         if(j.Route==0 || dojo!=null)return;
         TickOnline((float)delta);
         if(TickDuelContest((float)delta))return;

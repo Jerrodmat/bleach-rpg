@@ -104,6 +104,24 @@ public partial class Expedition
         OnWatch(f)&&f.InvasionRole==RiftPhase.Quiet&&
         EnemyProgress.Role(f.WorldId)!=EnemyRole.None;
 
+    // An already committed ordinary cast survives removing Tab focus.
+    // Its actual live danger still owns immediate combat Shift, just as
+    // ordinary melee warnings do. Reuse the cast's existing cancellation
+    // and hit tests; safe fixed lanes and disengaged/covered casts do not
+    // turn harmless travel into combat. This grants no precision reward.
+    bool OrdinaryCommittedCastThreat(Foe f)
+    {
+        if(!FieldCastActor(f)||OnlineBusy||PartyJoined||PartyMembers.Count>1||
+            WarActive||RaidActive||ContractActive||Participating||f.Hp<=0||
+            f.CastUntil<=time||f.Stun>0||f.Vertical!=0||!Engaged(f))return false;
+        var guardian=Guardian;
+        if(guardian!=null&&f.A.Pos.DistanceSquaredTo(guardian.A.Pos)<16*16&&
+            (guardian.SignatureUntil!=0||guardian.Mind.Turns>0))return false;
+        var sensed=TrainingTarget(f);
+        if(f.A.Pos.DistanceTo(sensed)>21||!ClearTownPath(f.A.Pos,sensed))return false;
+        return f.HadoWarning==null||InHado(f,body.Position)&&ClearTownPath(f.HadoOrigin,body.Position);
+    }
+
     bool FieldCastAudioEligible(Foe foe)=>FieldCastActor(foe)&&!OnlineBusy&&
         !WarActive&&!RaidActive&&!ContractActive&&!Participating&&foe.Hp>0&&
         foe.A.MovementAudioForm==3&&!Friendly(foe)&&Engaged(foe)&&ClearTownPath(foe.A.Pos,body.Position);

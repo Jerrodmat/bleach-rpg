@@ -65,8 +65,17 @@ public partial class Expedition
 
     void PlatformSignal(Action back)
     {
-        audio.Play(AnimeSfxKind.KidoChime,1.15f,-9);
+        CancelPlatformFieldPulse();
         var list = Menu("Through the keepsake",Journey.Announcement+"\n\nThe number is missing. Your wrist jumps twice beneath the chime.");
+        // The replay belongs to this exact menu, not the paused field.
+        // Closing/replacing it or rebuilding the world cannot emit note two.
+        var owner=panel!;
+        PlayPlatformNote();
+        var pair=owner.CreateTween();
+        pair.TweenInterval(PlatformPulseProgress.SecondStart);
+        pair.TweenCallback(Callable.From(()=>{
+            if(IsInstanceValid(owner)&&!owner.IsQueuedForDeletion()&&panel==owner)PlayPlatformNote();
+        }));
         Button(list,"Back",back);
         Button(list,"Leave",Close);
     }

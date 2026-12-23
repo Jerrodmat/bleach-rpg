@@ -14,7 +14,22 @@ public partial class Expedition
     Node3D? platformTrace;
     PlatformStage paintedStage;
     bool paintedEnding, heardPlatform, nearSignal;
-    float firstPulse;
+    float firstPulse,autoPulseAt;
+    bool autoPlatformPulse;
+    readonly PlatformPulseProgress fieldPulse=new(),announcementPulse=new();
+
+    void PlayPlatformNote()=>audio.Play(AnimeSfxKind.KidoChime,1.15f,-9);
+
+    // Menus pause the solo world. Retire its pending audio owner before
+    // waiting in a menu or leaving the scene; a held Q starts a fresh pair.
+    void CancelPlatformFieldPulse()
+    {
+        nearSignal=autoPlatformPulse=false;
+        fieldPulse.Reset();announcementPulse.Reset();
+        if(!IsInstanceValid(railPanel))return;
+        panelLight.Visible=true;
+        railCaption.Text=paintedStage==PlatformStage.Blank?"01   /   Rail panel":"00   /   Platform zero";
+    }
     int nextPrint;
 
     static MeshInstance3D RailBox(Node3D parent,Vector3 at,Vector3 size,Material finish)
@@ -28,7 +43,7 @@ public partial class Expedition
     {
         railPanel = platformTrace = null;
         nextPrint = 0;
-        heardPlatform = nearSignal = false;
+        heardPlatform=false;CancelPlatformFieldPulse();
         if (j.Realm != 0 || j.Route != 4) return;
         railPanel = new Node3D { Name="PlatformZero",Position=PlatformSite,Visible=j.CanVisitPlatform };
         worldActors.AddChild(railPanel);
@@ -114,22 +129,38 @@ public partial class Expedition
         float gap = body.Position.DistanceSquaredTo(PlatformSite);
         railPanel.Visible = j.CanVisitPlatform && gap < 90*90;
         bool signal = j.SecondAnswer(0) && j.PlatformLeadReady && j.Platform == PlatformStage.Blank;
-        if (signal && !heardPlatform && panel == null && !MovementCombat && messageTime <= 0)
-        {
-            heardPlatform = true;
-            audio.Play(AnimeSfxKind.KidoChime,1.15f,-9);
-            Notify(Journey.Announcement);
-        }
-        if (!railPanel.Visible) return;
-        bool sensing = signal && gap < 14*14 && panel == null && Input.IsKeyPressed(Key.Q);
+        bool sensing = signal && railPanel.Visible && gap < 14*14 && panel == null && Input.IsKeyPressed(Key.Q);
         if (sensing && !nearSignal)
         {
-            firstPulse = time;
-            audio.Play(AnimeSfxKind.KidoChime,1.15f,-9);
+            firstPulse=time;fieldPulse.Reset();
+            // Explicit Q takes ownership from an unfinished ambient pair.
+            autoPlatformPulse=false;announcementPulse.Reset();
         }
-        nearSignal = sensing;
-        float beat = (time-firstPulse)%1.8f;
-        panelLight.Visible = !sensing || beat < .17f || beat is >= .35f and < .52f;
+        else if(!sensing&&nearSignal)fieldPulse.Reset();
+        nearSignal=sensing;
+        if (signal && !heardPlatform && panel == null && !MovementCombat && messageTime <= 0)
+        {
+            heardPlatform=true;
+            Notify(Journey.Announcement);
+            if(!sensing)
+            {
+                autoPulseAt=time;autoPlatformPulse=true;announcementPulse.Reset();
+            }
+        }
+        if(autoPlatformPulse)
+        {
+            float age=time-autoPulseAt;
+            if(!signal||panel!=null||MovementCombat||age>=PlatformPulseProgress.SecondEnd)
+                autoPlatformPulse=false;
+            else if(announcementPulse.Observe(age,false,out _))PlayPlatformNote();
+        }
+        if (!railPanel.Visible) return;
+        if(sensing)
+        {
+            if(fieldPulse.Observe(time-firstPulse,true,out bool lit))PlayPlatformNote();
+            panelLight.Visible=lit;
+        }
+        else panelLight.Visible=true;
         railCaption.Text = sensing ? "·  ·    Two short pulses" :
             paintedStage == PlatformStage.Blank ? "01   /   Rail panel" : "00   /   Platform zero";
         if (paintedStage == PlatformStage.Blank || panel != null) return;

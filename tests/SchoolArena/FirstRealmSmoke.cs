@@ -845,6 +845,8 @@ public partial class Expedition
             Check(flag!=null&&int.TryParse(flag[8..],out route)&&route is >=1 and <=5,"use --route=1..5");
             bool early=args.Contains("--opening-only");
             bool firstGuidance=args.Contains("--first-release-guidance");
+            bool platformPulses=args.Contains("--platform-pulses");
+            if(platformPulses)Check(route==4&&!args.Contains("--resume-campaign"),"platform pulses use fresh Fullbringer power opening");
             if(firstGuidance)Check(route is 2 or 3&&!args.Contains("--resume-campaign"),"first-release guidance uses fresh Quincy/Hollow opening");
             if(args.Contains("--resume-campaign"))
             {
@@ -873,8 +875,9 @@ public partial class Expedition
             await Fight(first,()=>j.Opening==OpeningStep.Echo,1800);
             stage="echo choice";
             await InReach(OpeningTarget,"opening relic");Tap(Key.E);await Wait(4);
-            Click(j.SceneAt(0).First);await Wait(5);
+            Click(platformPulses?j.SceneAt(0).Second:j.SceneAt(0).First);await Wait(5);
             Check(j.Opening==OpeningStep.Ambush&&j.Awakened,"actual choice awakening");
+            if(platformPulses)Check(j.SecondAnswer(0),"actual opening Power choice selected");
             stage="opening ambush";
             var ambush=foes[^1];await AimAt(ambush,2.1f,"opening ambush");
             await Fight(ambush,()=>j.Opening==OpeningStep.Crossing,2400);
@@ -1035,6 +1038,118 @@ public partial class Expedition
             }
             Check(j.ReleaseUnlocked,"first release earned with real actions");
             Log("FIRST RELEASE EARNED");
+            if(platformPulses)
+            {
+                stage="actual Fullbring power, earn real bracelet attunement";
+                Check(j.SecondAnswer(0)&&j.Treasure==Keepsake.Bracelet&&j.Route==4&&j.StoryChapter==2,"actual Power branch and default bracelet");
+                while(!j.StoryMastery)
+                {
+                    int before=j.Attunement(Keepsake.Bracelet);
+                    await Until(()=>CanCast(2)&&recovery<=0&&pending==null,380,"actual Pulse Reel ready");
+                    var f=LivePatrol();
+                    await AimAt(f,2.5f,"live Power bracelet proof");Tap(Key.Key2);await Wait(35);
+                    Check(j.Attunement(Keepsake.Bracelet)==before+1,"actual accepted Pulse Reel increments bracelet attunement");
+                }
+                Check(j.PlatformLeadReady&&j.PlatformPending&&j.Platform==PlatformStage.Blank&&j.Errands[0]==0,
+                    "actual original Power route qualifies without Aya shortcut");
+                await InReach(mentorPos,"safe for two-note announcement");
+
+                // Read the actual existing eight-player PCM ownership order,
+                // with no mock audio system or production instrumentation.
+                var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+                var order=(ulong[])audio.GetType().GetField("_voiceOrder",flags)!.GetValue(audio)!;
+                var streams=(System.Collections.Generic.Dictionary<BleachRpg.GodotGame.Audio.AnimeSfxKind,AudioStreamWav>)
+                    audio.GetType().GetField("_streams",flags)!.GetValue(audio)!;
+                var chime=streams[BleachRpg.GodotGame.Audio.AnimeSfxKind.KidoChime];
+                var pool=audio.GetChildren().OfType<AudioStreamPlayer>().ToArray();
+                Check(pool.Length==order.Length&&chime.Data.Length>0&&chime.Format==AudioStreamWav.FormatEnum.Format16Bits,
+                    "actual existing baked PCM and pool");
+                ulong cursor=order.Max();
+                void ClearNotes()
+                {
+                    foreach(var p in pool){p.Stop();p.Stream=null;}
+                    cursor=order.Max();
+                }
+                int Notes()
+                {
+                    int count=Enumerable.Range(0,order.Length).Count(i=>order[i]>cursor&&
+                        pool[i].Stream==chime&&Mathf.Abs(pool[i].PitchScale-1.15f)<.001f);
+                    cursor=order.Max();return count;
+                }
+                void Note(int expected,string label)=>Check(Notes()==expected,"actual PCM owner count "+label);
+                ClearNotes();
+                stage="actual once-only keepsake announcement";
+                await Until(()=>heardPlatform&&autoPlatformPulse,600,"actual ambient note begins after safe mastery");
+                Note(1,"announcement first onset");
+                float ambient=autoPulseAt;
+                await Until(()=>time-ambient>=.30f,45,"actual first pause");Note(0,"no premature announcement second");
+                await Until(()=>time-ambient>=.37f,25,"actual second onset");
+                Note(1,"announcement second onset");
+                await Until(()=>!autoPlatformPulse,30,"announcement sequence ends");await Wait(45);
+                Note(0,"announcement does not repeat");
+
+                stage="actual physical Q note windows";
+                await InReach(PlatformSite,"power panel");ClearNotes();
+                Check(AtPlatform&&Prompt()=="E Inspect the rail panel","actual Power receiver arrival");
+                KeyState(Key.Q,true);
+                await Until(()=>nearSignal&&panelLight.Visible,12,"actual first Q flash");
+                Note(1,"first Q flash audio");float began=firstPulse;
+                await Until(()=>!panelLight.Visible,25,"actual first dark interval");
+                Check(time-began>=.16f&&time-began<.25f,"actual first dark edge at "+(time-began));
+                Note(0,"first dark silence");
+                await Until(()=>panelLight.Visible,30,"actual second Q flash");
+                Check(time-began>=.34f&&time-began<.43f,"actual second bright edge at "+(time-began));
+                Note(1,"second Q flash audio");
+                await Until(()=>!panelLight.Visible,25,"actual second dark interval");Note(0,"second dark silence");
+                await Until(()=>panelLight.Visible,100,"actual repeat first Q flash");
+                Check(time-began>=1.79f&&time-began<1.90f,"actual repeated pair timer");
+                Note(1,"repeat first onset");
+                KeyState(Key.Q,false);await Wait(45);
+                Check(!nearSignal&&panelLight.Visible,"actual Q release restores idle panel");
+                Note(0,"Q release cancels second note");
+
+                // The in-world Q owner must be retired when the solo
+                // menu pauses physics, even if Q remains held.
+                ClearNotes();KeyState(Key.Q,true);
+                await Until(()=>nearSignal&&panelLight.Visible,12,"new explicit Q");
+                Note(1,"fresh Q first onset");
+                Tap(Key.E);await Wait(5);Check(panel!=null&&!nearSignal,"actual receiver menu cancels field cue");
+                KeyState(Key.Q,false);await Wait(45);Note(0,"no field ghost while menu open");
+                var archive=File.ReadAllBytes(characterPath!);
+                int xp=j.Xp,coins=j.Coins;
+
+                stage="actual receiver replay";
+                ClearNotes();Click("Replay the announcement");await Wait(3);
+                Note(1,"replay first note");
+                await Wait(10);Note(0,"replay first gap");
+                await Wait(14);Note(1,"replay second note");
+                await Wait(36);Note(0,"replay does not repeat");
+                Click("Back");await Wait(4);
+                ClearNotes();Click("Replay the announcement");await Wait(3);Note(1,"canceled replay first");
+                Click("Back");await Wait(45);Note(0,"closed replay no ghost second");
+                Check(j.Platform==PlatformStage.Blank&&archive.SequenceEqual(File.ReadAllBytes(characterPath!)),
+                    "actual listening/replay never saves or grants proof");
+                Click("—  ·");await Wait(4);
+                Check(j.Platform==PlatformStage.Blank&&j.PlatformPending,"actual wrong long-short signal still rejected");
+                Click("·  ·");await Wait(4);
+                Check(j.Platform==PlatformStage.Found&&j.PlatformPending,"actual original short-short answer reveals Platform Zero");
+                Click("Four pulls.");await Wait(4);Click("Send four pulls");await Wait(4);
+                var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
+                Check(j.Platform==PlatformStage.Joke&&!j.PlatformPending&&receipt.Platform==PlatformStage.Joke&&
+                    j.Xp==xp&&j.Coins==coins&&receipt.Xp==xp&&receipt.Coins==coins,
+                    "actual unchanged permanent Neri memory and no extra reward");
+                GD.Print("PLATFORM PULSES PASS actual Power/bracelet live proof; auto pair, field Q light/audio pair and repeat, release/menu suppression, replay and cancellation, wrong/accepted answer and saved Neri branch");
+                Close();await Wait(30);
+                SetPhysicsProcess(false);
+                await ToSignal(GetTree().CreateTimer(1.1),SceneTreeTimer.SignalName.Timeout);
+                foreach(var voice in pool){voice.Stop();voice.Stream=null;}
+                ulong retiredAt=Time.GetTicksMsec();int retiredFrames=0;
+                do{await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);retiredFrames++;}
+                while(retiredFrames<4||Time.GetTicksMsec()-retiredAt<250);
+                audio.QueueFree();await Wait(6);
+                Check(!GodotObject.IsInstanceValid(audio),"actual isolated audio pool retired");
+                GetTree().Quit();return;
+            }
             if(early||firstGuidance){GD.Print($"FIRST REALM OPENING-ONLY COMPLETE route={route}");GetTree().Quit();return;}
 
             stage="Aya request and pickup";

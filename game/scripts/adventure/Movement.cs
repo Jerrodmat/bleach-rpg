@@ -13,7 +13,7 @@ public partial class Expedition
     bool CommittedToCombat => duel || focus != null || time < combatUntil || CanPursue ||
         recovery > 0 || guard || flow.ChainUntil > time || InsideRaid(body.Position);
     bool MovementCombat => CommittedToCombat || foes.Exists(f => f.Windup > 0 && f.Hp > 0 && InsideAttack(f) ||
-        RiftCeroThreat(f)||WardenFinalLatticeThreat(f));
+        RiftCeroThreat(f)||WardenFinalLatticeThreat(f)||OrdinaryCommittedCastThreat(f));
     bool TravelStep => Form != 0 && !MovementCombat;
 
     void ResetMovement()
