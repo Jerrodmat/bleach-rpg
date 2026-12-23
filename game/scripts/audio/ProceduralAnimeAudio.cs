@@ -39,6 +39,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
     AudioStreamWav? _benihimeRestructure;
+    readonly AudioStreamWav?[] _shinsoStroke=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _bookRewrite=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _antithesisExchange=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _nozarashiCleaverFinale=new AudioStreamWav?[2];
@@ -223,6 +224,18 @@ public partial class ProceduralAnimeAudio : Node
                 InkHakkaIcePcm.Decode(),
                 _signatureStreams[new(InkSoundSynth.Voice.Frost,false,false,false,0)].Data)
         };
+        // Four exact Shinsō/Kamishini steel timing resources, ordinary voice.
+        for(int i=0;i<_shinsoStroke.Length;i++)
+        {
+            bool peak=(i&1)!=0,finisher=i>=2;
+            _shinsoStroke[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkShinsoStrokeCue.Compose(
+                    _signatureStreams[new(InkSoundSynth.Voice.Needle,peak,false,finisher,0)].Data,
+                    _streams[AnimeSfxKind.SwordSlash].Data,peak,finisher)
+            };
+        }
         // Four distinct authored water finals; original V3 and other water
         // family cues remain immutable. Prewarm at scene load only.
         for(int i=0;i<_harribelWaterFinale.Length;i++)
@@ -641,6 +654,13 @@ public partial class ProceduralAnimeAudio : Node
         var stream=demi?_nightDemiFinale:_nightJujisho;
         if(_pool.Count==0||stream==null)return false;
         PlayStream(stream,demi?.94f:1f,demi?-8f:-5f);
+        return true;
+    }
+
+    internal bool PlayShinsoStroke(bool peak,bool finisher)
+    {
+        if(_pool.Count==0||_shinsoStroke[(finisher?2:0)+(peak?1:0)] is not {} clip)return false;
+        PlayStream(clip,1f,finisher?-5f:-7f);
         return true;
     }
 

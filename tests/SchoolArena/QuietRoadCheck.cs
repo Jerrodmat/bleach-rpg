@@ -22,6 +22,8 @@ public partial class Expedition
     {
         bool lure=OS.GetCmdlineUserArgs().Contains("--lure"),walking=false;
         string stage="start";
+        bool reroute=OS.GetCmdlineUserArgs().Contains("--alternate-road");
+        bool baseline=OS.GetCmdlineUserArgs().Contains("--alternate-road-baseline");
         static void Need(bool pass,string why){if(!pass)throw new InvalidOperationException(why);}
         static void KeyState(Key key,bool pressed)=>Input.ParseInputEvent(new InputEventKey{Keycode=key,Pressed=pressed});
         static void Tap(Key key){KeyState(key,true);KeyState(key,false);}
@@ -51,6 +53,35 @@ public partial class Expedition
                 .Where(b=>b.IsVisibleInTree()&&!b.Disabled&&b.Text.StartsWith(text,StringComparison.Ordinal)).ToArray();
             Need(choices.Length==1,"actual single button "+text);
             choices[0].EmitSignal(Godot.Button.SignalName.Pressed);
+        }
+        bool HasButton(string prefix)=>panel!=null&&panel.FindChildren("*","Button",true,false).OfType<Button>()
+            .Any(b=>b.IsVisibleInTree()&&!b.Disabled&&b.Text.StartsWith(prefix,StringComparison.Ordinal));
+        async Task WoundAndWithdraw(Foe f,QuietRoadRoute route)
+        {
+            // Navigation-only placement near the authored road patrol;
+            // no health, foe transform, timer, target, or receipt is injected.
+            Approach(f.A.Pos+Vector3.Back*5,"ordinary patrol approach for an accidental wound");
+            await Wait(6);
+            for(int n=0;n<90&&Flat(body.Position-f.A.Pos).Length()>2.5f;n++)
+            {Turn(f.A.Pos);Walk(true);await Wait(1);}
+            Walk(false);Turn(f.A.Pos);await Wait(2);
+            int hp=f.Hp;
+            Need(hp==f.Max&&f.Max>0&&!Friendly(f)&&ClearTownPath(body.Position,f.A.Pos),
+                "actual live full-health hostile prior to accidental contact");
+            _UnhandledInput(new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true});
+            Need(pending!=null&&pending.Target==f&&!pending.Counter,"actual admitted LMB targets selected watcher");
+            await Until(()=>f.Hp<hp,90,"actual accepted ordinary LMB wounds watcher");
+            Need(f.Hp>0&&f.Hp<f.Max,"real wound without kill");
+            int woundedHp=f.Hp;
+            // Walk away from the real pursuit; never reset the living foe.
+            for(int n=0;n<600&&(Engaged(f)||MovementCombat||!CanReadHere);n++)
+            {
+                var away=(Flat(body.Position-f.A.Pos)+Vector3.Back*7).Normalized();
+                yaw=Facing(away);Walk(true);if(n%60==0)Tap(Key.Shift);await Wait(1);
+            }
+            Walk(false);await Wait(12);
+            Need(!Engaged(f)&&CanReadHere&&f.Hp==woundedHp,"real retreat does not heal the wounded watcher");
+            GD.Print($"QUIET ROAD ACTUAL WOUND road={route.WorldId} HP={hp}->{woundedHp}; ordinary disengagement");
         }
         async Task TalkNima()
         {
@@ -84,6 +115,43 @@ public partial class Expedition
             var route=QuietRoute;
             Need(f.WorldId==route.WorldId&&f.Home.IsEqualApprox(QuietPoint(route.Home))&&
                 f.Hp==f.Max&&!Friendly(f),"actual fresh hostile ordinary road patrol");
+            Foe? oldWatcher=null;int oldWatcherHp=0;
+            if(reroute||baseline)
+            {
+                stage="wounded road cannot start after an ordinary retry";
+                var alternate=foes.Single(x=>x.WorldId==(f.WorldId==1?2:1));
+                Need(alternate.Hp==alternate.Max&&!Friendly(alternate)&&!HasFieldActivity,
+                    "actual untouched alternate ordinary road");
+                await WoundAndWithdraw(f,route);
+                oldWatcher=f;oldWatcherHp=f.Hp;
+                // A normal re-selection still means retry the same patrol.
+                await TalkNima();Click(lure?"Diversion · Burst":"Silent passage · Suppress");await Wait(6);
+                Need(quietRoadPatrol==f&&f.Hp==oldWatcherHp&&alternate.Hp==alternate.Max&&
+                    quietRoadRun==null&&townPin?.Point==QuietPoint(route.Start)&&j.Coins==coins&&
+                    primary==(j.Cleared,j.StoryChapter,j.Kills),"normal retry preserves wounded road and no reward");
+                Approach(QuietPoint(route.Start-route.Outward*4),"wounded road start approach");await Wait(8);
+                await WalkTo(QuietPoint(route.Start),.45f);
+                Need(!QuietRoadPrompt().StartsWith("E Begin")&&f.Hp==oldWatcherHp,"wounded road cannot earn nonlethal proof");
+                Tap(Key.E);await Wait(4);
+                Need(quietRoadRun==null&&j.QuietRoadAccepted&&j.Coins==coins,"actual E refuses wounded patrol");
+                await TalkNima();
+                if(baseline)
+                {
+                    Need(!HasButton("Keep your choice · Use the other"),"baseline has no alternate despite living untouched road");
+                    GD.Print("QUIET ROAD BASELINE RETRY BLOCKED real wounded watcher, untouched alternative, no alternate action");
+                    GetTree().Quit();return;
+                }
+                stage="explicit other road at Nima";
+                Need(HasButton("Keep your choice · Use the other"),"actual Nima alternative");
+                Click("Keep your choice · Use the other");await Wait(8);
+                f=quietRoadPatrol??throw new InvalidOperationException("alternate road absent");route=QuietRoute;
+                Need(f==alternate&&f.Hp==f.Max&&!Friendly(f)&&quietRoadRun==null&&
+                    oldWatcher.Hp==oldWatcherHp&&townPin?.Point==QuietPoint(route.Start)&&
+                    j.QuietRoad==(lure?QuietRoadStage.Lure:QuietRoadStage.Stealth)&&
+                    primary==(j.Cleared,j.StoryChapter,j.Kills)&&j.Coins==coins,
+                    "actual alternate choice retains mode and no heal/kill/reward");
+                GD.Print($"QUIET ROAD SWITCHED road={oldWatcher.WorldId}->{f.WorldId}, old HP={oldWatcherHp}, fresh HP={f.Hp}");
+            }
             stage="starting ring";
             Approach(QuietPoint(route.Start-route.Outward*4),"road approach, before start");await Wait(10);
             await WalkTo(QuietPoint(route.Start),.45f);
@@ -147,6 +215,8 @@ public partial class Expedition
                 GD.Print("QUIET ROAD ACTUAL LURE burst="+burstAt+" patrol="+f.A.Pos+" player="+body.Position);
             }
             Need(primary==(j.Cleared,j.StoryChapter,j.Kills)&&j.Coins==coins,"proof is not a hunt or premature reward");
+            if(oldWatcher!=null)Need(oldWatcher.Hp==oldWatcherHp&&f.Hp==patrolHp,
+                "original wounded watcher and new live watcher unchanged by actual passage");
             // Leave the genuine patrol before staging the long road return.
             stage="withdraw without killing";
             for(int k=0;k<600&&(Engaged(f)||MovementCombat||!CanReadHere);k++)
@@ -163,6 +233,8 @@ public partial class Expedition
             Need(j.QuietRoad==(lure?QuietRoadStage.LureComplete:QuietRoadStage.StealthComplete)&&
                 j.Coins==coins+30&&primary==(j.Cleared,j.StoryChapter,j.Kills)&&quietRoadEcho is {Visible:true},
                 "actual one-time reward and distinct persistent echo");
+            if(oldWatcher!=null)Need(oldWatcher.Hp==oldWatcherHp&&f.Hp==patrolHp,
+                "neither actual watcher was healed or killed by alternate route claim");
             Click("Return to field");await Wait(4);
             var tag=quietRoadEcho!.GetNode<Label3D>("EchoTag");
             Need(tag.Text==(lure?"◆ A borrowed voice":"◆ A silent passage"),"actual branch-specific world memory");

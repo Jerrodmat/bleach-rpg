@@ -116,6 +116,14 @@ public partial class Expedition
             // ordinary Twin/Shikai, classic Bankai and all attacks remain.
             if(id==0 && school.Name=="Night Arc" && Released && !Online && !OnlineBusy && !inDojo &&
                 audio.PlayNightArcFusion(this.release.DemiActive,this.release.ReforgedBankai))return;
+            // Real released Shinsō stroke only. CastTechnique has already
+            // passed the existing target/resource/opening gates. The visual
+            // extends AND retracts once; its one existing cue does the same.
+            // An unreleased opener and the legacy segmented comparator keep
+            // the original generic Needle family.
+            if(Released && id is 11 or 12 && school.Name=="Viper Reed" &&
+                ShinsoBladeArt.Enabled && from.DistanceSquaredTo(to)>.01f &&
+                audio.PlayShinsoStroke(bankai,id==12))return;
             // Zanka no Tachi's actual accepted second V has the quiet,
             // condensed charred blade, not the same expanding Shikai roar.
             if(id==0 && bankai && school.Name=="Ember Compass" && audio.PlayZankaActivation())return;

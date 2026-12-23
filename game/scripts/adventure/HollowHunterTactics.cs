@@ -29,7 +29,9 @@ public partial class Expedition
         if(gap is <3.25f or >4.65f || Mathf.Abs(height)>.45f)return false;
         var origin=f.A.Pos;
         var landing=Flat(sensed)+Vector3.Up*origin.Y;
-        if(!ClearTownPath(origin,landing))return false;
+        // The low committed rush is physical movement, not just aim. A
+        // chest-clear lane can still run into a dune or a low collider.
+        if(!ClearPhysicalMovementSegment(origin,landing))return false;
         foreach(var other in foes)
         {
             if(other==f || other.Hp<=0 || other.Windup<=0)continue;
@@ -68,7 +70,9 @@ public partial class Expedition
         // The committed disc remains fixed throughout the low dash.
         float t=Mathf.Clamp(1-f.Windup/.28f,0,1);
         var next=f.HunterTakeoff.Lerp(f.HunterLanding,Mathf.SmoothStep(0,1,t));
-        if(!ClearTownPath(a.Pos,next))
+        // Check the actual swept displacement even on the final fractional
+        // segments. Keep the original sight/attack predicates above.
+        if(!ClearPhysicalMovementSegment(a.Pos,next))
         {
             ClearWarning(f);f.Delay=rest;return;
         }

@@ -132,8 +132,26 @@ public partial class WorldArt
         Collider(new(lotX+x,y+1.1f,lotZ+z),new(.79f,2.2f,.79f));
     }
 
+    // QA-only comparison of the exact source batch around each torii.
+    partial void ShrineGateSubmittedForQa(float y, float z, float k, List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void ShrineGate(float y,float z,float k)
     {
+        if(WestShrineToriiArt.Enabled)
+        {
+            // Identical old post and crossbeam shape positions, sizes and
+            // submission order. Only rendering changes; preserve plaques.
+            for(int s=-1;s<=1;s+=2)
+                Collider(new(lotX+3.5f*s*k,y+3.2f*k,lotZ+z),new(.76f*k,6.4f*k,.76f*k));
+            Collider(new(lotX,y+6.41f*k,lotZ+z),new(6.25f*k,.48f*k,.85f*k));
+            Collider(new(lotX,y+5.2f*k,lotZ+z),new(9.4f*k,.34f*k,.45f*k));
+            B(0,y+5.79f*k,z,1.1f*k,1.39f*k,.76f*k,Gold);
+            B(0,y+5.79f*k,z,.9f*k,1.22f*k,.8f*k,Ink);
+            WestShrineToriiArt.Mount(_solid,new Transform3D(_district*Basis.FromScale(Vector3.One*k),
+                _district*new Vector3(lotX,y,lotZ+z)),y>0);
+            ShrineGateSubmittedForQa(y,z,k,_instances);
+            return;
+        }
         for(int s=-1; s<=1; s+=2)
         {
             float x=3.5f*s*k;
@@ -161,6 +179,7 @@ public partial class WorldArt
             B(i*k,h-.22f*k,z,.22f*k,.46f*k,.04f,Plaster);
             B((i-.12f)*k,h-.56f*k,z,.22f*k,.29f*k,.04f,Plaster);
         }
+        ShrineGateSubmittedForQa(y,z,k,_instances);
     }
 
     private void PrayerHall()

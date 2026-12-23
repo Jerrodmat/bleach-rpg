@@ -76,6 +76,16 @@ public partial class Expedition
             .OrderBy(f=>QuietFresh(f)?0:1).ThenBy(f=>f.A.Pos.DistanceSquaredTo(body.Position)).FirstOrDefault();
     }
 
+    // A wounded living watcher's health does not regenerate on an ordinary
+    // retreat. Keep the current choice on normal retries; Nima can explicitly
+    // direct the player to the other intact, quiet hostile road instead.
+    bool QuietWatcherWounded=>quietRoadPatrol is {} f&&QuietPatrol(f)&&f.Hp>0&&f.Hp<f.Max;
+    Foe? QuietAlternateRoad()=>quietRoadRun==null&&QuietWatcherWounded?
+        foes.FirstOrDefault(f=>f!=quietRoadPatrol&&QuietFresh(f)&&!Engaged(f)):null;
+    string QuietWoundedHint()=>QuietAlternateRoad()!=null?
+        "Watcher wounded · Return to Nima for the other road":
+        "Watcher wounded · Leave and return to Hueco Mundo";
+
     void RefreshQuietRoad()
     {
         if(!IsInstanceValid(quietRoadStart))return;
@@ -147,6 +157,8 @@ public partial class Expedition
                 "Diversion: start at the same ring; press R once and approach the patrol from the inner side. Press R again within 6 m to stagger it with your pressure, not your sword. Retreat to the amber ring and let the live, unhurt patrol follow you away from the passage.\n\n"+
                 "The little echo travels with a silent walker, or waits on the outer flank while a diversion draws the watcher inward. Return here once for 75 XP and 30 coins. You can retry or change your choice."
         };
+        if(j.QuietRoadAccepted&&QuietWatcherWounded)
+            text+="\n\n"+QuietWoundedHint()+". No killing blow is needed.";
         var page=Menu("Nima   /   "+QuietRoadTitle,text);
         if(j.QuietRoadProven)
             Button(page,"Bring the echo to the well · 75 XP / 30 coins",()=>{
@@ -168,6 +180,17 @@ public partial class Expedition
             }
             Button(page,"Silent passage · Suppress and slip past",()=>Choose(QuietRoadStage.Stealth));
             Button(page,"Diversion · Burst and draw it away",()=>Choose(QuietRoadStage.Lure));
+            if(j.QuietRoadAccepted&&QuietAlternateRoad() is {} alternate)
+            {
+                string road=alternate.WorldId==1?"west":"east";
+                Button(page,"Keep your choice · Use the other "+road+" road",()=>{
+                    if(!QuietRoadQuiet||NearFieldSite()!=2||!j.QuietRoadAccepted||
+                        QuietAlternateRoad()!=alternate){Close();return;}
+                    quietRoadPatrol=alternate;
+                    RefreshQuietRoad();
+                    SetTownPin("Quiet Road · Start",QuietPoint(QuietRoute.Start));
+                });
+            }
         }
         Button(page,"Return to field",Close);
     }
@@ -176,6 +199,7 @@ public partial class Expedition
     {
         if(!QuietRoadLive||!j.QuietRoadAccepted||!QuietRoute.Valid||!QuietRoute.NearStart(QuietValue(body.Position)))return "";
         if(quietRoadRun!=null)return "E Reset the Quiet Road";
+        if(QuietWatcherWounded)return QuietWoundedHint();
         if(quietRoadPatrol==null||!QuietFresh(quietRoadPatrol)||Engaged(quietRoadPatrol)||!QuietRoadQuiet)
             return "Quiet Road · Wait for a fresh, quiet patrol";
         return "E Begin "+(j.QuietRoad==QuietRoadStage.Stealth?"silent passage":"diversion");
@@ -185,7 +209,7 @@ public partial class Expedition
         if(QuietRoadPrompt().Length==0)return false;
         if(quietRoadRun!=null){FailQuietRoad("Passage reset · Begin again at the ring");return true;}
         if(!QuietRoadQuiet||quietRoadPatrol==null||!QuietFresh(quietRoadPatrol)||Engaged(quietRoadPatrol)||!body.IsOnFloor())
-        {Notify("Wait for the live patrol to settle");return true;}
+        {Notify(QuietWatcherWounded?QuietWoundedHint():"Wait for the live patrol to settle");return true;}
         quietRoadRun=new(j.QuietRoad,QuietRoute,time,life);
         Notify("R · Suppress before leaving the starting ring");
         return true;
@@ -267,7 +291,8 @@ public partial class Expedition
             body.Position.DistanceSquaredTo(QuietPoint(QuietRoute.Home))>30*30)return;
         hud.Zone=QuietRoadTitle;
         hud.FieldNotice=quietRoadRun switch{
-            null=>quietRoadPatrol!=null&&QuietFresh(quietRoadPatrol)?"E at the gold starting ring":"Let the road patrol recover",
+            null=>QuietWatcherWounded?QuietWoundedHint():
+                quietRoadPatrol!=null&&QuietFresh(quietRoadPatrol)?"E at the gold starting ring":"Let the road patrol recover",
             {Started:false}=>"R · Suppress at the starting ring",
             {Mode:QuietRoadStage.Stealth,Witnessed:false}=>$"Pass near the living patrol · Hidden {reiatsu.Hidden:0.0}s",
             {Mode:QuietRoadStage.Stealth}=>$"Reach the mint ring · Hidden {reiatsu.Hidden:0.0}s",
