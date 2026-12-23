@@ -75,6 +75,8 @@ public partial class WorldArt
         NochesTower(179*s,-110,9.3f,42);
     }
 
+    partial void TerraceSubmittedForQa(List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void NochesTerrace()
     {
         // On the far side of the court the stairways rise from the sand
@@ -82,16 +84,21 @@ public partial class WorldArt
         const float pitchRun=18, rise=8;
         float angle=-Mathf.Atan2(rise,pitchRun);
         var slope=new Basis(Vector3.Right,angle);
+        bool sculpt=NochesTerraceArt.Enabled;
         for(int s=-1;s<=1;s+=2)
         {
             float x=s*26;
-            Box(s*33,4,-208,40,8,16,HmIvory,true);
-            Box(s*33,6.7f,-208,40.2f,.52f,16.2f,HmVoid);
-            Box(s*33,7.95f,-208,40.3f,.12f,16.26f,HmIce);
+            if(sculpt)Collider(new(s*33,4,-208),new(40,8,16));
+            else
+            {
+                Box(s*33,4,-208,40,8,16,HmIvory,true);
+                Box(s*33,6.7f,-208,40.2f,.52f,16.2f,HmVoid);
+                Box(s*33,7.95f,-208,40.3f,.12f,16.26f,HmIce);
+            }
             _solid.AddChild(new CollisionShape3D {
                 Shape=new BoxShape3D{Size=new(9,.26f,Mathf.Sqrt(pitchRun*pitchRun+rise*rise))},
                 Transform=new(slope,new Vector3(x,4,-225)-slope.Y*.13f)});
-            for(int i=0;i<36;i++)
+            if(!sculpt)for(int i=0;i<36;i++)
             {
                 float h=rise*(i+.5f)/36;
                 Box(x,h*.5f,-233.75f+.5f*i,9,h,.5f,i%6==0?HmIce:HmIvory);
@@ -100,11 +107,15 @@ public partial class WorldArt
             {
                 float px=(17+j*10)*s;
                 float height=j*2+8;
-                Box(px,8+height*.5f,-202,1.3f,height,2,HmIvory,true);
+                if(sculpt)Collider(new(px,8+height*.5f,-202),new(1.3f,height,2));
+                else Box(px,8+height*.5f,-202,1.3f,height,2,HmIvory,true);
                 GlowBox(px,7.5f+height,-202,1.36f,.44f,2.09f,HmLight);
             }
             NochesTower(54*s,-229,6,23);
         }
+        if(sculpt)NochesTerraceArt.Mount(_solid,HuecoBoneArt?HuecoBoneStone():new StandardMaterial3D{
+            VertexColorUseAsAlbedo=true,Roughness=.89f},HmIvory,HmIce,HmDusk,HmVoid);
+        TerraceSubmittedForQa(_instances);
     }
 
     private void NochesWall(float x,float z,float width,float h)

@@ -44,6 +44,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _nozarashiCleaverFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _arroganteDecayFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _wolfPackFinale=new AudioStreamWav?[2];
+    readonly AudioStreamWav?[] _desgarronFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
     AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
@@ -234,6 +235,15 @@ public partial class ProceduralAnimeAudio : Node
                     i>=2,peak)
             };
         }
+        // Existing single admitted Pantera finale carries its original
+        // overlapping blade-edge wash; all other Claw family stays pinned.
+        for(int i=0;i<_desgarronFinale.Length;i++)
+            _desgarronFinale[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkDesgarronCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.ArrancarClaw,i!=0,false,true,0)].Data,
+                    _streams[AnimeSfxKind.SwordSlash].Data,i!=0)
+            };
         for(int i=0;i<_arroganteDecayFinale.Length;i++)
             _arroganteDecayFinale[i]=new AudioStreamWav
             {
@@ -748,6 +758,16 @@ public partial class ProceduralAnimeAudio : Node
             _harribelWaterFinale[(schoolName=="Rain Shark"?2:0)+(peak?1:0)] is {} water)
         {
             PlayStream(water,1f,-5.5f);
+            return true;
+        }
+        // CastTechnique has already validated release, resources, cooldown
+        // and a real open target before its existing single audio dispatch.
+        // Only the true Desgarron finale, never Sky Panther's dart volley or
+        // ordinary claws, chooses this prewarmed alternate.
+        if(form==5&&!release&&finisher&&schoolName=="Blue Prowler"&&
+            _desgarronFinale[peak?1:0] is {} desgarron)
+        {
+            PlayStream(desgarron,1f,-5.5f);
             return true;
         }
         // Ash of Ages keeps the same admitted ordinary cast owner and

@@ -199,6 +199,19 @@ public partial class Expedition
         Button(page,"Return to the field",Close);
     }
 
+    // This pin is tied to the existing named resident's current road and
+    // story scene, not to a stale render transform. TickResidents supplies
+    // the same scheduled+alarm position used by the real visible walker.
+    void RefreshNameResidentPin()
+    {
+        if(townPin is not {} pin||pin.NameRoad<0)return;
+        if(!NameTrailLive||j.NameTrail==NameTrailStage.Complete||
+            pin.NameRealm!=j.Realm||pin.NameStage!=j.NameTrail||
+            pin.NameRoad>=walkers.Count||!NameResidentExpected(pin.NameRoad))
+        {townPin=null;return;}
+        townPin=pin with{Point=walkers[pin.NameRoad].Spot};
+    }
+
     void PinNameTrail()
     {
         if(!NameTrailLive||j.NameTrail==NameTrailStage.Complete){Close();return;}
@@ -218,8 +231,9 @@ public partial class Expedition
             return;
         }
         int road=j.Realm==0?0:1;
-        if(walkers.Count>road)
-            SetTownPin(j.Realm==0?"Hana · South road":j.Realm==1?"Suzu · East road":"Oren · East road",walkers[road].Model.Pos);
+        if(walkers.Count>road&&NameResidentExpected(road))
+            SetTownPin(new Destination(j.Realm==0?"Hana · South road":j.Realm==1?"Suzu · East road":"Oren · East road",
+                walkers[road].Spot,road,j.Realm,j.NameTrail));
         else Close();
     }
 

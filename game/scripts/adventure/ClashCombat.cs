@@ -37,6 +37,17 @@ public partial class Expedition
         return default;
     }
 
+    // Exact normal core-input resource and recovery gate (shared with the
+    // Choir). Range is the original Attack slot 1/Cero targeting range, not
+    // FindClash's shorter elective X range. This helper owns no input/state.
+    bool FieldCastCoreReady(Foe f,int slot)
+    {
+        if(OnlineBusy||Participating||dodge>0||time<clashReady||f!=focus||f.Hp<=0||
+            f.CastUntil<=time||Shielded(f)||f.SignatureLocked||!ChoirCoreReady(slot))return false;
+        float range=slot==4&&Form==5||slot==1&&Form==2?30:20;
+        return f.A.Pos.DistanceTo(body.Position)<=range&&ClearTownPath(body.Position,f.A.Pos);
+    }
+
     void OfferClash()
     {
         if (duel || Online || panel!=null || !j.Awakened || clash!=null) return;
@@ -64,6 +75,27 @@ public partial class Expedition
             return;
         }
         if (focus is {} caster && caster.CastUntil>time){
+            // A committed ordinary field cast uses the unchanged Attack/FindClash
+            // authorities. Show only inputs which can intercept now, never
+            // suggest an offensive (non-contest) shot while the contest cools.
+            // The rival and other specialized cast hints keep their old path.
+            if(FieldCastActor(caster))
+            {
+                var choices=new List<string>(3);
+                if(target==caster&&beam)
+                {
+                    var castImpact=ContestAgainst(caster,1);
+                    choices.Add(castImpact.Close?"X Beam struggle · 15 SP":castImpact.FirstWins?
+                        $"X Overpower {castImpact.BlockedPercent}% blocked · 15 SP":"X Outmatched · 15 SP");
+                }
+                foreach(int slot in new[]{1,4})
+                    if(FieldCastCoreReady(caster,slot))
+                        choices.Add(Journey.KeyLabel(Array.IndexOf(hud.SkillIds,slot))+$" intercept · {slot*10} SP");
+                string defense=caster.HadoWarning!=null?"Sidestep or Shift dodge":"Shift to dodge";
+                hud.CombatHint=IncomingName(caster)+"   ·   "+
+                    (choices.Count>0?string.Join(" / ",choices)+" · ":"")+defense;
+                return;
+            }
             int first=Array.IndexOf(hud.SkillIds,1), burst=Array.IndexOf(hud.SkillIds,4);
             string option=first<0?"":Journey.KeyLabel(first);
             if(Form==5&&burst>=0&&j.Unlocked(4)&&cooldown[3]<=0)

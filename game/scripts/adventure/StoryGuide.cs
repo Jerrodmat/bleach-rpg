@@ -49,6 +49,7 @@ public partial class Expedition
 
     void UpdateStoryObjective()
     {
+        RefreshNameResidentPin();
         trackedMapGoal=null;trackedMapName="";
         if (HasFieldActivity)
         {

@@ -58,22 +58,93 @@ public partial class Expedition
             Tap(Key.E);await Wait(4);Click(new[]{"Human World","Soul Society","Hueco Mundo"}[realm]);await Wait(10);
             Need(j.Realm==realm,"actual realm travel");Close();
         }
-        async Task ResidentScene(int road,string whom,string action)
+        async Task TrackHana()
+        {
+            stage="live Hana pin from beyond resident render range";
+            // Stage only the distant route entrance, not the resident or their
+            // schedule. This leaves the native town streaming/physics intact.
+            StageApproach(BusPoints[3]+Vector3.Back*1.8f,"distant clinic bus approach");await Wait(12);
+            var walker=walkers[0];var npc=walker.Model;
+            Need(walker.Person.Name=="Hana"&&!npc.Root.Visible&&NameTrailQuiet,
+                "actual distant named resident is not rendered");
+            async Task Mark()
+            {
+                Tap(Key.J);await Wait(4);
+                Click("Map, skills & activities");await Wait(4);
+                Click("District   ·   I");await Wait(4);
+                Click("Optional story   ·   "+NameTrailTitle);await Wait(4);
+                Click("Track the next scene");await Wait(4);
+                Need(townPin is {} p&&p.NameRoad==0&&p.NameRealm==0&&
+                    p.NameStage==NameTrailStage.Offered&&p.Point.DistanceTo(walker.Spot)<.01f,
+                    "actual selected story resident position, not renderer transform");
+            }
+            await Mark();
+            Tap(Key.Z);await Wait(4);Click("1    Nao");await Wait(4);
+            Need(townPin is {} staticPin&&staticPin.NameRoad==-1,"explicit static map pin replaces live resident");
+            var fixedPin=townPin;await Wait(30);
+            Need(townPin==fixedPin,"ordinary static pin remains fixed after walking schedule ticks");
+            Tap(Key.Z);await Wait(4);Click("Clear pin");await Wait(4);Tap(Key.Z);await Wait(4);
+            Need(townPin==null,"actual map clear ends resident tracking");
+
+            // Select at her real southern-road start, so the old pin can be
+            // visited more than the entire old 3.5m arrival radius away.
+            await Until(()=>walker.Spot.Z<8.15f&&!npc.Root.Visible,2700,"wait for actual hidden Hana's route start");
+            await Mark();
+            var obsolete=townPin!.Value.Point;
+            var asleep=npc.Pos;
+            await Until(()=>townPin is {} p&&p.Point.DistanceTo(obsolete)>8f&&
+                !npc.Root.Visible,1500,"actual moving hidden resident's pin travels the south road");
+            Need(npc.Pos.DistanceTo(asleep)<.01f&&townPin is {} moved&&
+                moved.Point.DistanceTo(walker.Spot)<.01f&&
+                Math.Max(obsolete.DistanceTo(asleep),moved.Point.DistanceTo(asleep))>4f,
+                "pin tracks actual hidden schedule independently of render transform");
+            var target=townPin!.Value.Point;
+            KeyState(Key.Q,true);await Wait(4);
+            var offset=Flat(townPin!.Value.Point-body.Position).Rotated(Vector3.Up,-yaw);
+            Need(hud.Signals.Any(s=>s.Strong&&s.Tint==new Color("96ffac")&&
+                s.Offset.DistanceTo(new Vector2(offset.X,offset.Z))<.3f),
+                "actual green Reikaku signal follows the hidden resident");
+            KeyState(Key.Q,false);
+            GD.Print($"NAME TRAIL moving pin {obsolete} -> {target}, hidden model {npc.Pos}");
+            StageApproach(obsolete+Vector3.Right*1.1f,"obsolete sampled pin position");await Wait(8);
+            Need(townPin is {} current&&current.NameRoad==0&&current.Point.DistanceTo(obsolete)>7f&&
+                NearbyResident()!=0&&hud.Message!="Arrived   ·   Hana · South road",
+                "old sampled map point is not a genuine arrival");
+
+            // The final approach is ordinary W movement toward the live pin.
+            // No resident, clock, interaction or quest state is injected.
+            for(int n=0;n<1200&&!(townPin==null&&Prompt()=="E Speak with Hana"&&NameTrailQuiet);n++)
+            {
+                var near=walker.Spot+Vector3.Right*1.5f;
+                var delta=Flat(near-body.Position);
+                if(delta.Length()>1.0f){TurnTo(near);Walk(true);}else Walk(false);
+                await Wait(1);
+            }
+            Walk(false);
+            Need(townPin==null&&Prompt()=="E Speak with Hana"&&NearbyResident()==0&&NameTrailQuiet,
+                "actual named E conversation reached by live pin, not old sampling");
+            GD.Print("NAME TRAIL live resident pin native arrival and static replacement verified");
+        }
+
+        async Task ResidentScene(int road,string whom,string action,bool trackedArrival=false)
         {
             stage="resident "+whom+" / "+action;
             // A safe endpoint on the existing road, not a teleport onto the
             // NPC. Wait for their real schedule and walk up to them.
-            var approach=road==0?new Vector3(9,0,9):new Vector3(38,0,6.8f);
-            StageApproach(approach,"resident road approach");await Wait(8);
             var npc=walkers[road].Model;
             Need(walkers[road].Person.Name==whom,"correct actual named resident");
-            await Until(()=>npc.Pos.DistanceTo(body.Position)<9&&CanReadHere,3000,"actual resident passes safe endpoint");
-            for(int i=0;i<600&&Prompt()!="E Speak with "+whom;i++)
+            if(!trackedArrival)
             {
-                var near=npc.Pos+(road==0?Vector3.Right:Vector3.Back)*1.7f;
-                var delta=Flat(near-body.Position);
-                if(delta.Length()>1.0f&&CanReadHere){TurnTo(near);Walk(true);}else Walk(false);
-                await Wait(1);
+                var approach=road==0?new Vector3(9,0,9):new Vector3(38,0,6.8f);
+                StageApproach(approach,"resident road approach");await Wait(8);
+                await Until(()=>npc.Pos.DistanceTo(body.Position)<9&&CanReadHere,3000,"actual resident passes safe endpoint");
+                for(int i=0;i<600&&Prompt()!="E Speak with "+whom;i++)
+                {
+                    var near=npc.Pos+(road==0?Vector3.Right:Vector3.Back)*1.7f;
+                    var delta=Flat(near-body.Position);
+                    if(delta.Length()>1.0f&&CanReadHere){TurnTo(near);Walk(true);}else Walk(false);
+                    await Wait(1);
+                }
             }
             Walk(false);Need(Prompt()=="E Speak with "+whom&&NearbyResident()==road&&NameTrailQuiet,
                 "actual named resident prompt; current "+Prompt());
@@ -93,15 +164,29 @@ public partial class Expedition
         try
         {
             bool chosenOnly=OS.GetCmdlineUserArgs().Contains("--chosen-only");
+            bool liveResidentPin=OS.GetCmdlineUserArgs().Contains("--live-resident-pin");
             var answer=chosenOnly?NameTrailDecision.ChosenName:NameTrailDecision.LinkNames;
             var saved=characters.List(()=>Wardrobe.Starter(1)).Single(x=>x.Journey.Route==1&&
                 x.Journey.Cleared==3&&x.Journey.StoryChapter==Journey.StoryLength&&!x.Legacy);
             EnterJourney(saved.Path,saved.Journey,saved.Wardrobe);await Wait(12);
             Need(j.NameTrailAvailable&&j.NameTrail==NameTrailStage.Offered,"actual pre-sidequest campaign checkpoint");
             var original=(j.Cleared,j.StoryChapter);
-            await GoRealm(0);await ResidentScene(0,"Hana","Carry Hana's letter");
+            await GoRealm(0);
+            if(liveResidentPin)await TrackHana();
+            await ResidentScene(0,"Hana","Carry Hana's letter",liveResidentPin);
             Need(j.NameTrail==NameTrailStage.Letter,"native first scene");
-            await GoRealm(1);await ResidentScene(1,"Suzu","Take the unfinished archive page");
+            if(liveResidentPin)
+            {
+                // After the real letter is accepted, tracking the next
+                // resident in a different realm is an ordinary gate pin.
+                Tap(Key.J);await Wait(4);Click("Optional story   /   "+NameTrailTitle);await Wait(4);
+                Click("Track the next scene");await Wait(4);
+                Need(townPin is {} gate&&gate.NameRoad==-1&&gate.Point==gatePos,
+                    "actual next-realm tracking uses the original static gate");
+            }
+            await GoRealm(1);
+            if(liveResidentPin)Need(townPin==null,"actual realm travel clears previous tracking");
+            await ResidentScene(1,"Suzu","Take the unfinished archive page");
             Need(j.NameTrail==NameTrailStage.Archive,"native archive scene");
             await GoRealm(2);await ResidentScene(1,"Oren","Promise to listen before striking");
             Need(j.NameTrail==NameTrailStage.AwaitEcho,"native echo commission");

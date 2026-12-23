@@ -31,6 +31,9 @@ public partial class Expedition
     {
         public Neighbor Person=person;
         public Actor Model=actor;
+        // Always retain the real walker position for field guidance, even
+        // when this actor's render transform is intentionally asleep.
+        public Vector3 Spot=actor.Pos;
         public float PoseAge;
     }
     readonly List<Walker> walkers=new();
@@ -70,6 +73,7 @@ public partial class Expedition
                 alarm=Mathf.Max(alarm,Mathf.Clamp((range-Flat(spot-f.A.Pos).Length())/3,0,1));
             }
             spot+=shoulder*alarm*.87f;
+            walker.Spot=spot;
             float gap=spot.DistanceSquaredTo(body.Position);
             bool visible=gap<42*42;
             if(a.Root.Visible!=visible)a.Root.Visible=visible;

@@ -4,7 +4,11 @@ namespace Adventure;
 
 public partial class Expedition
 {
-    readonly record struct Destination(string Name,Vector3 Point);
+    // Static destinations keep their original two-argument behavior.
+    // A voluntary Name Trail resident pin also retains the exact scene it
+    // was requested for; a different pin naturally replaces it.
+    readonly record struct Destination(string Name,Vector3 Point,int NameRoad=-1,
+        int NameRealm=-1,NameTrailStage NameStage=NameTrailStage.Offered);
     Destination? townPin;
     readonly record struct PinApproach(Vector3 Point,string Hint);
 
@@ -69,16 +73,28 @@ public partial class Expedition
         }};
     }
 
-    void SetTownPin(string name,Vector3 point)
+    void SetTownPin(string name,Vector3 point)=>SetTownPin(new(name,point));
+
+    void SetTownPin(Destination destination)
     {
-        townPin=new(name,point);
+        townPin=destination;
         Close();
-        Notify(name+"   ·   Hold Q to follow the green signal");
+        Notify(destination.Name+"   ·   Hold Q to follow the green signal");
     }
 
     void CheckTownPin()
     {
-        if(townPin is not {} target || target.Point.DistanceSquaredTo(body.Position)>12.25f)return;
+        RefreshNameResidentPin();
+        if(townPin is not {} target)return;
+        if(target.NameRoad>=0)
+        {
+            // A moving story conversation is reached only when the actual
+            // resident is the available native E interaction, never merely
+            // when we pass a previously sampled position.
+            if(!NameTrailQuiet||NearbyResident()!=target.NameRoad||
+                Prompt()!="E Speak with "+walkers[target.NameRoad].Person.Name)return;
+        }
+        else if(target.Point.DistanceSquaredTo(body.Position)>12.25f)return;
         townPin=null;
         Notify("Arrived   ·   "+target.Name);
     }
