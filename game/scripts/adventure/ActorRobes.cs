@@ -39,7 +39,7 @@ internal sealed partial class Actor
         bool academy=outfit==Look.Academy;
         // Keep classic fallback, other origins, and Hero Atelier's Dusk
         // wardrobe unchanged. Mixed actors have independent materials.
-        academyTailorV2=academy&&race==1&&useSkeleton&&AcademyTailorV2Enabled;
+        academyTailorV2=academy&&race==1&&useSkeleton&&!heroCutV4&&AcademyTailorV2Enabled;
         bool dusk=outfit==7 || academy;
         // Shihakushō is the chosen outfit, not the chosen haircut. Keep its
         // broad pleats, sleeves and plain overlapping lapels on every build.
@@ -64,6 +64,7 @@ internal sealed partial class Actor
         robeSleeve.SetShaderParameter("reaper_uniform",inkHero);
         robeSleeve.SetShaderParameter("manga_fold_ink",inkHero);
         ApplyHeroPaint(hakama,3);ApplyHeroPaint(robeSleeve,3);
+        HeroCutPaint(hakama);HeroCutPaint(robeSleeve);
         if(academyTailorV2)
         {
             hakama.SetShaderParameter("academy_tailor_v2",true);
@@ -118,6 +119,15 @@ internal sealed partial class Actor
                     crease=Mathf.Lerp(crease,knife,pressed);
                     tuck*=1-.7f*pressed;
                 }
+                if(heroCutV4)
+                {
+                    // Wide asymmetric pressed planes open from the fixed
+                    // hip. A raised inner fold and broad outer plane read
+                    // clearly without a bundle of cylindrical channels.
+                    float pressed=Mathf.SmoothStep(.08f,.41f,t);
+                    crease=Mathf.Lerp(crease,HeroCutKnife(HeroCutPleatPhase(a,t,s))*(.19f+.81f*t),pressed);
+                    tuck*=1-.88f*pressed;
+                }
                 float radius=.166f+(inkHero?.205f:sea?.159f:.179f)*flare-(inkHero?.065f:.052f)*crease+tuck;
                 float side=Mathf.Cos(a);
                 float seam=1-.30f*Mathf.Max(0,-s*side)*flare;
@@ -130,6 +140,14 @@ internal sealed partial class Actor
                     // Broad hanging cloth, not extra fabric between the legs.
                     radius+=ease*(.034f*outer+.012f);
                     depth+=ease*(.021f+.012f*Mathf.Abs(Mathf.Sin(a)));
+                }
+                if(heroCutV4)
+                {
+                    var ease=HeroCutHakamaEase(a,t,s);
+                    radius+=ease.X;depth+=ease.Y;
+                    // Keep the original lowest hem bound, avoiding the
+                    // sole; less regular scalloping reads like woven cloth.
+                    length-=.008f*Mathf.SmoothStep(.4f,1,t)*Mathf.Abs(Mathf.Cos(a));
                 }
                 return new Vector3(radius*side*seam+s*.018f*t,.068f-length*t,depth*Mathf.Sin(a));
             },s);
@@ -178,6 +196,21 @@ internal sealed partial class Actor
                     w+=panel*(.022f+.034f*outer-.018f*fan);
                     depth+=panel*(.035f-.022f*fan);
                     y-=panel*(.045f+.021f*outer);
+                }
+                if(heroCutV4)
+                {
+                    // Reshape the free middle/rear panel around three large
+                    // tension folds. Taper exactly to the existing complete
+                    // shoulder cap and actual turned cuff, including wrist
+                    // facing edge. The far/back cloth makes an angular wing
+                    // from the elbow without changing its mouth clearance.
+                    float drape=Mathf.SmoothStep(.10f,.44f,t)*(1-Mathf.SmoothStep(.78f,1,t));
+                    float outer=Mathf.Max(0,s*Mathf.Cos(angle));
+                    float rear=Mathf.Pow(Mathf.Max(0,back),2);
+                    float plane=HeroCutKnife(3*angle+.26f*t+s*.19f);
+                    w+=drape*(.038f*outer+.036f*rear-.022f*plane*rear);
+                    depth+=drape*(.055f*rear-.016f*plane*rear);
+                    y-=drape*(.038f*rear+.022f*outer);
                 }
                 return new Vector3(w*Mathf.Cos(angle)+s*.014f*hem,y,depth*back+.102f*hem);
             }

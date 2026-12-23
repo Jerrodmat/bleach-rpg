@@ -43,6 +43,7 @@ public partial class ProceduralAnimeAudio : Node
     AudioStreamWav? _senkaimonGate,_gargantaGate;
     AudioStreamWav? _acceptedBladeContact;
     readonly AudioStreamWav?[] _acceptedCounters=new AudioStreamWav?[4];
+    readonly AudioStreamWav?[] _ordinaryThreats=new AudioStreamWav?[3];
     const int PoolSize=8;
     readonly List<AudioStreamPlayer> _pool=new();
     // Metadata is fixed to the existing eight voices; no allocations per cue.
@@ -209,6 +210,15 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        byte[] ordinaryClaw=_basicStreams[InkSoundSynth.Voice.BasicClaw].Data;
+        byte[] ordinaryEdge=_signatureStreams[new(InkSoundSynth.Voice.HollowClaw,false,false,false,0)].Data;
+        byte[] ordinaryMaw=_signatureStreams[new(InkSoundSynth.Voice.HollowMaw,false,false,false,0)].Data;
+        for(int family=0;family<_ordinaryThreats.Length;family++)
+            _ordinaryThreats[family]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkOrdinaryThreatCue.Compose(family,ordinaryClaw,ordinaryEdge,ordinaryMaw,inwardPressure)
+            };
         static AudioStreamWav AcceptedClip(byte[] pcm)=>new()
         {
             Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,Data=pcm
@@ -338,6 +348,14 @@ public partial class ProceduralAnimeAudio : Node
     {
         if(_pool.Count>0&&_streams.TryGetValue(kind,out AudioStreamWav? stream))
             PlayStream(stream,pitchScale,volumeDb,kind is AnimeSfxKind.CeroCharge or AnimeSfxKind.BankaiBurst);
+    }
+
+    // Quiet ordinary near threat. The existing regular pool cannot steal a
+    // protected boss tell, Bankai release, or other committed long cue.
+    internal void PlayOrdinaryThreat(int family)
+    {
+        if(_pool.Count==0||family<0||family>=_ordinaryThreats.Length||_ordinaryThreats[family] is not {} stream)return;
+        PlayStream(stream,1f,family==0?-12f:-13f);
     }
 
     // Successful solo gate travel owns exactly one ordinary transition.

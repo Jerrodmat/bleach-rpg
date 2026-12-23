@@ -70,16 +70,19 @@ internal sealed partial class Actor
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> Faces=[];
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroFaces=[];
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroPortraitFaces=[];
+    static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroCutFaces=[];
 
     (Mesh? Skull,FaceSurface? Surface) HeadForForm(ShaderMaterial skin){
         // Broader mandibular plane and less needle-like lower face.
         // All positive-Y temple, crown and eye/ear rig anchors remain.
-        var shape=heroPortraitV3?new FaceShape(-.03f,-.09f,-.15f,.016f,.012f):FaceShape.For(race,female);
+        var shape=heroCutV4?(female?new FaceShape(.018f,-.06f,-.065f,.005f,.009f):
+            new FaceShape(-.018f,-.065f,-.095f,.011f,.016f)):
+            heroPortraitV3?new FaceShape(-.03f,-.09f,-.15f,.016f,.012f):FaceShape.For(race,female);
         skin.SetShaderParameter("face_shape",new Vector3(shape.Jaw,shape.Length,shape.Bridge));
-        var cache=heroPortraitV3?HeroPortraitFaces:heroAtelier2?HeroFaces:Faces;
+        var cache=heroCutV4?HeroCutFaces:heroPortraitV3?HeroPortraitFaces:heroAtelier2?HeroFaces:Faces;
         if(cache.TryGetValue((race,female),out var cached))return cached;
         if((HeroAtelierMesh("MaleHead")??Sculpt(female?"FemaleHead":"MaleHead")) is not Mesh source)return (null,null);
-        var skull=shape.FitSkull(source);
+        var skull=HeroCutHead(shape.FitSkull(source));
         var surface=new FaceSurface(skull).Index();
         return cache[(race,female)]=(skull,surface);
     }

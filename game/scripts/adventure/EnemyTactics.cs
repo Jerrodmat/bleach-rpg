@@ -132,7 +132,7 @@ public partial class Expedition
             TryHunterLunge(foe,sensed,gap,delta.Y,forward,dt))return true;
         var order=retreat ? new EnemyOrder(gap<13?-2.9f:0,0) :
             EnemyProgress.Decide(foe.WorldId,gap,delta.Y,foe.Delay,giveSpace,veteran,foe.SentryRest);
-        if(order.Strike)Warn(foe);
+        if(order.Strike)Warn(foe,announceOrdinary:true);
         var motion=Vector3.Zero;
         if(!order.Strike){
             motion=forward*order.Forward+side*(order.Side+(recovering?0:Mathf.Clamp(separate,-1.6f,1.6f)));

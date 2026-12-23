@@ -65,13 +65,17 @@ public partial class Expedition
             =>LedgerCard(grid,caption,color,set==null?Motif.Bell:j.SetSchool(set)?.Motif??Motif.Star,name);
         if(j.CanManageBattleSets)
         {
-            var active=j.CurrentBattleSet();
+            // Sample the current equipment only for comparing explicitly
+            // equipped snapshots. Ordinary record stays unchanged by default.
+            var active=j.CurrentBattleSet(includeOriginGear:true);
             var current=Card($"EQUIPPED   /   BUILD {(j.UsingB?"B":"A")}","f4c574","ActiveBattleSet",active);
             Line(current,SetSummary(active),15,"fff0d2");
             LedgerHotbar(current,active.Bar,"ActiveSetHotbar",active);
-            Line(current,"SHARED MASTERY   /   NOT RECORDED IN SET",13,"f4c574");
+            Line(current,"SHARED MASTERY   /   EARNED RANKS",13,"f4c574");
             Line(current,SharedMasteryCaption(),16,"fff0d2").Name="BattleSetSharedMastery";
-            Line(current,"Your mastery choice and earned ranks stay with the journey when equipping a kit.",14,"becfe0");
+            Line(current,j.CanCaptureOriginGear?
+                "Ordinary kits leave this equipment alone. Choose Record + origin equipment to include the current selection only. Earned ranks and proof always stay shared.":
+                "Your mastery choices and earned ranks stay with the journey when equipping a kit.",14,"becfe0");
             Button(current,"Origin mastery   /   M",OpenMastery);
             current.GetChild<Button>(-1).Name="BattleSetMasteryButton";
             if(j.Route==1)Button(current,"Sword stance   /   K",OpenKendo);
@@ -93,6 +97,13 @@ public partial class Expedition
                     if(changes.Length>0)
                         Line(group,string.Join("   ·   ",changes),14,"becfe0").Name=$"BattleSetChanges{slot+1}";
                     Line(group,SetSummary(saved),15,"d8e4ee");
+                    if(saved.OriginGear is {} gear)
+                    {
+                        Line(group,"ORIGIN EQUIPMENT INCLUDED",13,"f4c574");
+                        Line(group,j.OriginGearCaption(gear),16,"fff0d2").Name=$"BattleSetOriginGear{slot+1}";
+                    }
+                    else if(j.CanCaptureOriginGear)
+                        Line(group,"Origin equipment stays shared",14,"becfe0").Name=$"BattleSetOriginGear{slot+1}";
                     LedgerHotbar(group,saved.Bar,$"SetHotbar{slot+1}",saved);
                     var row=new HBoxContainer();row.AddThemeConstantOverride("separation",7);group.AddChild(row);
                     for(int b=0;b<2;b++)
@@ -103,24 +114,43 @@ public partial class Expedition
                         row.AddChild(equip);
                         equip.Pressed+=()=>{
                             if(BattleSetLock() is {} reason){Notify(reason);return;}
+                            var priorGear=j.CurrentOriginGear();
                             if(!j.EquipBattleSet(slot,useB))return;
                             Close();ClearSetup();life=Math.Min(life,MaxLife);
+                            if(priorGear!=j.CurrentOriginGear())
+                            {
+                                if(Form==3)ApplyHollowForm();
+                                if(Form==4)FitKeepsake();
+                            }
                             Progress($"Battle set {slot+1}   ·   Build {(useB?"B":"A")}   /   {j.ActiveSchool?.Title??"Origin path"}");
                         };
                     }
                 }
-                Button(group,saved==null?"Record current kit": "Replace with current kit",()=>{
+                void ChooseRecord(bool includeOriginGear)
+                {
                     if(BattleSetLock() is {} reason){Notify(reason);return;}
+                    if(includeOriginGear&&!j.CanCaptureOriginGear)return;
                     if(saved!=null)
                     {
-                        var confirm=Menu($"Replace inscription {slot+1}?","The recorded set will be replaced with your currently equipped kit. Your other inscriptions and training draft stay unchanged.");
-                        Button(confirm,"Replace set",()=>RecordBattleSet(slot));
+                        string equipment=includeOriginGear&&j.CurrentOriginGear() is {} gear?
+                            " Includes "+j.OriginGearCaption(gear)+". Earned ranks remain shared.":
+                            saved.OriginGear!=null?" This ordinary record will remove the old origin-equipment snapshot. It will not change your currently equipped origin gear.":"";
+                        var confirm=Menu($"Replace inscription {slot+1}?","The recorded set will be replaced with your currently equipped kit. Your other inscriptions and training draft stay unchanged."+equipment);
+                        Button(confirm,"Replace set",()=>RecordBattleSet(slot,includeOriginGear));
                         Button(confirm,"Keep existing set",OpenBattleSets);
                     }
-                    else RecordBattleSet(slot);
-                });
+                    else RecordBattleSet(slot,includeOriginGear);
+                }
+                Button(group,saved==null?"Record current kit":"Replace with current kit",()=>ChooseRecord(false));
                 var record=group.GetChild<Godot.Button>(-1);
                 record.Name=$"RecordBattleSet{slot+1}";record.Disabled=locked!=null;
+                if(j.CanCaptureOriginGear)
+                {
+                    Button(group,saved==null?"Record + origin equipment":"Replace + origin equipment",()=>ChooseRecord(true));
+                    var origin=group.GetChild<Godot.Button>(-1);
+                    origin.Name=$"RecordBattleSetOrigin{slot+1}";origin.Disabled=locked!=null;
+                    origin.TooltipText="Include only the current equipped origin selection. Mastery ranks, progress and proof are never recorded.";
+                }
             }
         }
         Button(list,"Skills & hotbar   /   F1",OpenSkills);
@@ -129,10 +159,10 @@ public partial class Expedition
         Button(list,"Return to field",Close);
     }
 
-    void RecordBattleSet(int slot)
+    void RecordBattleSet(int slot,bool includeOriginGear=false)
     {
         if(BattleSetLock() is {} reason){Notify(reason);return;}
-        if(!j.StoreBattleSet(slot))return;
+        if(!j.StoreBattleSet(slot,includeOriginGear))return;
         SaveJourney();
         OpenBattleSets();
     }

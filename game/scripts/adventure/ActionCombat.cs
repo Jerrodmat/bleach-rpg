@@ -270,7 +270,8 @@ public partial class Expedition
         ClearTownPath(body.Position,f.HunterLunge?f.HunterLanding:SaltJackalWarningOrigin(f));
     static bool InsideBlast(Vector3 point,Vector3 center,float radius,bool ring)=>
         AerialProgress.InBlast(Flat(point-center).Length(),point.Y-center.Y,radius,ring);
-    void Warn(Foe f){
+    void Warn(Foe f,bool announceOrdinary=false){
+        bool fresh=announceOrdinary&&f.Warning==null&&f.Windup<=0;
         f.Ring=f.Boss&&!f.Ring;
         f.Duration=EnemyDuration(f);
         f.Windup=f.Duration;
@@ -281,6 +282,7 @@ public partial class Expedition
         f.Warning=new MeshInstance3D{Mesh=new PlaneMesh{Size=Vector2.One*radius*2},MaterialOverride=mat,
             Position=f.A.Pos+Vector3.Up*.055f,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         worldActors.AddChild(f.Warning);
+        if(fresh)AnnounceOrdinaryThreat(f);
     }
     readonly Shader warningShader=new(){Code="""
         shader_type spatial;

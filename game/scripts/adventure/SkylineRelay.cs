@@ -66,6 +66,7 @@ public partial class Expedition
         if(!IsInstanceValid(skylineLaunch)||!IsInstanceValid(skylineDeck))return;
         bool active=SkylineLocal&&j.SkylineRelay==SkylineRelayStage.Accepted;
         bool done=j.Realm==0&&j.SkylineRelay==SkylineRelayStage.Complete;
+        world.SetHillRelayRestored(done);
         skylineLaunch!.Visible=active&&skylineFlight.Phase==SkylineFlightPhase.Ground;
         skylineDeck!.Visible=active||done;
         skylineBeacon!.Visible=done;

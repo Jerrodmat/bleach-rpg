@@ -39,7 +39,7 @@ internal sealed partial class Actor
     // retain the gentler human/Fullbringer silhouette and distinct archer tilt.
     Vector2[] MangaUpperLash(bool femaleLash,params Vector2[] polygon)
     {
-        if(heroPortraitV3&&!femaleLash)return [
+        if(HeroWideEye&&!femaleLash)return [
             new(.019f,-.011f),new(.041f,.010f),new(.072f,.020f),new(.109f,.019f),
             new(.143f,.021f),new(.127f,.007f),new(.104f,.009f),new(.074f,.010f),
             new(.050f,.004f),new(.028f,-.006f)];

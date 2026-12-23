@@ -51,6 +51,16 @@ public partial class Expedition
             Need(buttons.Length==1,"actual unique menu option "+prefix);
             buttons[0].EmitSignal(Godot.Button.SignalName.Pressed);
         }
+        void RelayFeed(bool restored)
+        {
+            var pivot=world.FindChild("Relay array",true,false) as Node3D;
+            Need(pivot!=null,"actual streamed existing relay rotor");
+            var feed=pivot!.GetNodeOrNull<MeshInstance3D>("HillRelaySignalFeed");
+            if(!HillRelayDishArt.Enabled){Need(feed==null&&pivot.GetChildCount()==5,"actual legacy rotor remains on old arm");return;}
+            Need(feed!=null&&pivot.GetChildCount()==2&&feed.MaterialOverride is StandardMaterial3D m&&
+                m.EmissionEnabled==restored&&m.AlbedoColor.IsEqualApprox(restored?HillRelayDishArt.Restored:HillRelayDishArt.Dormant),
+                "actual rotor feed display follows existing earned flight authority");
+        }
         try
         {
             var saved=characters.List(()=>Wardrobe.Starter(1)).Single(x=>x.Journey.Route==1&&
@@ -70,12 +80,14 @@ public partial class Expedition
             await Wait(20);
             await WalkTo(Center(District.Station)+Vector3.Back*1.8f);
             Need(NearFieldSite()==0&&SkylineQuiet,"actual ground Daichi conversation");
+            RelayFeed(false);
             Tap(Key.E);await Wait(5);Click("Optional flight · Skyline relay");await Wait(5);
             Click("Accept flight · Mark launch ring");
             Need(townPin?.Point==SkylineGround,"actual accepted world map pin");
             await Wait(8);
             Need(j.SkylineRelay==SkylineRelayStage.Accepted&&
                 skylineLaunch!.Visible&&skylineDeck!.Visible&&!skylineBeacon!.Visible,"actual optional accepted and ground/deck markers");
+            RelayFeed(false);
             var accepted=characters.List(()=>Wardrobe.Starter(1)).Single(x=>x.Path==saved.Path);
             Need(accepted.Journey.SkylineRelay==SkylineRelayStage.Accepted,"actual accepted state saved");
 
@@ -97,6 +109,7 @@ public partial class Expedition
             Tap(Key.E);await Wait(5);
             Need(j.SkylineRelay==SkylineRelayStage.Accepted&&j.MovementScore==negative&&!skylineBeacon!.Visible,
                 "actual E rejects direct roof placement");
+            RelayFeed(false);
             if(panel!=null)Close();
 
             stage="actual ground launch and flight ascent";
@@ -124,6 +137,7 @@ public partial class Expedition
             Tap(Key.E);await Wait(4);
             Need(j.SkylineRelay==SkylineRelayStage.Accepted&&!SkylineReady&&!skylineBeacon!.Visible,
                 "actual E while hovering cannot claim");
+            RelayFeed(false);
             if(panel!=null)Close();
             stage="actual Ctrl precision landing";
             KeyState(Key.Ctrl,true);
@@ -139,6 +153,7 @@ public partial class Expedition
             Need(j.SkylineRelay==SkylineRelayStage.Complete&&j.MovementScore==Math.Min(450,before+20)&&
                 skylineBeacon!.Visible&&!skylineLaunch!.Visible&&primary==(j.Cleared,j.StoryChapter,j.Coins,j.Xp,j.Kills,j.Level),
                 "actual one-time movement reward, permanent lamp, no main or combat rewards");
+            RelayFeed(true);
             int rewarded=j.MovementScore;
             Tap(Key.E);await Wait(6);
             Need(j.MovementScore==rewarded&&j.SkylineRelay==SkylineRelayStage.Complete,"real repeat E cannot farm reward");
@@ -148,6 +163,9 @@ public partial class Expedition
             EnterJourney(reloaded.Path,reloaded.Journey,reloaded.Wardrobe);await Wait(15);
             Need(skylineBeacon!.Visible&&skylineDeck!.Visible&&!skylineLaunch!.Visible&&
                 j.SkylineRelay==SkylineRelayStage.Complete,"actual rebuilt world retains restored lamp");
+            // Navigation-only streamed geometry after actual private save reload,
+            // not credit for a flight or an additional reward.
+            world.Stream(SkylineDeck,Vector3.Zero);RelayFeed(true);
             GD.Print($"WORLD10 SKYLINE COMPLETE ground={SkylineGround} roof={SkylineDeck} movement={before}->{rewarded}");
             GetTree().Quit();
         }

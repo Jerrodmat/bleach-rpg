@@ -105,7 +105,7 @@ internal sealed partial class Actor
 
     // Blender assets are authored in joint space. Enemies retain the exaggerated
     // monster silhouette, and the procedural surfaces remain the asset fallback.
-    Mesh? Garment(string name)=>beast ? null : HeroAtelierMesh(name)??Sculpt(name);
+    Mesh? Garment(string name)=>beast ? null : HeroCutGarment(name,HeroAtelierMesh(name)??Sculpt(name));
     Mesh? Cut(string name)=>Garment((female?"Female":"Male")+name);
 
     // These measurements only fit the visual rig. The character controller,
@@ -137,9 +137,10 @@ internal sealed partial class Actor
         figure=Proportions(female,look?.Build??Look.Athletic);
         useSkeleton=!monster && !Classic && Sculpt(female?"FemaleTorso":"MaleTorso")!=null;
         heroAtelier2=useSkeleton&&SelectHeroAtelier(look);
+        heroCutV4=SelectHeroCutV4(look);
         // The portrait study is deliberately separate from the earlier
         // optional Hero Atelier import and old-eye A/B.
-        heroPortraitV3=useSkeleton&&!heroAtelier2&&MangaEyeArtEnabled&&HeroPortraitV3Enabled&&
+        heroPortraitV3=useSkeleton&&!heroAtelier2&&!heroCutV4&&MangaEyeArtEnabled&&HeroPortraitV3Enabled&&
             race==1&&!female&&look is {Hair:12,Outfit:7};
         Color ink=new("18202e"), ivory=new("f8ecd1"), red=new("e44736"), teal=new("43cfcc");
         Color trim=route switch {1=>ivory,2=>new("285896"),3=>red,_=>new("df4536")};
@@ -157,6 +158,7 @@ internal sealed partial class Actor
         coat.Shader=GD.Load<Shader>("res://shaders/portrait.gdshader");
         coat.SetShaderParameter("pigment",look?.ClothColor??(route==2?ivory:ink));
         ApplyHeroPaint(coat,3);
+        HeroCutPaint(coat);
         ((ShaderMaterial)coat.NextPass).SetShaderParameter("outline_width",.008f);
         var upper=Rig.UpperBodyPivot;
         // Keep weapon thickness consistent across different shoulder and forearm builds.

@@ -4,6 +4,19 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    // Captured by this WorldArt owner. Existing trip completion is the only
+    // authority; no art state is saved, networked or used for movement.
+    readonly bool hillRelayDishEnabled=HillRelayDishArt.Enabled;
+    bool hillRelayRestored;
+    MeshInstance3D? hillRelayFeed;
+
+    internal void SetHillRelayRestored(bool restored)
+    {
+        if(hillRelayRestored==restored)return;
+        hillRelayRestored=restored;
+        if(IsInstanceValid(hillRelayFeed))HillRelayDishArt.SetSignal(hillRelayFeed!,restored);
+    }
+
     private void HillTransmitter()
     {
         const string white="f7ead9", vermilion="cc3926";
@@ -60,11 +73,14 @@ public partial class WorldArt
         for(int i=0;i<3;i++)L(new(0,40+i*4,-16.4f),new(0,42+i*4,-16.4f),.52f,vermilion);
         LitPanel(0,51.1f,-16.4f,.52f,.52f,.52f,"ff4137");
         radioSweep=Mechanism("Relay array",new(0,18.7f,-16.4f));
-        MovingPart(radioSweep,new(0,0,0),new(13,.24f,.32f),Rail);
-        for(int i=-1;i<=1;i+=2)
-        {
-            MovingPart(radioSweep,new(i*6,0,0),new(1,2.55f,.49f),white);
-            MovingPart(radioSweep,new(i*6,0,.27f),new(1,.26f,.1f),vermilion);
+        if(hillRelayDishEnabled)hillRelayFeed=HillRelayDishArt.Mount(radioSweep,hillRelayRestored);
+        else{
+            MovingPart(radioSweep,new(0,0,0),new(13,.24f,.32f),Rail);
+            for(int i=-1;i<=1;i+=2)
+            {
+                MovingPart(radioSweep,new(i*6,0,0),new(1,2.55f,.49f),white);
+                MovingPart(radioSweep,new(i*6,0,.27f),new(1,.26f,.1f),vermilion);
+            }
         }
         B(-19,2.54f,-6,8,5.08f,18,"f2e1ca",true);
         B(-19,5.23f,-6,8.58f,.31f,18.6f,Rail,true);

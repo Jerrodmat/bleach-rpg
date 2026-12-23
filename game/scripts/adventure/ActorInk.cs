@@ -28,12 +28,14 @@ internal sealed partial class Actor
     {
         skin.NextPass=Stroke(.95f);
         bool hero=race==1&&haircut==12;
-        var key=(heroPortraitV3?haircut+3000:heroAtelier2?haircut+2000:haircut,hero);
+        var key=(heroCutV4?haircut+4000:heroPortraitV3?haircut+3000:heroAtelier2?haircut+2000:haircut,hero);
         ApplyHeroPaint(skin,1);
+        HeroCutPaint(skin);
         if(!FringeDepth.TryGetValue(key,out var depth)){
             string id=$"Hair{haircut:D2}";
             if((HeroAtelierMesh(id+"Crown")??Sculpt(id+"Crown")) is not Mesh crown || Sculpt(id+"Glint") is not Mesh glint)return;
-            if(hero)glint=ReaperGale(heroPortraitV3);
+            if(hero)glint=ReaperGale(heroPortraitV3||heroCutV4);
+            crown=HeroCutHair(haircut,"Crown",crown); glint=HeroCutHair(haircut,"Glint",glint);
             FringeDepth[key]=depth=BakeFringe(crown,glint);
         }
         skin.SetShaderParameter("bang_depth",depth);

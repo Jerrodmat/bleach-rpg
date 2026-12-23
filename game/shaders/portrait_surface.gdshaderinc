@@ -22,6 +22,8 @@ uniform int hero_paint_kind=0;
 uniform sampler2D hero_paint : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform bool academy_blue=false;
 uniform bool academy_tailor_v2=false;
+// Coherent original full uniform/model study; false on old shaders/actors.
+uniform bool hero_cut_v4=false;
 uniform bool short_jaw=false;
 uniform vec3 face_shape=vec3(0.); // jaw width change, chin extension, bridge projection
 uniform sampler2D face_planes : filter_linear, repeat_disable;
@@ -40,6 +42,17 @@ uniform vec3 leg_scale=vec3(1.);
 float academy_knife(float phase){
     float f=fract(phase/TAU);
     return smoothstep(.035,.255,f)*(1.-smoothstep(.285,.94,f));
+}
+float hero_cut_knife(float phase){
+    float f=fract(phase/TAU);
+    return smoothstep(.035,.23,f)*(1.-smoothstep(.27,.94,f));
+}
+float hero_cut_phase(float a,float t,float limb){
+    return 6.*a+.27*sin(3.*a)+.16*t+.12*limb;
+}
+vec2 hero_cut_ease(float a,float t,float limb){
+    float ease=smoothstep(.12,.63,t);
+    return ease*vec2(.026+.052*max(0.,limb*cos(a)),.028+.012*abs(sin(a)));
 }
 vec3 clear_thigh(vec3 p,vec3 knee,float limb,float radius){
     vec3 hip=hips.xyz+vec3(limb*hips.w,0.,0.);
@@ -122,6 +135,10 @@ void vertex(){
                     float knife=academy_knife(6.*angle+.33*sin(3.*angle)+.24*UV.y);
                     ridge=mix(ridge,knife,pressed);
                 }
+                if(hero_cut_v4){
+                    float pressed=smoothstep(.08,.41,UV.y);
+                    ridge=mix(ridge,hero_cut_knife(hero_cut_phase(angle,UV.y,side)),pressed);
+                }
                 float radius=.16+(reaper_uniform?.203:.177)*UV.y
                     -(reaper_uniform?.052:.042)*ridge;
                 vec2 radius_xz=vec2(radius);
@@ -130,6 +147,7 @@ void vertex(){
                     radius_xz+=ease*vec2(.034*max(0.,side*cos(angle))+.012,
                                          .021+.012*abs(sin(angle)));
                 }
+                if(hero_cut_v4) radius_xz+=hero_cut_ease(angle,UV.y,side);
                 bridge.xz+=leg_scale.xz*vec2(cos(angle),sin(angle))*radius_xz;
                 bridge.y-=.042*slack;
                 VERTEX=mix(VERTEX,bridge,.84*flex*slack*loose_back);
@@ -339,6 +357,15 @@ void fragment(){
         value+=shine*(vec3(.012,.016,.031)+base*vec3(.072,.081,.106));
         // Keep the brush clear against both midnight and pearl hair.
         float glint=brush_ink*edge(-.15,layer)*edge(.24,facing);
+        if(hero_cut_v4){
+            // Suppress the repeated jagged cross-head highlight band.
+            // The same locks and their material keep a restrained, broad
+            // crown mass with individual dark/light planes from real normals.
+            float crown=smoothstep(.07,.17,p.y)*(1.-smoothstep(.26,.37,p.y));
+            float broad=crown*edge(.56,layer)*edge(.38,facing);
+            glint=.28*glint+.30*broad;
+            value*=mix(.89,1.02,smoothstep(-.12,.16,p.y));
+        }
         vec3 reflection=vec3(.093,.125,.201)+base*vec3(.21,.24,.27);
         value+=reflection*glint*(reaper_ink?.62:1.);
         float rim=(1.-edge(.32,facing))*edge(-.04,n.y)*edge(-.48,layer);
@@ -437,7 +464,16 @@ void fragment(){
             float phase=UV.x*TAU;
             float fold=(reaper_uniform?6.:8.)*phase+.33*sin(3.*phase)+.24*UV.y;
             float groove=edge(.48,cos(fold))*smoothstep(.02,.56,UV.y);
-            if(academy_tailor_v2){
+            if(hero_cut_v4){
+                float f=fract(hero_cut_phase(phase,UV.y,side)/TAU);
+                float press=smoothstep(.08,.41,UV.y);
+                float facet=hero_cut_knife(hero_cut_phase(phase,UV.y,side));
+                float seam=(1.-edge(.022,abs(f-.26)))*smoothstep(.16,.46,UV.y);
+                // Wide real folds, a single dark valley and narrow raised
+                // edge, keeping the original fabric dye visible.
+                value*=1.-mix(.37*groove,.37*facet+.19*seam,press);
+                value+=press*(1.-edge(.050,abs(f-.10)))*lit*(base*.14+vec3(.008,.012,.022));
+            }else if(academy_tailor_v2){
                 // Match the sculpted knife facets. Keep dark crease in the
                 // fold and soften the distal pen stroke into the real hem.
                 float pressed=smoothstep(.14,.47,UV.y);
@@ -460,7 +496,7 @@ void fragment(){
             value*=.76+.24*slate;
             value+=raised*(base*.053+slate*vec3(.009,.013,.026));
 #endif
-            if(manga_fold_ink && reaper_uniform) {
+            if(manga_fold_ink && reaper_uniform && !hero_cut_v4) {
                 // Wide, tapered blue-black pen facets complement the existing
                 // physically gathered pleats instead of adding fine noise.
                 float charcoal=1.-smoothstep(.035,.12,luma);
@@ -474,7 +510,7 @@ void fragment(){
         }else if(panel==4){
             // Repeat the broad angular highlight beneath the flared sleeve;
             // exclude the shoulder seam, cuff trim and bright dye choices.
-            if(manga_fold_ink && reaper_uniform) {
+            if(manga_fold_ink && reaper_uniform && !hero_cut_v4) {
                 float charcoal=1.-smoothstep(.035,.12,luma);
                 float taper=smoothstep(.16,.54,UV.y)*(1.-smoothstep(.84,.93,UV.y));
                 float fan=sin(TAU*UV.x-.47*side)+.34*(UV.y-.5);
@@ -491,6 +527,14 @@ void fragment(){
                 float press=smoothstep(.15,.68,UV.y)*(1.-smoothstep(.84,.95,UV.y))*back*back;
                 value*=1.-.23*press*fan;
                 value+=base*(.14*press*(1.-fan)*lit);
+            }
+            if(hero_cut_v4){
+                float rear=max(0.,sin(TAU*UV.x));
+                float outer=max(0.,side*cos(TAU*UV.x));
+                float drape=smoothstep(.10,.44,UV.y)*(1.-smoothstep(.78,1.,UV.y));
+                float facet=hero_cut_knife(3.*TAU*UV.x+.26*UV.y+side*.19);
+                value*=1.-.30*drape*rear*rear*facet;
+                value+=drape*(.12*rear+.06*outer)*(1.-facet)*lit*(base+vec3(.012,.015,.024));
             }
             float band=reaper_uniform?edge(.992,UV.y)*.62:max(edge(.962,UV.y),1.-edge(.008,abs(UV.y-.914)));
             vec3 lining=piping.rgb;
@@ -582,6 +626,7 @@ void fragment(){
     float pressure=1.-.35*light;
     float width=surface_kind==2?.059:surface_kind==1?.146:.118;
     if(reaper_ink)width*=surface_kind==2?1.10:1.15;
+    if(hero_cut_v4) width*=surface_kind==1?.84:surface_kind==2?.90:.93;
     float line=1.-edge(width*pressure,facing);
     value=mix(value,ink,line*.95);
 #ifdef SOCIETY

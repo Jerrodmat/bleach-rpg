@@ -46,7 +46,7 @@ public partial class Expedition
                 float distance=f.A.Pos.DistanceTo(p);
                 if(distance is <.4f or >4.5f||Flat(p-origin).Length()<startGap+.8f||
                     distance>=best||Mathf.Abs(p.X)>=WorldArt.Limit||Mathf.Abs(p.Z)>=WorldArt.Limit||
-                    !ClearCantorRetreatSegment(f.A.Pos,p))continue;
+                    !ClearContractMovementSegment(f.A.Pos,p))continue;
                 best=distance;goal=p;chosen=ally;
             }
         }
@@ -57,11 +57,11 @@ public partial class Expedition
     }
 
     // Normal ClearTownPath intentionally ignores very short sight
-    // queries; a 3.4m/s movement step is only .057m at 60Hz. It must
-    // nevertheless be swept, or every individual retreat segment can
-    // skip a wall. Preserve the same feet/chest heights, mask and body
+    // queries; Cantor's .057m recovery step and Jackal's eased rush
+    // endpoints are under .1m. Every actual movement segment must still
+    // be swept or a thin wall can be crossed. Preserve the same feet/chest heights, mask and body
     // exclusion, without that visibility-only distance shortcut.
-    bool ClearCantorRetreatSegment(Vector3 from,Vector3 to)
+    bool ClearContractMovementSegment(Vector3 from,Vector3 to)
     {
         if(from==to)return true;
         bool ClearAt(float height)
@@ -84,7 +84,7 @@ public partial class Expedition
         }
         var a=f.A;
         var next=a.Pos.MoveToward(f.CantorRetreatGoal,3.4f*dt);
-        if(!ClearCantorRetreatSegment(a.Pos,next))
+        if(!ClearContractMovementSegment(a.Pos,next))
         {
             CancelCantorRetreat(f);
             return false;

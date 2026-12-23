@@ -46,7 +46,7 @@ public partial class Expedition
         f.HunterTakeoff=origin;
         f.HunterLanding=landing;
         f.A.Root.Rotation=Vector3.Up*Facing(forward);
-        Warn(f); // same old duration/footprint
+        Warn(f,announceOrdinary:true); // same old duration/footprint
         f.Warning!.Position=landing+Vector3.Up*.055f;
         f.A.Tag.Text="LUNGE · STEP OUT";
         f.A.Pose(time,dt,false,true);

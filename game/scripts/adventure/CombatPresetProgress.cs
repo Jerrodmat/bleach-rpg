@@ -5,9 +5,12 @@ namespace Adventure;
 
 // The set stores stable catalog keys and player choices, never derived power,
 // cooldowns, release charge, progression receipts, or an extra equipped item.
+// Null is the legacy/ordinary kit: leave the current origin selection alone.
+// Only explicitly recorded equipment travels with a kit, never earned proof.
+internal sealed record OriginEquipment(int Route,int Selection);
 internal sealed record BattleSet(int Route, Build Focus, TrainingPlan Training,
     string? SchoolKey, string? TechniqueKey, Talent Talent, int Trophy,
-    int[] Bar);
+    int[] Bar, OriginEquipment? OriginGear=null);
 
 public sealed partial class Journey
 {
@@ -19,12 +22,55 @@ public sealed partial class Journey
     internal BattleSet? SavedBattleSet(int slot)=>BattleSets is {Length:BattleSetCount} &&
         (uint)slot<BattleSetCount ? BattleSets[slot] : null;
 
-    internal BattleSet CurrentBattleSet()=>new(Route,ActiveBuild,ActivePlan,ActiveSchool?.Name,
-        ActiveDiscipline?.Name,ActiveTalent,Trophy.Id,EquippedSkills());
+    internal OriginEquipment? CurrentOriginGear()=>!Awakened?null:Route switch{
+        2=>new(2,(int)CurrentSchrift),
+        3=>new(3,EquippedBits),
+        4=>new(4,(int)Treasure),
+        5 when ResurreccionUnlocked=>new(5,(int)Aspect),
+        _=>null};
+
+    internal bool CanCaptureOriginGear=>CurrentOriginGear() is {} gear&&ValidOriginGear(gear);
+
+    bool ValidOriginGear(OriginEquipment? gear)
+    {
+        if(gear==null)return true;
+        if(!Awakened||gear.Route!=Route)return false;
+        int choice=gear.Selection;
+        return Route switch{
+            2=>Enum.IsDefined((Schrift)choice)&&SchriftCount((Schrift)choice)==SchriftBook.Goal,
+            3=>choice>=0&&choice<(1<<MutationCount)&&System.Numerics.BitOperations.PopCount((uint)choice)<=MutationSlots,
+            4=>Fullbringer&&Enum.IsDefined((Keepsake)choice),
+            5=>ResurreccionUnlocked&&Enum.IsDefined((ArrancarAspect)choice),
+            _=>false};
+    }
+
+    void RestoreOriginGear(OriginEquipment gear)
+    {
+        // Only reached after the complete kit and the existing equip gates
+        // have passed. Setting the validated mutation mask atomically avoids
+        // the intermediate slot-limit conflict of toggling a full loadout.
+        switch(Route){
+            case 2:EquipSchrift((Schrift)gear.Selection);break;
+            case 3:MutationBits=gear.Selection;break;
+            case 4:EquipKeepsake((Keepsake)gear.Selection);break;
+            case 5:EquipAspect((ArrancarAspect)gear.Selection);break;
+        }
+    }
+
+    internal string OriginGearCaption(OriginEquipment gear)=>gear.Route switch{
+        2=>SchriftBook.Title((Schrift)gear.Selection),
+        3=>gear.Selection==0?"No mutations":string.Join(", ",Enum.GetValues<HollowMutation>()
+            .Where(m=>(gear.Selection&(1<<(int)m))!=0)),
+        4=>$"{KeepsakeName((Keepsake)gear.Selection)} · current attunement {Attunement((Keepsake)gear.Selection)}/{AttunementGoal}",
+        5=>AspectName((ArrancarAspect)gear.Selection),
+        _=>""};
+
+    internal BattleSet CurrentBattleSet(bool includeOriginGear=false)=>new(Route,ActiveBuild,ActivePlan,ActiveSchool?.Name,
+        ActiveDiscipline?.Name,ActiveTalent,Trophy.Id,EquippedSkills(),includeOriginGear?CurrentOriginGear():null);
 
     // Compare the actual stored choices rather than record identity or the
-    // int[] reference. Origin mastery, progression and dynamic trophy rank
-    // are deliberately not part of the existing saved kit.
+    // int[] reference. Only an explicit saved equipment selection is
+    // compared; origin mastery, progress and trophy rank always remain shared.
     internal static string[] BattleSetChanges(BattleSet current,BattleSet saved)
     {
         var changes=new List<string>();
@@ -34,6 +80,7 @@ public sealed partial class Journey
         if(current.TechniqueKey!=saved.TechniqueKey)changes.Add("Race technique");
         if(current.Talent!=saved.Talent)changes.Add("Passive");
         if(current.Trophy!=saved.Trophy)changes.Add("Trophy");
+        if(saved.OriginGear!=null&&current.OriginGear!=saved.OriginGear)changes.Add("Origin equipment");
         if(!current.Bar.SequenceEqual(saved.Bar))
         {
             int slots=current.Bar.Zip(saved.Bar,(a,b)=>a!=b).Count(changed=>changed)+
@@ -52,7 +99,7 @@ public sealed partial class Journey
     {
         if(set==null || !CanManageBattleSets || set.Route!=Route ||
             !set.Focus.Valid(Focus) || !ValidPlan(set.Training) ||
-            !HasTalent(set.Talent) || set.Trophy is <0 or >3 ||
+            !HasTalent(set.Talent) || !ValidOriginGear(set.OriginGear) || set.Trophy is <0 or >3 ||
             set.Trophy!=0 && TrophyRank(set.Trophy-1)==0 ||
             set.Bar is not {Length:BarSize})return false;
         if(set.SchoolKey!=null && (SetSchool(set) is not {} school || !CanStudy(school)))return false;
@@ -74,10 +121,10 @@ public sealed partial class Journey
 
     internal bool BattleSetAvailable(int slot)=>ValidBattleSet(SavedBattleSet(slot));
 
-    internal bool StoreBattleSet(int slot)
+    internal bool StoreBattleSet(int slot,bool includeOriginGear=false)
     {
-        if((uint)slot>=BattleSetCount || !CanManageBattleSets)return false;
-        var set=CurrentBattleSet();
+        if((uint)slot>=BattleSetCount || !CanManageBattleSets||includeOriginGear&&!CanCaptureOriginGear)return false;
+        var set=CurrentBattleSet(includeOriginGear);
         if(!ValidBattleSet(set))return false;
         if(BattleSets is not {Length:BattleSetCount})BattleSets=new BattleSet?[BattleSetCount];
         BattleSets[slot]=set;
@@ -101,6 +148,7 @@ public sealed partial class Journey
         else ChooseDiscipline(Array.FindIndex(Disciplines,d=>d.Name==value.TechniqueKey));
         EquipTalent(value.Talent);
         EquipTrophy(value.Trophy);
+        if(value.OriginGear is {} gear)RestoreOriginGear(gear);
         Hotbar=(int[])value.Bar.Clone();
         // Restore the exact saved assignment. New abilities still exist in F1;
         // do not auto-insert them into a deliberately empty saved position.

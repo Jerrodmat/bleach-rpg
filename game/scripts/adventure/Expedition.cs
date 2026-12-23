@@ -938,7 +938,7 @@ public partial class Expedition : Node3D
                 WitnessRivalCrescentParry(f,struck,before,priorPrecision);
             }
         }else if(aggro&&distance<reach-.35f){
-            if(f.Delay<=0)Warn(f);
+            if(f.Delay<=0)Warn(f,announceOrdinary:true);
         }else{
             var patrol=f.Boss?Vector3.Zero:new Vector3(Mathf.Sin(time*.53f+f.Home.Z),0,Mathf.Cos(time*.36f+f.Home.X))*1.25f;
             var dest=(aggro?Flat(sensed):f.Home+patrol)+Vector3.Up*a.Pos.Y;
