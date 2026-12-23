@@ -133,6 +133,8 @@ internal static partial class InkFoley
         "IQD//97/FQAKAO//BAD+//L/EAAEAOr/AAAGAAoA8//8/xYA+v/t////CQACAP///f/+/wMAAwD8//7/BQD///3///8BAAAAAAABAP//AAAAAAAAAAAAAAAA"+
         "AAAAAA==");
 
+    // Integer prewarm access, existing direct float foley remains immutable.
+    internal static ReadOnlySpan<short> TollBellAnvil=>Anvil;
     // PCM SHA256 0acb303ce03aea6114b3f666c5d8aced09de7de48edd472e5577ac0f927ed3ce; 7056 signed samples
     static readonly short[] Anvil=Decode(
         "AAAAAAAA//8AAAEAAgD///z/8v/6/wsACAACAO7/9v8DAAQAAQD3/+n/3//w//b/9v/3//z/CgAIAOb//f8OABEA2//c/+//AwAqAAIA7f/Z/wAAGwAcAAUA"+

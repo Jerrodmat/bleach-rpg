@@ -24,6 +24,7 @@ public partial class Expedition
     void ContractPage(int tier,bool detour=false)
     {
         if(duel||!Contracts.Valid(tier))return;
+        if(ContractActive&&contractChoicePending){OpenDeferredContractRoute();return;}
         if(ContractActive){tier=contractTier;detour=contractDetour;}
         var hunt=Contracts.Get(tier);
         int step=ContractActive?contractStep:j.ContractStep(tier);
@@ -68,6 +69,8 @@ public partial class Expedition
                 ? tier==Contracts.Last&&!Online&&j.ContractLadderComplete?"Start solo time trial":"Deploy"
                 : "Resume at wave "+(step+1);
             Button(list,action+"   /   "+city,()=>StartContract(tier,detour));
+            if(step==0&&hunt.HasDetour&&ContractSoloChoice)
+                Button(list,"Deploy · Choose route after wave 1",()=>StartContract(tier,chooseAtCheckpoint:true));
             if(tier==ScoutEscortProgress.Tier&&step<=1&&!Online&&!OnlineBusy&&!PartyJoined)
                 Button(list,(step==0?"Deploy":"Resume")+" scout escort   /   Pale Regent",()=>StartContract(tier,true,false,true));
             if(tier==WritDutyProgress.Tier&&!Online&&!OnlineBusy)
@@ -96,6 +99,33 @@ public partial class Expedition
         if(!ContractActive)Button(list,"Browse contracts   ·   Levels 8–100",()=>ContractIndex(tier));
         Button(list,"Hunt rewards   /   "+j.ContractTokens(hunt.Realm)+" tokens here",()=>ContractRewards(tier,detour));
         if(!ContractActive)Button(list,"Back to the field",Close);
+    }
+
+    void OpenDeferredContractRoute()
+    {
+        if(!ContractActive||!contractChoicePending||!ContractSoloChoice)return;
+        var hunt=Contracts.Get(contractTier);
+        string Pack(bool detour)=>string.Join(" + ",hunt.Pack(1,1,detour)
+            .Select(kind=>Contracts.Enemy(contractTier,kind).Name));
+        string Distance(bool detour)=>$"{Mathf.CeilToInt(body.Position.DistanceTo(ContractSite(contractTier,1,detour)))} m";
+        var list=Menu($"Lv {contractTier}   /   Route decision",
+            "Wave 1 is paid and saved. Choose the next encounter; no health, spirit or position reset. "+
+            "You can also leave now and resume this checkpoint from the board. Once chosen, the next wave begins.");
+        panel!.Name="DeferredContractRoute";
+        LedgerText(list,"DIRECT ROUTE   /   "+Distance(false),18,"f4c574");
+        LedgerText(list,Pack(false),16,"d8e4ee");
+        Button(list,"Take the direct route",()=>ChooseDeferredContractRoute(false));
+        LedgerText(list,"DETOUR   /   "+Distance(true),18,"89dfd4");
+        LedgerText(list,hunt.DetourName+" · "+Pack(true)+
+            (contractTier>=60&&!j.BountyPaid(contractTier)?"\nFirst successful detour: +1 existing bounty token":""),16,"d8e4ee");
+        Button(list,"Take the detour   /   "+hunt.DetourName,()=>ChooseDeferredContractRoute(true));
+        Button(list,"Leave hunt   ·   Keep cleared waves",()=>{
+            Close();
+            if(!ContractActive||!contractChoicePending||Guest)return;
+            SetContractWave(0,0,false);
+            Notify("Checkpoint kept   ·   F2   Saved checkpoints");
+        });
+        Button(list,"Return to field",Close);
     }
 
     void OpenContractCheckpoints(int fromTier,bool fromDetour)

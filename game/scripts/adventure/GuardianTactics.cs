@@ -12,10 +12,13 @@ public partial class Expedition
         public Vector3 Takeoff, Aim, Mark, StrikeAxis;
         public float OpenUntil, MeleeClashRestUntil;
         public bool Repositioning;
+        public Vector3? CoverFlankGoal;
+        public bool CoverFlankAttempted;
 
         public void ResetTactics()
         {
             MeleeClashRestUntil=0;
+            CoverFlankGoal=null;CoverFlankAttempted=false;
             Tracking = false;
             ParriedUntil=0;
             BurstUntil = NextBurst = 0;
@@ -96,7 +99,8 @@ public partial class Expedition
             actor.Pose(time,dt,false);
             return true;
         }
-        if (!ClearTownPath(actor.Pos,body.Position)) return false;
+        if (!ClearTownPath(actor.Pos,body.Position)) return TickGuardianCoverFlank(f,dt);
+        f.CoverFlankGoal=null;f.CoverFlankAttempted=false;
         if(f.MeleeClashRestUntil>time&&GuardianMeleeRecoilOwner(f))
         {
             f.Delay=Mathf.Max(0,f.Delay-dt);

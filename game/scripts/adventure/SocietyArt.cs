@@ -47,6 +47,8 @@ public partial class WorldArt
         Lot(0,0);
     }
 
+    partial void CourtRoofsSubmittedForQa(List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void CourtOfSouls()
     {
         Lot(0,0);
@@ -142,24 +144,26 @@ public partial class WorldArt
         {
             Lot(sx*39,sz*42,-sx);
             int tier=sz<0?(sx<0?3:5):2;
-            Hall(0,-5,23,19,tier,true);
+            Hall(0,-5,23,19,tier,true,true);
             WallRun(0,-17,41);
             if(sz<0)
             {
                 // One small open forecourt per division, with stone lanterns
                 // and unobstructed access from the east and west streets.
-                Hall(23,-2,14,17,1,true);
-                Hall(-23,-2,14,17,1,true);
+                Hall(23,-2,14,17,1,true,true);
+                Hall(-23,-2,14,17,1,true,true);
                 for(int s=-1;s<=1;s+=2) StoneLamp(s*7,9);
             }
             else
             {
-                Hall(19,-1,12,16,1,false);
-                Hall(-19,-1,12,16,1,false);
+                Hall(19,-1,12,16,1,false,true);
+                Hall(-19,-1,12,16,1,false,true);
                 Sakura(-12,12,1.16f);
                 Sakura(12,12,1.26f);
             }
         }
+        if(CourtTiledRoofArt.Enabled)FinishCourtRoofTiles();
+        CourtRoofsSubmittedForQa(_instances);
     }
 
     private void OuterCourt(int style)

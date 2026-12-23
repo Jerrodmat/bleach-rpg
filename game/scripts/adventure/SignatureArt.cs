@@ -122,12 +122,22 @@ public partial class Expedition
         var center=Guest?f.Destination:f.A.Pos;
         f.A.Swing=.3f;
         if(center.DistanceSquaredTo(body.Position)>36*36)return;
-        audio.Play(j.Realm==1?AnimeSfxKind.SwordSlash:AnimeSfxKind.HitImpact,.75f+.15f*beat,-7);
+        // This one real, audible Returning Toll phase impact belongs to
+        // the three physical bronze bells, not an artificial body-contact
+        // sound for the players who avoided it. Hurt below is independent.
+        // Legacy footprint/classic, replica/party and every other boss keep
+        // precisely the old pair or single cue. The same impact time and
+        // all old visible rings stay authoritative.
+        bool bell=j.Realm==0&&Toll==TollPattern.Returning&&!Guest&&!Online&&!OnlineBusy&&
+            !PartyJoined&&PartyMembers.Count<=1&&!duel&&!inDojo&&!j.OpeningActive&&
+            !ContractActive&&!RaidActive&&!WarActive&&!Participating&&f.Boss&&
+            f.SignatureLocked&&f.SignatureBeat==beat&&audio.PlayReturningTollBell(beat);
+        if(!bell)audio.Play(j.Realm==1?AnimeSfxKind.SwordSlash:AnimeSfxKind.HitImpact,.75f+.15f*beat,-7);
         if(j.Realm==0){
             var band=Band(beat,Toll);
             Pulse(center,band.Outer*.5f,new Color("ffae42"),.19f);
             if(band.Disc>0)Pulse(center,band.Disc*.5f,new Color("ffae42"),.19f);
-            if(ReturningToll)audio.Play(AnimeSfxKind.KidoChime,beat switch {0=>.8f,1=>1.04f,_=>1.36f},-5);
+            if(ReturningToll&&!bell)audio.Play(AnimeSfxKind.KidoChime,beat switch {0=>.8f,1=>1.04f,_=>1.36f},-5);
         }else if(j.Realm==1){
             for(int i=0;i<2;i++){
                 var ray=Vector3.Right.Rotated(Vector3.Up,(beat+2*i)*Mathf.Pi/4)*SignatureProgress.Radius;

@@ -35,6 +35,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _stepStreams=new();
     readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _basicStreams=new();
     AudioStreamWav? _nightDemi,_nightReforged,_quincyRoyalPeak,_granReyDischarge,_nightJujisho,_nightDemiFinale;
+    readonly AudioStreamWav?[] _tollBells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
@@ -81,6 +82,11 @@ public partial class ProceduralAnimeAudio : Node
         }
         foreach(AnimeSfxKind kind in Enum.GetValues<AnimeSfxKind>())
             _streams[kind]=Build(new(GenericVoices[(int)kind],false,false,false,0));
+        // Three prewarmed actual Returning Toll bronze-note voices.
+        for(int i=0;i<_tollBells.Length;i++)
+            if(InkTollBellCue.Compose(i) is {} pcm)
+                _tollBells[i]=new AudioStreamWav
+                {Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,Data=pcm};
         // All named signature material families are baked up front. Each has
         // a normal, finale and release for ordinary/advanced forms; shared
         // material families avoid generating redundant clips for 209 schools.
@@ -453,6 +459,15 @@ public partial class ProceduralAnimeAudio : Node
             Stereo=false,
             Data=pcm
         };
+    }
+
+    // One phase-level bell instead of the former simultaneous generic
+    // body hit and chime. Real Hurt/guard/parry remains an independent owner.
+    internal bool PlayReturningTollBell(int beat)
+    {
+        if(_pool.Count==0||beat<0||beat>=_tollBells.Length||_tollBells[beat] is not {} clip)return false;
+        PlayStream(clip,1,-5);
+        return true;
     }
 
     public void Play(AnimeSfxKind kind,float pitchScale=1f,float volumeDb=-5f)

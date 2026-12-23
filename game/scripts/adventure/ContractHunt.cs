@@ -17,18 +17,22 @@ public partial class Expedition
     int contractTier, contractStep, contractSerial, contractPartySize;
     bool contractClean, contractRetry, syncContracts;
     bool contractDetour;
+    // Optional solo route decision; the existing paid checkpoint is the
+    // only durable record. Never serialize a half-chosen route.
+    bool contractChooseAtCheckpoint,contractChoicePending;
+    bool ContractSoloChoice=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1;
     float championStart=-1;
     Vector3 contractLastKill;
     bool ContractActive => contractTier != 0;
     const int ContractRange = SharedStoryProgress.Radius;
 
     // Road intersections have flat ground and clear approaches in all three realms.
-    Vector3 ContractSite(int tier,int step)
+    Vector3 ContractSite(int tier,int step,bool? detour=null)
     {
         int block = WorldLayout.BlockSize;
         int side = ((tier-8)/6)%2 == 0 ? -1 : 1;
         int row = 1 + ((tier-8)/12)%3;
-        if(contractDetour&&step==1)return new(side*block,0,(row+2)*block);
+        if((detour??contractDetour)&&step==1)return new(side*block,0,(row+2)*block);
         return step switch {
             0 => new(side*block,0,row*block),
             1 => new(0,0,row*block),
@@ -40,6 +44,8 @@ public partial class Expedition
     {
         ClearWritRoom();
         ClearScoutEscort();
+        contractChoicePending=false;
+        if(nextTier==0||nextTier!=contractTier)contractChooseAtCheckpoint=false;
         if(nextTier!=ScoutEscortProgress.Tier)contractEscort=false;
         if(nextTier!=WritDutyProgress.Tier)writDuty=null;
         if(ContractActive||nextTier!=0){
@@ -58,8 +64,10 @@ public partial class Expedition
         syncWorldAt=0;
     }
 
-    void StartContract(int tier,bool detour=false,bool duty=false,bool escort=false)
+    void StartContract(int tier,bool detour=false,bool duty=false,bool escort=false,bool chooseAtCheckpoint=false)
     {
+        if(chooseAtCheckpoint&&(!Contracts.Valid(tier)||!Contracts.Get(tier).HasDetour||
+            detour||duty||escort||!ContractSoloChoice||j.ContractStep(tier)!=0))return;
         if(duty&&(tier!=WritDutyProgress.Tier||Online||OnlineBusy))return;
         if(escort&&(tier!=ScoutEscortProgress.Tier||!detour||duty||Online||OnlineBusy||PartyJoined||
             j.ContractStep(tier)>1))return;
@@ -76,6 +84,7 @@ public partial class Expedition
         contractEscort=escort;
         championStart=tier==100&&!Online&&j.ContractStep(tier)==0?time:-1;
         SetContractWave(tier,j.ContractStep(tier),true);
+        contractChooseAtCheckpoint=chooseAtCheckpoint;
         Notify($"Lv {tier}   ·   {Contracts.Get(tier).Name}   /   F2   Details");
     }
 
@@ -131,7 +140,9 @@ public partial class Expedition
             writDuty.Begin(step);
             BuildWritRoom();
         }
-        if(writDuty==null||writDuty.Entered)SpawnContractPack(tier,step);
+        contractChoicePending=contractChooseAtCheckpoint&&step==1&&ContractSoloChoice&&
+            j.ContractStep(tier)==1&&Contracts.Get(tier).HasDetour&&writDuty==null&&!contractEscort;
+        if(!contractChoicePending&&(writDuty==null||writDuty.Entered))SpawnContractPack(tier,step);
         if(contractEscort&&tier==ScoutEscortProgress.Tier&&step==1&&contractDetour&&!Online&&!OnlineBusy)
             BuildScoutEscort(ContractSite(tier,step));
         if(deploy){
@@ -140,6 +151,25 @@ public partial class Expedition
             ResetFlow();
             DeployContract();
         }
+        if(contractChoicePending)Notify("Checkpoint earned · F2 to choose the next route");
+    }
+
+    void ChooseDeferredContractRoute(bool detour)
+    {
+        // The first paid wave already exists. Do not call SetContractWave
+        // or DeployContract: neither HP, SP, position nor receipts change.
+        if(!ContractActive||!contractChoicePending||contractStep!=1||!ContractSoloChoice||
+            !j.CanPlayContract(contractTier)||j.ContractStep(contractTier)!=1||
+            !Contracts.Get(contractTier).HasDetour||writDuty!=null||contractEscort||
+            foes.Any(f=>f.ContractKind>=0&&f.Hp>0))return;
+        contractChoicePending=contractChooseAtCheckpoint=false;
+        contractDetour=detour;
+        contractClean=true;
+        SpawnContractPack(contractTier,contractStep);
+        syncWorldAt=0;
+        Close();
+        Notify(detour?"Detour chosen · "+Contracts.Get(contractTier).DetourName:
+            "Direct route chosen · Wave 2");
     }
 
     void SpawnContractPack(int tier,int step)
@@ -189,6 +219,20 @@ public partial class Expedition
     void TickContracts(float dt=1f/60)
     {
         if(!ContractActive)return;
+        if(contractChoicePending)
+        {
+            if(!ContractSoloChoice)
+            {
+                SetContractWave(0,0,false);
+                Notify("Solo route decision ended · Earned checkpoint kept");
+            }
+            else if(contractRetry)
+            {
+                contractRetry=false;
+                Notify("Checkpoint kept · F2 to choose the next route");
+            }
+            return; // No enemies have been admitted; never auto-credit wave 2.
+        }
         if(writDuty is {Failed:true})
         {
             LoadContractWave(contractTier,contractStep,true);
@@ -242,6 +286,11 @@ public partial class Expedition
         var hunt=Contracts.Get(contractTier);
         var target=foes.Find(f=>f.ContractKind>=0&&f.Hp>0);
         hud.QuestTitle=$"{(j.CombatLevel<j.Level?"Sync":"Lv")} {contractTier}   ·   {(writDuty!=null?"Duty · ":"")}{hunt.Name}";
+        if(contractChoicePending)
+        {
+            hud.Objective="Checkpoint 1/3 earned\nF2   ·   Choose the direct route or detour";
+            return;
+        }
         bool eligible=j.CanPlayContract(contractTier)&&j.ContractStep(contractTier)==contractStep;
         string progress=eligible?"F2   Contract":"Assist only   ·   Different checkpoint";
         string mark=target==null?Guest?"Waiting for leader":"Collect   "+BearingTo(contractLastKill):

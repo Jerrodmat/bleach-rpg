@@ -7,7 +7,7 @@ public partial class WorldArt
     // The leading edge curves upward at each corner, with a darker lip and
     // a bright ridge cap. A frustum hull matches the four walkable roof faces.
     private readonly Dictionary<(float W,float D,float H),ConvexPolygonShape3D> tiledRoofs=[];
-    private void TileRoof(float x,float y,float z,float w,float d,float rise,bool formal)
+    private void TileRoof(float x,float y,float z,float w,float d,float rise,bool formal,bool court=false)
     {
         B(x,y-.34f,z,w-.86f,.46f,d-.86f,Soot);
         B(x,y-.235f,z,w-.33f,.105f,d-.33f,Beam);
@@ -16,7 +16,13 @@ public partial class WorldArt
         // rectangular roofs go askew and the ridge beams visibly float.
         var roof=_district*Basis.FromScale(new(w*1.4142f,rise,d*1.4142f))*new Basis(Vector3.Up,Mathf.Pi/4);
         var origin=_district*new Vector3(lotX+x,y+rise*.5f,lotZ+z);
-        _instances[3].Add((new Transform3D(roof,origin),new Color("40516c").SrgbToLinear()));
+        if(court&&CourtTiledRoofArt.Enabled)
+        {
+            var key=(w,d,rise);
+            if(!courtRoofTiles.TryGetValue(key,out var group))courtRoofTiles[key]=group=[];
+            group.Add(new Transform3D(_district,_district*new Vector3(lotX+x,y,lotZ+z)));
+        }
+        else _instances[3].Add((new Transform3D(roof,origin),new Color("40516c").SrgbToLinear()));
         B(x,y+rise,z,w*.44f,.22f,d*.44f,Jet);
         RoofCollider(x,y,z,w,d,rise);
         // Paired mortised beams pass through the hall. Each projecting end
@@ -50,6 +56,15 @@ public partial class WorldArt
             RoundedCorner(tip,horn,new(s,0,0));
             RoundedCorner(tip,horn,new(0,0,t));
         }
+    }
+
+    // Only the explicit central hall call sites queue roof skins. The
+    // queue never touches vanilla outskirts or the separately sculpted gate.
+    private readonly Dictionary<(float W,float D,float Rise),List<Transform3D>> courtRoofTiles=[];
+    private void FinishCourtRoofTiles()
+    {
+        CourtTiledRoofArt.Mount(_solid,courtRoofTiles);
+        courtRoofTiles.Clear();
     }
 
     // Identical original convex roof hull, also used by the sculpted
@@ -86,7 +101,7 @@ public partial class WorldArt
         }
     }
 
-    private void Hall(float x,float z,float w,float d,int stories,bool formal)
+    private void Hall(float x,float z,float w,float d,int stories,bool formal,bool court=false)
     {
         string trim=formal?"943d2b":Beam;
         for(int floor=0;floor<stories;floor++)
@@ -120,7 +135,7 @@ public partial class WorldArt
                 B(x+s*(width*.5f-.4f),y+1.01f,z,.64f,.12f,depth+.69f,"aa7040");
                 B(x,y+1.01f,z+s*(depth*.5f-.4f),width+.69f,.12f,.64f,"aa7040");
             }
-            TileRoof(x,y+5.16f,z,width+3.33f,depth+3.33f,2.26f,formal);
+            TileRoof(x,y+5.16f,z,width+3.33f,depth+3.33f,2.26f,formal,court);
         }
         float front=z+d*.5f;
         B(x,1.86f,front+.31f,4.76f,3.72f,.44f,Beam);
