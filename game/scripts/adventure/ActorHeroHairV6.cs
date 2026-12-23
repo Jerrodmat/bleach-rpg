@@ -18,8 +18,9 @@ internal sealed partial class Actor
         }
     }
 
-    static Dictionary<string,Mesh>? LoadHeroHairV6(string path)
+    static Dictionary<string,Mesh>? LoadHeroHairV6(string path,string[]? expected=null)
     {
+        expected??=HairV6Parts;
         try{
             Node? root=null;
             if(ResourceLoader.Exists(path))root=GD.Load<PackedScene>(path)?.Instantiate();
@@ -32,14 +33,14 @@ internal sealed partial class Actor
             try{
                 foreach(var part in root.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>()){
                     string name=part.Name.ToString();
-                    if(!HairV6Parts.Contains(name)||part.Mesh is not Mesh mesh||!ValidHeroMesh(mesh)||!meshes.TryAdd(name,mesh))return null;
+                    if(!expected.Contains(name)||part.Mesh is not Mesh mesh||!ValidHeroMesh(mesh)||!meshes.TryAdd(name,mesh))return null;
                     // The library is in head joint space, not a hidden extra rig.
                     if(!part.Transform.IsEqualApprox(Transform3D.Identity))return null;
                     if(!ValidHairV6Binding(name,mesh))return null;
                 }
             }
             finally{root.Free();}
-            return meshes.Count==HairV6Parts.Length&&HairV6Parts.All(meshes.ContainsKey)?meshes:null;
+            return meshes.Count==expected.Length&&expected.All(meshes.ContainsKey)?meshes:null;
         }
         catch(Exception ex){GD.PushWarning("Hero hair study unavailable: "+ex.GetType().Name);return null;}
     }

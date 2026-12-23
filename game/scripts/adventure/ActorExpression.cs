@@ -6,7 +6,7 @@ internal sealed partial class Actor
     // Each key is a complete drawing projected onto the Blender sculpt.
     // Keep the eye whites, irises and lashes on the same lid arc at every key.
     enum StrokePart { Fixed, Brow, Fold, Eye, Iris, Lash, Lip, LowerLip, Bite }
-    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0,bool mangaEyes=false,bool portraitV3=false)
+    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0,bool mangaEyes=false,bool portraitV3=false,bool faceV7=false,bool faceV7B=false)
     {
         readonly List<Vector3> rest=[],focus=[],blink=[],voice=[],hurt=[],smile=[];
         readonly List<Vector3> left=[],right=[];
@@ -59,49 +59,80 @@ internal sealed partial class Actor
                 }
                 float root=race switch{0=>female?.014f:.009f,1=>.004f,2=>.009f,4=>.012f,_=>.006f};
                 float arch=race switch{0=>.002f,2=>-.008f,4=>-.002f,5=>.002f,_=>-.004f};
-                neutral.Y+=weight*(Mathf.Lerp(arch,root,inner)+(side<0?(female?.003f:.0015f):0));
-                intent.Y+=weight*(.005f-.017f*inner);
-                intent.X-=side*inner*.005f*weight;
-                open=intent+Vector2.Up*(.003f*weight*inner);
-                closed=neutral;
-                closed.Y-=part==StrokePart.Fold?.009f:.002f;
-                wince.Y+=weight*((side<0?-.017f:-.012f)+.023f*inner);
-                wince.X-=side*inner*.004f;
-                amused=neutral;
-                amused.Y+=weight*(side<0?.013f-.008f*inner:-.006f);
+                if(faceV7){
+                    // Expressive intent without dragging the medial brow
+                    // into a permanently hostile V. Preserve explicit
+                    // wince, blink and asymmetric smirk independently.
+                    neutral.Y+=weight*(.001f+.003f*inner);
+                    intent.Y+=weight*(.003f-.008f*inner);
+                    intent.X-=side*inner*.0025f*weight;
+                    open=intent+Vector2.Up*(.007f*weight*inner);
+                    closed=neutral;closed.Y-=part==StrokePart.Fold?.006f:.002f;
+                    wince.Y+=weight*((side<0?-.013f:-.010f)+.017f*inner);
+                    wince.X-=side*inner*.003f;
+                    amused=neutral;amused.Y+=weight*(side<0?.011f-.005f*inner:-.004f);
+                }else{
+                    neutral.Y+=weight*(Mathf.Lerp(arch,root,inner)+(side<0?(female?.003f:.0015f):0));
+                    intent.Y+=weight*(.005f-.017f*inner);
+                    intent.X-=side*inner*.005f*weight;
+                    open=intent+Vector2.Up*(.003f*weight*inner);
+                    closed=neutral;
+                    closed.Y-=part==StrokePart.Fold?.009f:.002f;
+                    wince.Y+=weight*((side<0?-.017f:-.012f)+.023f*inner);
+                    wince.X-=side*inner*.004f;
+                    amused=neutral;
+                    amused.Y+=weight*(side<0?.013f-.008f*inner:-.006f);
+                }
             }else if(part is StrokePart.Eye or StrokePart.Iris or StrokePart.Lash){
-                bool iris=part==StrokePart.Iris;
-                float slant=x-.073f;
-                // Five apertures share the same blink and gaze keys. The
-                // inside corner stays close to the nose even at full focus.
-                var metrics=EyeMetrics.For(female,race,portraitV3);
-                float rise=metrics.Rise,height=metrics.Height,width=metrics.Width,taper=metrics.Taper;
-                float corner=Mathf.SmoothStep(.085f,.135f,x);
-                p.X+=side*slant*(width-1);
-                if(iris){
-                    // The iris disappears behind the upper lash. Avoid letting
-                    // the dark limbal ring draw over the crease above the eye.
-                    p.Y=Mathf.Clamp(p.Y,portraitV3?-.022f:female?-.022f:-.0175f,(portraitV3?.009f:female?.010f:.006f)+.24f*slant);
+                if(faceV7){
+                    bool iris=part==StrokePart.Iris;
+                    float slant=x-.073f;
+                    var metrics=EyeMetrics.For(female,race,portraitV3,true,faceV7B);
+                    float rawY=iris?Mathf.Clamp(p.Y,-.029f,.029f):p.Y;
+                    p.X+=side*slant*(metrics.Width-1);
+                    Vector2 Key(EyeKey k)=>new(p.X,WhiteY(female,metrics,x,rawY,side,k,true,faceV7B));
+                    neutral=Key(EyeKey.Rest);intent=Key(EyeKey.Focus);open=Key(EyeKey.Exert);
+                    closed=Key(EyeKey.Blink);wince=Key(EyeKey.Wince);amused=Key(EyeKey.Smirk);
+                    if(iris)open.X-=slant*side*.10f;
+                    if(part==StrokePart.Lash){
+                        float v=(rawY+.004f)*metrics.Height-.004f+metrics.Rise*slant;
+                        float ink=.37f*Mathf.Max(-.003f,v-.003f-.12f*slant);
+                        closed.Y+=ink;if(side<0)wince.Y+=ink;
+                    }
+                }else{
+                    bool iris=part==StrokePart.Iris;
+                    float slant=x-.073f;
+                    // Five apertures share the same blink and gaze keys. The
+                    // inside corner stays close to the nose even at full focus.
+                    var metrics=EyeMetrics.For(female,race,portraitV3);
+                    float rise=metrics.Rise,height=metrics.Height,width=metrics.Width,taper=metrics.Taper;
+                    float corner=Mathf.SmoothStep(.085f,.135f,x);
+                    p.X+=side*slant*(width-1);
+                    if(iris){
+                        // The iris disappears behind the upper lash. Avoid letting
+                        // the dark limbal ring draw over the crease above the eye.
+                        p.Y=Mathf.Clamp(p.Y,portraitV3?-.022f:female?-.022f:-.0175f,(portraitV3?.009f:female?.010f:.006f)+.24f*slant);
+                    }
+                    p.Y=(p.Y+.004f)*height-.004f+rise*slant+taper*corner;
+                    neutral=new(p.X,p.Y+.001f+.06f*(p.Y+.005f)-.04f*slant);
+                    intent=new(p.X,(female?.75f:.71f)*p.Y-.004f+.10f*slant);
+                    open=new(p.X,1.16f*p.Y+.002f+.125f*slant);
+                    if(iris){
+                        // A smaller iris in the wide-eyed contact pose.
+                        open.X-=slant*side*.18f;
+                        open.Y=.91f*p.Y+.08f*slant;
+                    }
+                    float arc=-.013f+1.47f*slant*slant+.051f*slant;
+                    // Fold the lower strokes into the eye seam without dragging
+                    // a second lash line down the cheek on a blink.
+                    float lash=part==StrokePart.Lash?.52f*Mathf.Max(-.004f,p.Y-.003f-.14f*slant):0;
+                    closed=new(p.X,arc+lash);
+                    var pinch=new Vector2(p.X,-.004f-1.45f*slant*slant+.039f*slant+lash);
+                    wince=side<0?pinch:pinch.Lerp(intent,.49f);
+                    amused=neutral.Lerp(intent,side>0?.64f:.23f);
                 }
-                p.Y=(p.Y+.004f)*height-.004f+rise*slant+taper*corner;
-                neutral=new(p.X,p.Y+.001f+.06f*(p.Y+.005f)-.04f*slant);
-                intent=new(p.X,(female?.75f:.71f)*p.Y-.004f+.10f*slant);
-                open=new(p.X,1.16f*p.Y+.002f+.125f*slant);
-                if(iris){
-                    // A smaller iris in the wide-eyed contact pose.
-                    open.X-=slant*side*.18f;
-                    open.Y=.91f*p.Y+.08f*slant;
-                }
-                float arc=-.013f+1.47f*slant*slant+.051f*slant;
-                // Fold the lower strokes into the eye seam without dragging
-                // a second lash line down the cheek on a blink.
-                float lash=part==StrokePart.Lash?.52f*Mathf.Max(-.004f,p.Y-.003f-.14f*slant):0;
-                closed=new(p.X,arc+lash);
-                var pinch=new Vector2(p.X,-.004f-1.45f*slant*slant+.039f*slant+lash);
-                wince=side<0?pinch:pinch.Lerp(intent,.49f);
-                amused=neutral.Lerp(intent,side>0?.64f:.23f);
             }else if(part is StrokePart.Lip or StrokePart.LowerLip or StrokePart.Bite){
-                float center=portraitV3?-.123f:female?-.121f:-.133f;
+                float center=faceV7?HeroFaceLipY(female):portraitV3?-.123f:female?-.121f:-.133f;
                 float corner=Mathf.SmoothStep(.009f,female?.042f:.051f,x);
                 if(part==StrokePart.Bite){
                     // The coloured mouth interior collapses under the resting lip.
@@ -109,14 +140,14 @@ internal sealed partial class Actor
                     wince.Y=center+.46f*(p.Y-center)-corner*.007f;
                     wince.X*=1.04f;
                 }else{
-                    float ease=race switch{0=>.004f,1=>-.002f,2=>-.001f,4=>.006f,_=>.002f};
+                    float ease=faceV7?.001f:race switch{0=>.004f,1=>-.002f,2=>-.001f,4=>.006f,_=>.002f};
                     neutral.Y+=corner*(ease+(side>0?.003f:0));
                     closed=neutral;
-                    intent.Y-=corner*.008f;
+                    intent.Y-=corner*(faceV7?.004f:.008f);
                     amused.Y+=corner*(side<0?.018f:.008f);
                     amused.X*=1.08f;
                     if(part==StrokePart.LowerLip){
-                        open.Y-=female?.033f:.038f;
+                        open.Y-=faceV7?(female?.026f:.030f):female?.033f:.038f;
                         wince.Y-=.016f;
                     }else{
                         open.Y+=.005f-.010f*corner;
@@ -131,12 +162,12 @@ internal sealed partial class Actor
             bool crop=mangaEyes&&socketSide==0&&part==StrokePart.Iris;
             if(crop)
             {
-                neutral=ClipEye(female,race,side,neutral,EyeKey.Rest,portraitV3);
-                intent=ClipEye(female,race,side,intent,EyeKey.Focus,portraitV3);
-                closed=ClipEye(female,race,side,closed,EyeKey.Blink,portraitV3);
-                open=ClipEye(female,race,side,open,EyeKey.Exert,portraitV3);
-                wince=ClipEye(female,race,side,wince,EyeKey.Wince,portraitV3);
-                amused=ClipEye(female,race,side,amused,EyeKey.Smirk,portraitV3);
+                neutral=ClipEye(female,race,side,neutral,EyeKey.Rest,portraitV3,faceV7,faceV7B);
+                intent=ClipEye(female,race,side,intent,EyeKey.Focus,portraitV3,faceV7,faceV7B);
+                closed=ClipEye(female,race,side,closed,EyeKey.Blink,portraitV3,faceV7,faceV7B);
+                open=ClipEye(female,race,side,open,EyeKey.Exert,portraitV3,faceV7,faceV7B);
+                wince=ClipEye(female,race,side,wince,EyeKey.Wince,portraitV3,faceV7,faceV7B);
+                amused=ClipEye(female,race,side,amused,EyeKey.Smirk,portraitV3,faceV7,faceV7B);
             }
             var basePoint=project(neutral,lift);
             Vector3 Draw(Vector2 pos)=>pos==neutral?basePoint:project(pos,lift);
@@ -152,8 +183,8 @@ internal sealed partial class Actor
                 Vector2 towardLeft=neutral-step,towardRight=neutral+step;
                 if(crop)
                 {
-                    towardLeft=ClipEye(female,race,side,towardLeft,EyeKey.Rest,portraitV3);
-                    towardRight=ClipEye(female,race,side,towardRight,EyeKey.Rest,portraitV3);
+                    towardLeft=ClipEye(female,race,side,towardLeft,EyeKey.Rest,portraitV3,faceV7,faceV7B);
+                    towardRight=ClipEye(female,race,side,towardRight,EyeKey.Rest,portraitV3,faceV7,faceV7B);
                 }
                 left.Add(project(towardLeft,lift));
                 right.Add(project(towardRight,lift));

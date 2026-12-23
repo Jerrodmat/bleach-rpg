@@ -20,6 +20,7 @@ public partial class Expedition
 
     void ResetPitchRally()
     {
+        EndPitchField();
         park = null;
         pitchMoment = null;
         threadAt = replayThreadUntil = cheerEnds = 0;
@@ -35,10 +36,12 @@ public partial class Expedition
         if (park!=null && (!IsInstanceValid(park.Root) || !park.Root.IsInsideTree())) park = null;
         if (!nearby)
         {
+            EndPitchField();
             if (park?.Root.Visible==true) park.Root.Hide();
             if (!lead && !IsInstanceValid(pitchMoment)) return;
         }
         bool quiet = RallyQuiet();
+        TickPitchField(quiet);
         if (!quiet && IsInstanceValid(pitchMoment))
         {
             pitchMoment!.QueueFree();

@@ -68,7 +68,7 @@ public partial class Expedition
         if(settlement.Length>0)return settlement;
         if(NearbyChime() is >=0 and var site)return ChimePrompt(site);
         if(NearbyStamp() is >=0 and var stamp)return "E "+StampActions[stamp];
-        if(NearPitchBench())return "E Inspect the glove   ·   Hold Q for the sightline";
+        if(NearPitchBench())return PitchBenchPrompt();
         if(j.Realm!=0&&RealmVisitPrompt() is {Length:>0} trip)return PassagePromptSuffix(trip);
         if(SkylineRelayPrompt() is {Length:>0} relay)return relay;
         if(NearFieldSite() is int fieldSite)return FieldPrompt(fieldSite);

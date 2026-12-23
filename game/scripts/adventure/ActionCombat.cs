@@ -202,6 +202,7 @@ public partial class Expedition
             Perfect("Perfect dodge",foe);
             return;
         }
+        if(WardenFinalLatticeDodge())return;
         RiftCeroDodge();
     }
     void Perfect(string label,Foe? source){

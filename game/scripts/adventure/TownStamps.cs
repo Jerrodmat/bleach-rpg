@@ -79,10 +79,16 @@ public partial class Expedition
     void InspectPitchBench()
     {
         if(!NearPitchBench()){Close();return;}
+        if(TryPitchFieldAnswer())return;
         string card="A glove rests in a jersey with a stitched seven. Inside is the pitcher’s scorecard. “Last game my big sister saw. I still save her seat.”\n\nA Lantern market ticket under the seat bears three marks. Two short, one long.";
         var list=Menu("One more pitch   /   Left field",j.SevenLit?
             "The boy has added a line to the scorecard. “I looked up this time. She was waving.” The seven still shines.":card);
-        if(j.CanCallFromStands)Button(list,"Call her from the stands",()=>ChoosePitchSeat());
+        if(j.CanCallFromStands)
+        {
+            Button(list,"Call her from the stands",()=>ChoosePitchSeat());
+            if(park!=null&&IsInstanceValid(park.Root))
+                Button(list,"Try the cheer on the field",BeginPitchField);
+        }
         if(j.SevenLit)Button(list,"Remember the wave",()=>{Close();if(NearPitchBench())PlayFamilyCheer();});
         OfferPassage(list);
         if(j.VisitedTownSite(2))Button(list,"Set the signed ball down",()=>{

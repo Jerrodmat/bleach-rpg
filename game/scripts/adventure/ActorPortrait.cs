@@ -143,21 +143,30 @@ internal sealed partial class Actor
         var skin=Dye(skinTone,kind:2);
         var complexion=Dye(skinTone,kind:2);
         ShadeBangs(skin);
+        if(heroFaceV7){
+            skin.SetShaderParameter("hero_face_v7",true);
+            if(heroFaceV7B){
+                skin.SetShaderParameter("hero_face_v7b",true);
+                skin.SetShaderParameter("hero_cut_v5_face",false);
+            }
+            skin.NextPass=Stroke(.69f);
+        }
         var line=Ink(new Color("140f1c"));
-        var contour=Ink(skinTone.Lerp(new Color("321f2c"),.64f));
+        var contour=Ink(skinTone.Lerp(new Color("321f2c"),heroFaceV7?.40f:.64f));
         var blush=Ink(skinTone.Lerp(new Color("ad5243"),.12f));
-        var underLid=Ink(new Color("9890ad"));
+        var underLid=Ink(new Color(heroFaceV7?"c2b9c7":"9890ad"));
         var highlight=Ink(skinTone.Lerp(Colors.White,.36f));
         var shadow=Ink(skinTone.Lerp(new Color("782e36"),.47f));
-        var eyeShade=heroCutV5?Ink(skinTone.Lerp(new Color("533947"),.24f)):shadow;
-        var lip=Ink(skinTone.Lerp(new Color("32131e"),.81f));
+        var eyeShade=heroFaceV7?Ink(skinTone.Lerp(new Color("6c4657"),.17f)):
+            heroCutV5?Ink(skinTone.Lerp(new Color("533947"),.24f)):shadow;
+        var lip=Ink(skinTone.Lerp(new Color(heroFaceV7?"57303c":"32131e"),heroFaceV7?.57f:.81f));
         var white=Ink(new Color("fff6f0"));
-        var brow=Ink(locks.Lerp(new Color("1d1321"),.78f));
+        var brow=Ink(locks.Lerp(new Color("1d1321"),heroFaceV7?(heroFaceV7B?(female?.68f:.73f):(female?.56f:.70f)):.78f));
         var pupil=Ink(iris.Lerp(new Color("090819"),.93f));
-        var limbal=Ink(iris.Lerp(new Color("171326"),.74f));
+        var limbal=Ink(iris.Lerp(new Color("171326"),heroFaceV7?.63f:.74f));
         var jewel=Ink(iris);
         var irisShade=Ink(iris.Lerp(new Color("251e36"),.54f));
-        var gleam=Ink(iris.Lerp(Colors.White,.58f));
+        var gleam=Ink(iris.Lerp(Colors.White,heroFaceV7?.46f:.58f));
         var vermilion=Ink(new Color("9e2932"));
         var profile=female?FemaleProfile:MaleProfile;
         var (skull,surface)=HeadForForm(skin);
@@ -175,7 +184,7 @@ internal sealed partial class Actor
         }
         var neck=Part(head,complexion,ClothGrid(36,12,(u,t)=>
             Throat((.5f-u)*Mathf.Tau,Mathf.Lerp(.093f,.365f,t))),default);
-        var jawShade=Ink(skinTone.Lerp(new Color("70313d"),.40f));
+        var jawShade=Ink(skinTone.Lerp(new Color("70313d"),heroFaceV7?.26f:.40f));
         Part(neck,jawShade,ClothGrid(32,6,(u,t)=>{
             float a=(u-.5f)*Mathf.Pi*1.26f;
             float span=1-Mathf.Abs(2*u-1);
@@ -186,7 +195,7 @@ internal sealed partial class Actor
 
 
         mangaEyes=MangaEyeArtEnabled;
-        var drawing=new FacialDrawing(female,race,Project,mangaEyes:mangaEyes,portraitV3:HeroWideEye);
+        var drawing=new FacialDrawing(female,race,Project,mangaEyes:mangaEyes,portraitV3:HeroWideEye,faceV7:heroFaceV7,faceV7B:heroFaceV7B);
         var region=StrokePart.Fixed;
         void Paint(Node3D anchor,Material mat,int side,float lift,params Vector2[] polygon)
         {
@@ -242,16 +251,64 @@ internal sealed partial class Actor
                 // Echo the slit through the intact mask.
                 Paint(eyes,pupil,s,.0054f,P(0,.87f),P(.32f,.09f),P(0,-.72f),P(-.32f,.09f));
             }else{
-                float width=HeroWideEye?.42f:race switch{0=>.46f,1=>.36f,2=>.4f,_=>.51f};
+                float width=heroFaceV7?(heroFaceV7B?.42f:.44f):HeroWideEye?.42f:race switch{0=>.46f,1=>.36f,2=>.4f,_=>.51f};
                 Oval(pupil,s,.0054f,x,y+.17f*r,w*width,r*.64f);
             }
             Paint(eyes,gleam,s,.0058f,P(-.63f,-.36f),P(-.16f,-.62f),P(.37f,-.52f),
                 P(.62f,-.35f),P(.39f,-.68f),P(-.01f,-.78f),P(-.41f,-.69f));
-            if(race is 1 or 2 or 5){
+            if(heroFaceV7){
+                // Two quiet rounded reflections instead of a hard zigzag.
+                // Both are still Iris strokes; all blink/gaze keys clip
+                // them to the exact new painted aperture.
+                Oval(white,s,.0064f,x-.35f*w*s,y+.28f*r,.23f*w,.19f*r);
+                Oval(white,s,.0064f,x+.57f*w*s,y-.30f*r,.105f*w,.105f*r);
+            }else if(race is 1 or 2 or 5){
                 Paint(eyes,white,s,.0064f,P(-.76f*s,.23f),P(-.27f*s,.43f),
                     P(-.16f*s,.13f),P(-.45f*s,-.045f));
             }else Oval(white,s,.0064f,x-.4f*w*s,y+.18f*r,.27f*w,.24f*r);
-            if(female||race==4)Oval(white,s,.0064f,x+.59f*w*s,y-.32f*r,.117f*w,.13f*r);
+            if(!heroFaceV7&&(female||race==4))Oval(white,s,.0064f,x+.59f*w*s,y-.32f*r,.117f*w,.13f*r);
+            region=StrokePart.Fixed;
+        }
+        void HeroFace7Eye(int s)
+        {
+            // Authored graceful brow, one contiguous top lash and a
+            // low-contrast crease along the actual recessed orbital plane.
+            // Every silhouette/pigment is projected to the same new mesh.
+            region=StrokePart.Brow;
+            if(female)Paint(head,brow,s,.0028f,new(.025f,.047f),new(.041f,.055f),new(.068f,.062f),
+                new(.097f,.065f),new(.119f,.062f),new(.138f,.052f),new(.116f,.057f),
+                new(.094f,.060f),new(.068f,.057f),new(.041f,.049f),new(.028f,.042f));
+            else Paint(head,brow,s,.0028f,new(.023f,.038f),new(.041f,.047f),new(.073f,.055f),
+                new(.101f,.057f),new(.123f,.054f),new(.138f,.045f),new(.115f,.047f),
+                new(.097f,.048f),new(.070f,.047f),new(.039f,.040f),new(.027f,.033f));
+            region=StrokePart.Fold;
+            Paint(head,eyeShade,s,.0017f,new(.040f,.016f),new(.069f,.030f),new(.099f,.033f),
+                new(.124f,.022f),new(.098f,.030f),new(.069f,.027f),new(.043f,.013f));
+            region=StrokePart.Fixed;
+            Paint(eyes,white,s,.0024f,EyeWhiteShape(female,false,true));
+            // Thin upper-lid shadow is restricted near the aperture edge.
+            float hi=female?.022f:.017f;
+            Paint(eyes,underLid,s,.003f,new(.031f,.001f),new(.062f,hi-.002f),
+                new(.086f,hi),new(.113f,hi-.004f),new(.132f,.008f),
+                new(.112f,hi-.011f),new(.084f,hi-.008f),new(.060f,hi-.010f),new(.038f,.001f));
+            Iris(s,.077f,-.001f,heroFaceV7B?(female?.0195f:.0193f):(female?.0238f:.0215f));
+            if(female)Paint(eyes,line,s,.007f,new(.021f,-.006f),new(.038f,.012f),new(.061f,.024f),
+                new(.086f,.029f),new(.112f,.025f),new(.139f,.012f),new(.145f,.015f),
+                new(.139f,.004f),new(.125f,.011f),new(.111f,.018f),new(.086f,.022f),
+                new(.061f,.019f),new(.039f,.008f),new(.025f,-.006f));
+            else Paint(eyes,line,s,.007f,new(.021f,-.008f),new(.039f,.011f),new(.064f,.020f),
+                new(.088f,.023f),new(.113f,.020f),new(.138f,.011f),new(.142f,.011f),
+                new(.137f,.003f),new(.123f,.008f),new(.111f,.013f),new(.088f,.016f),
+                new(.064f,.014f),new(.040f,.007f),new(.026f,-.007f));
+            if(female)Paint(eyes,contour,s,.0035f,new(.035f,-.013f),new(.057f,-.021f),
+                new(.084f,-.024f),new(.109f,-.019f),new(.129f,-.005f),
+                new(.113f,-.022f),new(.084f,-.027f),new(.057f,-.024f),new(.039f,-.017f));
+            else Paint(eyes,contour,s,.0035f,new(.036f,-.012f),new(.055f,-.018f),
+                new(.083f,-.020f),new(.108f,-.016f),new(.129f,-.006f),
+                new(.111f,-.019f),new(.083f,-.023f),new(.055f,-.021f),new(.039f,-.015f));
+            // One fine lower-lid transition on skin, not a red cheek polygon.
+            Paint(head,eyeShade,s,.0016f,new(.065f,-.034f),new(.090f,-.033f),new(.117f,-.024f),
+                new(.091f,-.036f),new(.071f,-.036f));
             region=StrokePart.Fixed;
         }
         void FemaleEye(int s)
@@ -363,7 +420,7 @@ internal sealed partial class Actor
             Part(ear,complexion,new SphereMesh{Radius=.009f,Height=.037f},new(-s*.007f,-.005f,earMesh==null?-.026f:-.012f));
             Part(ear,metal,Shape(new(.008f,0,0),new(-.01f,.012f,.012f),new(-.054f,0,0)),new(0,-.039f,-.012f));
 
-            if(female)FemaleEye(s);else MaleEye(s);
+            if(heroFaceV7)HeroFace7Eye(s);else if(female)FemaleEye(s);else MaleEye(s);
             switch(mark){
                 case 1 when s==1:
                     Paint(head,shadow,s,.006f,new(.132f,.105f),new(.105f,.032f),new(.096f,.03f));
@@ -384,7 +441,18 @@ internal sealed partial class Actor
                     break;
             }
         }
-        if(female){
+        if(heroFaceV7){
+            float center=HeroFaceLipY(female),w=female?.035f:.042f;
+            Vector2 Mouth(float u,float v)=>new(w*u,center+v);
+            region=StrokePart.Lip;
+            Paint(head,blush,1,.0017f,Mouth(-1,0),Mouth(-.40f,.003f),Mouth(0,.001f),
+                Mouth(.40f,.003f),Mouth(1,0),Mouth(.43f,-.008f),Mouth(-.43f,-.008f));
+            Paint(head,lip,1,.003f,Mouth(-1,0),Mouth(-.42f,.0015f),Mouth(0,-.0008f),
+                Mouth(.42f,.0015f),Mouth(1,0),Mouth(.45f,-.0028f),Mouth(0,-.0034f),Mouth(-.45f,-.0028f));
+            region=StrokePart.LowerLip;
+            Paint(head,eyeShade,1,.0017f,Mouth(-.38f,-.013f),Mouth(.38f,-.012f),
+                Mouth(.15f,-.015f),Mouth(-.17f,-.015f));
+        }else if(female){
             if(skull==null)Part(head,skin,Profile(28,new(.01f,0,0,.011f),new(-.035f,.009f,.012f,.005f),
                 new(-.067f,.011f,.02f,-.002f),new(-.077f,.003f,.005f,.003f)),new(0,0,-.196f));
             region=StrokePart.Lip;
@@ -413,9 +481,9 @@ internal sealed partial class Actor
             else Paint(head,shadow,1,.002f,new(-.018f,-.152f),new(.022f,-.151f),new(.007f,-.156f));
         }
         region=StrokePart.Bite;
-        float y=HeroWideEye?-.123f:female?-.12f:-.132f;
-        float mouth=HeroWideEye?.047f:female?.043f:.052f;
-        float depth=HeroWideEye?.044f:female?.041f:.046f;
+        float y=heroFaceV7?HeroFaceLipY(female):HeroWideEye?-.123f:female?-.12f:-.132f;
+        float mouth=heroFaceV7?(female?.035f:.042f):HeroWideEye?.047f:female?.043f:.052f;
+        float depth=heroFaceV7?(female?.032f:.038f):HeroWideEye?.044f:female?.041f:.046f;
         // Project a tapered mouth, broken tooth edge and tongue onto the
         // jaw. The drawing flattens to one fine line between syllables.
         Vector2 M(float u,float v)=>new(u*mouth,y+v*depth);

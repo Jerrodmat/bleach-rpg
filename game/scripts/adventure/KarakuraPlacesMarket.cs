@@ -4,6 +4,7 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    readonly bool marketYagura=LanternMarketYaguraArt.Enabled;
     private void LanternMarket()
     {
         B(0,.009f,0,50,.014f,50,"94ac64");
@@ -50,7 +51,7 @@ public partial class WorldArt
         PlaceLight(0,3.6f,14);
         PlaceLight(0,3.6f,0);
         B(0,.7f,-14,8,1.4f,8,Wood,true);
-        for(int i=-6; i<=6; i++)
+        if(!marketYagura)for(int i=-6; i<=6; i++)
         {
             string tone=i%2==0?"c63436":Plaster;
             B(i*.61f,.7f,-14,.61f,1.24f,8.15f,tone);
@@ -58,8 +59,10 @@ public partial class WorldArt
         }
         B(0,1.34f,-14,8.34f,.13f,8.34f,"d38b4e");
         B(0,5.82f,-14,9.3f,.35f,9.3f,Red,true);
-        B(0,6.19f,-14,9.47f,.44f,9.47f,Tile);
-        for(int i=0; i<7; i++) B(0,6.48f+i*.24f,-14,8.6f-i*.88f,.27f,8.6f-i*.88f,Tile);
+        if(!marketYagura){
+            B(0,6.19f,-14,9.47f,.44f,9.47f,Tile);
+            for(int i=0; i<7; i++) B(0,6.48f+i*.24f,-14,8.6f-i*.88f,.27f,8.6f-i*.88f,Tile);
+        }
         for(int s=-1; s<=1; s+=2)
         for(int j=-1; j<=1; j+=2)
         {
@@ -72,9 +75,9 @@ public partial class WorldArt
             new(3,.2f,Mathf.Sqrt(10.96f)),pitch);
         for(int i=0; i<7; i++) B(0,.2f*i,-20.79f+i*3f/7,3,.2f,.44f,"ad613b");
         B(0,1.83f,-14,2.15f,.86f,1.6f,Wood);
-        L(new(0,3,-14.94f),new(0,3,-13.06f),2.32f,"a33923");
+        if(!marketYagura)L(new(0,3,-14.94f),new(0,3,-13.06f),2.32f,"a33923");
         Collider(new(lotX,2.8f,lotZ-14),new(2.14f,2.8f,2.12f));
-        for(int s=-1; s<=1; s+=2)
+        if(!marketYagura)for(int s=-1; s<=1; s+=2)
         {
             L(new(0,3,-14+s*.92f),new(0,3,-14+s*1.03f),2.44f,Ink);
             L(new(0,3,-14+s*1.03f),new(0,3,-14+s*1.08f),2.18f,"ffdeab");
@@ -84,6 +87,8 @@ public partial class WorldArt
                 B(Mathf.Cos(a)*.97f,3+Mathf.Sin(a)*.97f,-14+s*1.1f,.11f,.11f,.06f,Wood);
             }
         }
+        if(marketYagura)LanternMarketYaguraArt.Mount(_solid,
+            new Transform3D(_district,_district*new Vector3(lotX,0,lotZ)));
         PlaceLight(0,4.3f,-11.4f);
     }
 

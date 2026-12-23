@@ -38,6 +38,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
+    readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
     AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
     AudioStreamWav? _senkaimonGate,_gargantaGate;
@@ -209,6 +210,18 @@ public partial class ProceduralAnimeAudio : Node
                 InkHakkaIcePcm.Decode(),
                 _signatureStreams[new(InkSoundSynth.Voice.Frost,false,false,false,0)].Data)
         };
+        // Four distinct authored water finals; original V3 and other water
+        // family cues remain immutable. Prewarm at scene load only.
+        for(int i=0;i<_harribelWaterFinale.Length;i++)
+        {
+            bool peak=(i&1)!=0;
+            _harribelWaterFinale[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkHarribelWaterCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.ArrancarWater,peak,false,true,0)].Data,
+                    i>=2,peak)
+            };
+        }
         byte[] pressureReveal=_streams[AnimeSfxKind.BankaiBurst].Data;
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
@@ -647,6 +660,14 @@ public partial class ProceduralAnimeAudio : Node
         // Lanza del Relámpago, not the long Cero Oscuras beam shared by
         // the base family. Select the already prewarmed lance transient.
         // Keep both release cues, the opener, and Dark Pinion unchanged.
+        // Actual admitted Harribel finale only: broad target-local crest
+        // versus narrow pressure fan. Keep one ordinary cast owner.
+        if(form==5&&!release&&finisher&&(schoolName is "Flood Shark" or "Rain Shark")&&
+            _harribelWaterFinale[(schoolName=="Rain Shark"?2:0)+(peak?1:0)] is {} water)
+        {
+            PlayStream(water,1f,-5.5f);
+            return true;
+        }
         var family=InkSoundSynth.ForFactionCue(form,schoolName,peak,release,finisher);
         var key=new SoundKey(family,peak,release,finisher&&!release,band);
         if(!_signatureStreams.TryGetValue(key,out var stream))return false;

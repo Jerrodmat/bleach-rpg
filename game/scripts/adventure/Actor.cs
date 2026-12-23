@@ -138,6 +138,8 @@ internal sealed partial class Actor
         useSkeleton=!monster && !Classic && Sculpt(female?"FemaleTorso":"MaleTorso")!=null;
         heroAtelier2=useSkeleton&&SelectHeroAtelier(look);
         heroCutV5=SelectHeroCutV5(look);
+        heroFaceV7=SelectHeroFaceV7(look);
+        heroFaceV7B=heroFaceV7&&HeroFaceV7BEnabled;
         heroCutV4=SelectHeroCutV4(look)||heroCutV5;
         // The portrait study is deliberately separate from the earlier
         // optional Hero Atelier import and old-eye A/B.

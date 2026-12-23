@@ -28,7 +28,10 @@ uniform bool academy_tailor_v2=false;
 uniform bool hero_cut_v4=false;
 uniform bool hero_cut_v5_lock=false;
 uniform bool hero_hair_v6=false; // reviewed closed lofts only
+uniform bool hero_hair_frost_v7=false; // original Frost Sweep only
 uniform bool hero_cut_v5_face=false;
+uniform bool hero_face_v7=false;
+uniform bool hero_face_v7b=false;
 uniform bool short_jaw=false;
 uniform vec3 face_shape=vec3(0.); // jaw width change, chin extension, bridge projection
 uniform sampler2D face_planes : filter_linear, repeat_disable;
@@ -332,6 +335,14 @@ void fragment(){
             ridge=nose_ink(normalize(axes[0].xyz).z);
             float region=1.-smoothstep(-.128,-.034,local_point.z);
             cheek=mix(cheek,portrait_plane(lateral,front),region);
+            if(hero_face_v7){
+                // A broad softer ceramic-anime plane. The sculpted socket,
+                // cheek and small bridge now carry volume; avoid doubling
+                // the geometry with a dark red wedge. Keep fringe ownership.
+                float soft=1.-smoothstep(-.13,.26,light);
+                cheek=mix(soft,cheek,hero_face_v7b?.42:.36);
+                ridge*=.32;
+            }
         }
         vec3 warm=base*vec3(1.035,.995,.985);
         vec3 shadow=base*vec3(.675,.447,.533)+vec3(.001,.0008,.004);
@@ -344,6 +355,7 @@ void fragment(){
             // cheek planes instead of doubling them with heavy pigment.
             shadow=mix(shadow,base*vec3(.74,.56,.60),.38);
         }
+        if(hero_face_v7)shadow=mix(shadow,base*vec3(.81,.66,.70),hero_face_v7b?.53:.64);
         value=mix(warm,shadow,max(cheek,cast));
         value*=1.-.19*cast*cheek;
         float bounce=cheek*(1.-cast)*(1.-edge(.207,facing));
@@ -403,6 +415,23 @@ void fragment(){
             value*=1.-.11*seam;
             glint=.045*glint+plane*(.72*band+.24*filament*taper);
             reflection=vec3(.105,.139,.218)+base*vec3(.17,.22,.27);
+        }
+        if(hero_hair_frost_v7){
+            // Deliberate anime ink planes. Each real broad curved lock gets
+            // one arched ribbon highlight, a narrow offset accent, and a
+            // darker seam at the adjacent lock. The cap/root is matte.
+            float t=UV.y;
+            float u=UV.x+.12*sin(3.14159*t)-.07*t;
+            float life=smoothstep(.06,.20,t)*(1.-smoothstep(.72,.97,t));
+            float sweep=smoothstep(.14,.31,t)*(1.-smoothstep(.58,.80,t));
+            float broad=smoothstep(.10,.25,u)*(1.-smoothstep(.50,.68,u));
+            float nib=smoothstep(.65,.70,u)*(1.-smoothstep(.755,.82,u));
+            float niblength=smoothstep(.26,.36,t)*(1.-smoothstep(.54,.69,t));
+            float occlusion=(1.-smoothstep(.03,.17,u)+smoothstep(.82,.97,u))*life;
+            value=mix(value,deep,.34*occlusion);
+            float keyplane=edge(.31,layer)*edge(.19,facing);
+            glint=.035*glint+keyplane*life*(.96*broad*sweep+.37*nib*niblength);
+            reflection=(vec3(.11,.147,.24)+base*vec3(.37,.48,.64))*(1.-.32*pearl);
         }
         value+=reflection*glint*(reaper_ink?.62:1.);
         float rim=(1.-edge(.32,facing))*edge(-.04,n.y)*edge(-.48,layer);
@@ -697,6 +726,7 @@ void fragment(){
     float width=surface_kind==2?.059:surface_kind==1?.146:.118;
     if(reaper_ink)width*=surface_kind==2?1.10:1.15;
     if(hero_cut_v4) width*=surface_kind==1?.84:surface_kind==2?.90:.93;
+    if(hero_face_v7&&surface_kind==2)width*=.79;
     float line=1.-edge(width*pressure,facing);
     value=mix(value,ink,line*.95);
 #ifdef SOCIETY
