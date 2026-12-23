@@ -22,9 +22,14 @@ public partial class Expedition
         if (Participating || time<clashReady || InFlight || dodge>0 || recovery>0 || practice!=null) return default;
         if(focus is {} choir&&ChoirCeroContest(choir)&&cooldown[0]<=0&&SealedSlot!=1&&
             energy>=ClashProgress.BeamCost)return(choir,true);
+        bool MeleeWarning(Foe f)=>f.Hp>0 && f.Windup>0 && !f.Ring && f.MawMove==MawPattern.None &&
+            (!f.Boss || f.AttackPlan.Melee) && InsideAttack(f) && Engaged(f);
+        // In an overlapping pack, the explicitly locked legal warning is
+        // the intended weapon exchange. Keep the original roster fallback
+        // when that target cannot actually be clashed at this instant.
+        if(focus is {} locked&&foes.Contains(locked)&&MeleeWarning(locked))return(locked,false);
         foreach(var f in foes)
-            if (f.Hp>0 && f.Windup>0 && !f.Ring && f.MawMove==MawPattern.None && (!f.Boss || f.AttackPlan.Melee) && InsideAttack(f) && Engaged(f))
-                return (f,false);
+            if(MeleeWarning(f))return(f,false);
         if (focus is { Hp:>0, Stun:<=0, Windup:<=0, SignatureUntil:0 } && !focus.A.InAir && cooldown[0]<=0 && SealedSlot!=1
             && energy>=ClashProgress.BeamCost && focus.A.Pos.DistanceTo(body.Position) is >=4 and <=18
             && Flat(focus.A.Pos-body.Position).Normalized().Dot(Forward)>.65f)

@@ -69,6 +69,21 @@ public sealed partial class Journey
         _ => ""
     };
 
+    // The same ordered mark supplies both the instruction and the explicit
+    // bound-art affordance; no new proof condition is introduced.
+    private PackMark NextPackAction
+    {
+        get
+        {
+            var missing=PackChallenge & ~CurrentMarks;
+            foreach(var action in PackActions)if((missing & action)!=0)return action;
+            return PackMark.None;
+        }
+    }
+    internal int HollowProofArt=>!IsHollow||OpeningActive||CanEvolve||HollowEvolutionComplete?0:
+        HollowEvolutionStage>=3&&!OriginComplete?OriginProofArt:
+        NextPackAction switch {PackMark.Fang or PackMark.Signal=>1,PackMark.Rend=>2,_=>0};
+
     internal string HollowQuestHint
     {
         get
@@ -78,9 +93,7 @@ public sealed partial class Journey
             if (HollowEvolutionComplete) return "Vasto Lorde   ·   Evolution complete";
             if (CanEvolve) return $"M   ·   Evolve into {NextStage} out of combat";
             if (HollowEvolutionStage>=3 && !OriginComplete) return OriginHint;
-            var missing=PackChallenge & ~CurrentMarks;
-            foreach (var action in PackActions)
-                if ((missing & action)!=0) return PackAction(action);
+            if(NextPackAction!=PackMark.None)return PackAction(NextPackAction);
             if (HollowKills<HollowHuntGoal) return $"Hunt live enemies to reach {NextStage}";
             return $"Defeat {Hunts[Cleared].Boss} in {RealmLabel(Cleared)}";
         }

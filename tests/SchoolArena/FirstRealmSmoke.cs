@@ -201,7 +201,7 @@ public partial class Expedition
             await Wait(6);
         }
 
-        async Task Proof()
+        async Task Proof(bool useHotbar=false)
         {
             int previous=j.OriginStep;
             for(int attempt=0;attempt<4&&j.OriginStep==previous;attempt++)
@@ -221,8 +221,17 @@ public partial class Expedition
                     Check(InFlight,"real airborne proof");
                     InputStrike(0);await Wait(35);
                 }
-                else if(art1){InputStrike(1);await Wait(30);}
-                else if(art2){InputStrike(2);await Wait(30);}
+                else if(art1||art2)
+                {
+                    int art=art1?1:2;
+                    if(useHotbar)
+                    {
+                        Check(int.TryParse(j.KeyForArt(art),out int key),"actual manually rebound proof key");
+                        Tap((Key)((int)Key.Key0+key));
+                    }
+                    else InputStrike(art);
+                    await Wait(30);
+                }
                 else if(finish)await Fight(f,()=>j.OriginStep>previous,500,true);
                 else {InputStrike(0);await Wait(32);}
             }
@@ -835,6 +844,8 @@ public partial class Expedition
             int route=0;
             Check(flag!=null&&int.TryParse(flag[8..],out route)&&route is >=1 and <=5,"use --route=1..5");
             bool early=args.Contains("--opening-only");
+            bool firstGuidance=args.Contains("--first-release-guidance");
+            if(firstGuidance)Check(route is 2 or 3&&!args.Contains("--resume-campaign"),"first-release guidance uses fresh Quincy/Hollow opening");
             if(args.Contains("--resume-campaign"))
             {
                 Check(!early,"resume a full campaign only");
@@ -890,7 +901,108 @@ public partial class Expedition
             Click("Continue");await Wait(5);
             if(panel!=null){Click("Keep "+j.ReleaseTitle);await Wait(4);}
             stage="first origin release";
-            while(!j.OriginComplete)await Proof();
+            if(firstGuidance)
+            {
+                async Task SafeEditor()
+                {
+                    await InReach(mentorPos,"safe first release guidance");
+                    await Until(()=>!SkillEditLocked(),480,"actual field skill edit safe");
+                    UpdateHud();
+                }
+                T FindVisible<T>(string name) where T:Control=>panel!.FindChildren("*","",true,false).OfType<T>()
+                    .Single(n=>n.IsVisibleInTree()&&!n.IsQueuedForDeletion()&&n.Name==name);
+                async Task Named(string name)
+                {
+                    var b=FindVisible<Button>(name);
+                    Check(!b.Disabled,"actual enabled "+name);
+                    b.EmitSignal(Godot.Button.SignalName.Pressed);await Wait(4);
+                }
+                async Task Remove(int art)
+                {
+                    await SafeEditor();
+                    Tap(Key.F1);await Wait(4);Check(panel is SkillBook,"actual F1 editor");
+                    await Named("SkillChoice"+art);await Named("SkillContextAction");
+                    Check(j.KeyForArt(art)=="Equip via F1","actual explicit removal "+j.Skill(art));
+                    Tap(Key.F1);await Wait(4);
+                }
+                void Require(int art,string goal,int done,int total)
+                {
+                    UpdateHud();
+                    Check(hud.Tracked is {} actual&&actual.BindArt==art&&actual.Target==StoryTarget.None&&
+                        actual.Heading==goal&&actual.Done==done&&actual.Total==total&&trackedMapGoal==null&&hud.Bearing.Length==0&&
+                        hud.Objective.Contains("F1   ·   Bind "+j.Skill(art)),
+                        "actual first proof directs binding instead of misleading enemy: "+hud.QuestTitle+" / "+hud.Objective);
+                }
+                async Task Bind(int art,int key)
+                {
+                    var previous=j.EquippedSkills();int step=j.OriginStep,coins=j.Coins,xp=j.Xp;
+                    Tap(Key.J);await Wait(4);
+                    Check(panel?.Name=="JourneyOverview","actual J first proof ledger");
+                    foreach(var (w,h) in new[]{(1280,720),(820,620)})
+                    {
+                        panel!.Size=new(w,h);await Wait(8);
+                        var b=FindVisible<Button>("JourneyBindRequiredArt");
+                        var card=FindVisible<PanelContainer>("CurrentObjective").GetGlobalRect();var r=b.GetGlobalRect();
+                        Check(b.Text.StartsWith("Bind "+j.Skill(art))&&r.Position.X>=card.Position.X&&r.End.X<=card.End.X&&
+                            r.Position.Y>=card.Position.Y&&r.End.Y<=card.End.Y&&
+                            b.GetThemeFont("font").GetStringSize(b.Text,fontSize:b.GetThemeFontSize("font_size")).X<=b.Size.X-8,
+                            "actual first proof card at "+w+"x"+h);
+                        GD.Print($"FIRST RELEASE BIND CARD route={route}, art={art}, {w}x{h}");
+                    }
+                    await Named("JourneyBindRequiredArt");
+                    Check(panel is SkillBook&&FindVisible<Label>("SelectedSkillTitle").Text==j.Skill(art)&&
+                        previous.SequenceEqual(j.EquippedSkills()),"actual focused F1 art without automatic allocation");
+                    Tap((Key)((int)Key.Key0+key));await Wait(4);
+                    Check(j.KeyForArt(art)==key.ToString()&&j.OriginStep==step&&j.Coins==coins&&j.Xp==xp,
+                        "actual explicit manual key assignment grants no proof/reward");
+                    Tap(Key.F1);await Wait(4);UpdateHud();
+                    Check(hud.Tracked is {BindArt:0,Target:StoryTarget.Enemy}&&trackedMapGoal!=null,
+                        "actual rebound first proof restores real enemy waypoint");
+                }
+                async Task Priority(string choice,bool expected)
+                {
+                    await SafeEditor();Tap(Key.J);await Wait(4);Click(choice);await Wait(4);
+                    Check(j.StoryFirst==expected&&panel==null,"actual explicit J story priority");
+                    UpdateHud();
+                }
+                if(route==3)
+                {
+                    await SafeEditor();
+                    Check(j.HollowEvolutionStage==0&&j.CanEvolve&&hud.Tracked?.Heading==j.HollowQuestName&&
+                        j.OriginStep==0&&!j.StoryFirst,"actual opening hunts earn optional Small→Medium before release");
+                    await Priority("Prioritize the story over optional form goals",true);
+                    Check(hud.Tracked is {Heading:"Release trial",Done:0,Total:3,Target:StoryTarget.Enemy},
+                        "actual story-first now points at mandatory air-claw release proof, not optional evolution");
+                    await Priority("Show optional form goals on HUD",false);
+                    Check(hud.Tracked?.Heading==j.HollowQuestName,"actual default optional evolution guidance preserved");
+                    Tap(Key.M);await Wait(4);Click("Evolve into "+j.NextStage);await Wait(4);Click("Return to the hunt");await Wait(4);
+                    Check(j.HollowEvolutionStage==1&&j.HollowNeedsTechnique&&j.HollowProofArt==1,"actual Medium Hollow unlocks Fang proof");
+                    await Remove(1);Require(1,j.HollowQuestName,0,1);await Bind(1,9);
+                    var fang=LivePatrol();
+                    await Until(()=>CanCast(1)&&recovery<=0,220,"Fang ready");
+                    await AimAt(fang,2.1f,"actual manually bound Medium Fang");int origin=j.OriginStep;
+                    Tap(Key.Key9);await Wait(35);
+                    Check(!j.HollowNeedsTechnique&&j.CanEvolve&&j.OriginStep==origin,
+                        "actual manually bound Fang earns only Medium proof, not first-release air claw");
+                    await Priority("Prioritize the story over optional form goals",true);
+                    Check(hud.Tracked is {Heading:"Release trial",Done:0,Total:3},"actual story-first keeps mandatory trial ahead of earned optional next evolution");
+                }
+                else
+                {
+                    await Remove(1);Require(1,"Release trial",0,3);await Bind(1,9);
+                    await Proof(true);
+                    Check(j.OriginStep==1,"actual manually assigned long Star Arrow earned first release proof");
+                }
+                while(j.OriginStep<2)await Proof(true);
+                await Remove(2);Require(2,"Release trial",2,3);await Bind(2,0);
+                await Proof(true);
+                Check(j.OriginComplete&&j.ReleaseUnlocked,"actual final manually rebound art completes original first release");
+                var receipt=ExistingCharacters().Single(x=>x.Path==characterPath).Journey;
+                Check(receipt.OriginComplete&&receipt.ReleaseUnlocked&&receipt.KeyForArt(2)=="0",
+                    "actual earned first release and explicit hotbar persist");
+                GD.Print($"FIRST RELEASE GUIDANCE PASS route={route}; actual opening, optional story priority, manual binding cards, true proof casts, saved release");
+            }
+            else while(!j.OriginComplete)await Proof();
             if(route==5&&!j.ResurreccionUnlocked)
             {
                 await InReach(mentorPos,"safe price commission");
@@ -923,7 +1035,7 @@ public partial class Expedition
             }
             Check(j.ReleaseUnlocked,"first release earned with real actions");
             Log("FIRST RELEASE EARNED");
-            if(early){GD.Print($"FIRST REALM OPENING-ONLY COMPLETE route={route}");GetTree().Quit();return;}
+            if(early||firstGuidance){GD.Print($"FIRST REALM OPENING-ONLY COMPLETE route={route}");GetTree().Quit();return;}
 
             stage="Aya request and pickup";
             await InReach(courierPos,"Aya");Tap(Key.E);await Wait(3);Click("Accept request");await Wait(4);

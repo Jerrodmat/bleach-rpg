@@ -39,6 +39,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
     AudioStreamWav? _benihimeRestructure;
+    readonly AudioStreamWav?[] _antithesisExchange=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _nozarashiCleaverFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _arroganteDecayFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _wolfPackFinale=new AudioStreamWav?[2];
@@ -250,6 +251,13 @@ public partial class ProceduralAnimeAudio : Node
         byte[] pressureAir=_streams[AnimeSfxKind.CeroCharge].Data;
         byte[] inwardPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowPull,false,false,false,0)].Data;
         byte[] shockPressure=_streams[AnimeSfxKind.HitImpact].Data;
+        for(int i=0;i<_antithesisExchange.Length;i++)
+            _antithesisExchange[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkAntithesisExchangeCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.QuincyFate,i!=0,false,true,0)].Data,
+                    _signatureStreams[new(InkSoundSynth.Voice.QuincyFate,i!=0,false,false,0)].Data,i!=0)
+            };
         for(int i=0;i<_nozarashiCleaverFinale.Length;i++)
             _nozarashiCleaverFinale[i]=new AudioStreamWav
             {
@@ -683,6 +691,15 @@ public partial class ProceduralAnimeAudio : Node
         // Match original Fate release RMS (within .15dB in pinned V3):
         // a smaller bow transient, stronger crystalline wings at the top.
         PlayStream(stream,1f,vollstandig?-6.5f:finalForm?-8f:-8.5f,true);
+        return true;
+    }
+
+    // Only the real applied wound-return transaction calls this ordinary cue.
+    internal bool PlayAntithesisExchange(bool peak)
+    {
+        var clip=_antithesisExchange[peak?1:0];
+        if(_pool.Count==0||clip==null)return false;
+        PlayStream(clip,1f,-5.5f);
         return true;
     }
 

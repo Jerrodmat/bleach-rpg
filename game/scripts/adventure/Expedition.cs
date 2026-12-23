@@ -257,7 +257,8 @@ public partial class Expedition : Node3D
                 case Key.B: OpenTraining();break;
                 case Key.N: if(!duel)OpenMovement();break;
                 case Key.Backspace: if(courseGate!=null){StopCourse();Notify("Course canceled");}
-                    else if(roostLead!=null)StopRoostLead("Paper Swallow returned");break;
+                    else if(roostLead!=null)StopRoostLead("Paper Swallow returned");
+                    else if(PitchCatchActive)EndPitchCatch("Thanks for playing with the club");break;
                 case Key.K: OpenKendo();break;
                 case Key.F:
                     if(practice==null)ToggleFlight();
@@ -758,6 +759,12 @@ public partial class Expedition : Node3D
             ZanInkCinematics.ZankaEast(worldActors,eastOrigin,eastTarget,Forward,range,eastContacts);
         if(orchidContacts!=null)
             ZanInkCinematics.OrchidFork(worldActors,eastOrigin,eastTarget,Forward,orchidContacts);
+        // Only an actual successful existing wound return changes this
+        // ONE reserved admitted cue. Failed allocation retains the original
+        // QuincyFate cue at the same synchronous transaction.
+        if(antithesis!=null&&!(antithesis.Budget.Applied&&audio.PlayAntithesisExchange(release.FinalForm||release.Vollstandig))&&
+            !PlayFactionCue(school?.Name,false,true))
+            audio.Play(AnimeSfxKind.KidoChime,.78f,-8);
         // Exactly one admitted Pack Salvo cast sound, not one per victim.
         // The actual contact collection determines its spectral texture.
         // A neutral/empty contact list retains the old ordinary Sonic cue.

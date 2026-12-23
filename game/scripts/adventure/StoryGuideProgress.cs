@@ -12,7 +12,7 @@ public sealed partial class Journey
     internal StoryGuide HollowObjective()
     {
         if(CanEvolve)return new(HollowQuestName,HollowQuestHint);
-        if(HollowNeedsTechnique)return new(HollowQuestName,HollowQuestHint,StoryTarget.Enemy);
+        if(HollowNeedsTechnique)return RequireProofArt(new(HollowQuestName,HollowQuestHint,StoryTarget.Enemy),HollowProofArt);
         return new(HollowQuestName,HollowQuestHint,StoryTarget.Enemy,Math.Min(HollowHuntGoal,HollowKills),HollowHuntGoal);
     }
 
@@ -54,7 +54,7 @@ public sealed partial class Journey
                     (5, 2) => "Space + LMB   ·   Hit in midair or counter after a parry",
                     _ => OriginHint
                 };
-                return new("Release trial", technique, StoryTarget.Enemy, OriginStep, Origins[Route].Length);
+                return RequireProofArt(new("Release trial", technique, StoryTarget.Enemy, OriginStep, Origins[Route].Length),OriginProofArt);
             case PartyTask.Aya:
             case PartyTask.Ren:
                 int realm = StoryChapter == 2 ? 0 : 1;

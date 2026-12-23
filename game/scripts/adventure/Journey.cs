@@ -59,39 +59,40 @@ public sealed partial class Journey
     // Keep each instruction beside the hit that satisfies it. An action can
     // advance only one step, even if it hits several enemies.
     private readonly record struct Hit(int Slot, int Step, bool Aerial, bool Counter, float Distance);
-    private sealed record Challenge(string Hint, Func<Hit, bool> Matches);
+    private sealed record Challenge(string Hint, Func<Hit, bool> Matches, int Art=0);
     private static readonly Challenge[][] Origins =
     [
         [],
         [
             new("LMB · Land a ground cut", h => h.Slot == 0 && !h.Aerial),
-            new("1 · Land Wind Cut", h => h.Slot == 1),
+            new("1 · Land Wind Cut", h => h.Slot == 1, Art:1),
             new("Land a counter or ground finisher", h => h.Slot == 0 && (h.Counter || (!h.Aerial && h.Step == 3)))
         ],
         [
-            new("1 · Star Arrow from 10 m or farther", h => h.Slot == 1 && h.Distance >= 10),
+            new("1 · Star Arrow from 10 m or farther", h => h.Slot == 1 && h.Distance >= 10, Art:1),
             new("Space + LMB · Hit from the air", h => h.Slot == 0 && h.Aerial),
-            new("2 · Arrow Rain within 6 m", h => h.Slot == 2)
+            new("2 · Arrow Rain within 6 m", h => h.Slot == 2, Art:2)
         ],
         [
             new("Space + LMB · Strike from the air", h => h.Slot == 0 && h.Aerial),
             new("LMB · Claw a foe on the ground", h => h.Slot == 0 && !h.Aerial),
-            new("2 · Land Rend", h => h.Slot == 2)
+            new("2 · Land Rend", h => h.Slot == 2, Art:2)
         ],
         [
-            new("1 · Catch a foe with Chain Snare", h => h.Slot == 1),
+            new("1 · Catch a foe with Chain Snare", h => h.Slot == 1, Art:1),
             new("LMB · Punch a foe", h => h.Slot == 0),
-            new("2 · Hit with Pulse Reel", h => h.Slot == 2)
+            new("2 · Hit with Pulse Reel", h => h.Slot == 2, Art:2)
         ],
         [
-            new("1 · Hit with Bala within 5 m", h => h.Slot == 1 && h.Distance <= 5),
-            new("2 · Land Crescent", h => h.Slot == 2),
+            new("1 · Hit with Bala within 5 m", h => h.Slot == 1 && h.Distance <= 5, Art:1),
+            new("2 · Land Crescent", h => h.Slot == 2, Art:2),
             new("Counter or land an air strike", h => h.Slot == 0 && (h.Counter || h.Aerial))
         ]
     ];
     [JsonInclude] public int OriginStep { get; private set; }
     internal bool TrialMovesComplete => Awakened && OriginStep == Origins[Route].Length;
     public bool OriginComplete => TrialMovesComplete && (Route!=1 || !OpeningActive || BellflowerRank is >=1 and <=3);
+    internal int OriginProofArt => Awakened && !TrialMovesComplete && Route>0 ? Origins[Route][OriginStep].Art : 0;
     public string OriginHint => !Awakened || OriginComplete ? "" : TrialMovesComplete ?
         "Complete Bellflower’s lesson after the ambush." : BoundHint(Origins[Route][OriginStep].Hint);
     public string OriginChecklist()

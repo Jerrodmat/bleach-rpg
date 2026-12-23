@@ -21,6 +21,7 @@ public partial class Expedition
     void ResetPitchRally()
     {
         EndPitchField();
+        EndPitchCatch();
         park = null;
         pitchMoment = null;
         threadAt = replayThreadUntil = cheerEnds = 0;

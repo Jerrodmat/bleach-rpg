@@ -32,7 +32,7 @@ public partial class Expedition
     {
         if (friends.Count != 2) return;
         world.TeaGardenMemory(j.HasDeed(2));
-        if (TickPitchFamily(dt)) return;
+        if (TickPitchCatch(dt) || TickPitchFamily(dt)) return;
         var cell = WorldLayout.CellAt(body.Position.X,body.Position.Z);
         var district = TownPlan.Quarter(cell.X,cell.Z);
         float hour = TownPlan.Hour(TownClock);
@@ -176,6 +176,7 @@ public partial class Expedition
                 if (gathering=="Arcade" && NearStreetPair() && RallyQuiet()) SetTownPin(target.Name,target.Point);
             });
         }
+        OfferPitchCatch(list);
         Button(list,"Ask for directions",OpenTownMap);
         Button(list,"Leave",Close);
     }

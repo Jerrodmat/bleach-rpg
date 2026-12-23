@@ -85,6 +85,9 @@ public partial class WorldArt
         }
     }
 
+    // Compiled away in the shipping project; native fixture can inspect the actual original batch input.
+    partial void ExpressArtSubmittedForQa(List<(Transform3D Pose,Color Tint)>[] groups);
+
     void StartTown()
     {
         sun=GetChildren().OfType<DirectionalLight3D>().First();
@@ -95,18 +98,23 @@ public partial class WorldArt
         train=new AnimatableBody3D{Name="LocalExpress",SyncToPhysics=false,Position=new(TrackX,7.14f,-138)};
         _solid=train;
         Collider(new(0,1.93f,0),new(3.21f,3.19f,55.8f));
+        bool sculpt=LocalExpressArt.Enabled;
         for(int i=0;i<4;i++){
             float p=14*(i-1.5f);
-            Box(0,1.96f,p,3.18f,2.86f,13.68f,"d5dfe3");
-            Box(0,3.42f,p,3.05f,.19f,13.72f,"9eacb4");
-            Box(0,3.64f,p,2,.35f,5.6f,"798991");
-            Box(0,.47f,p,2.9f,.52f,13.86f,"222635");
-            Box(0,1.04f,p,3.23f,.34f,13.72f,"088b87");
-            Box(0,1.29f,p,3.23f,.08f,13.72f,"ffb021");
+            if(!sculpt){
+                Box(0,1.96f,p,3.18f,2.86f,13.68f,"d5dfe3");
+                Box(0,3.42f,p,3.05f,.19f,13.72f,"9eacb4");
+                Box(0,3.64f,p,2,.35f,5.6f,"798991");
+                Box(0,.47f,p,2.9f,.52f,13.86f,"222635");
+                Box(0,1.04f,p,3.23f,.34f,13.72f,"088b87");
+                Box(0,1.29f,p,3.23f,.08f,13.72f,"ffb021");
+            }
             for(int s=-1;s<=1;s+=2){
-                Box(0,.3f,p+4*s,2.55f,.52f,2.8f,"292534");
-                Box(0,2.38f,p+6.87f*s,2.95f,1.59f,.09f,"20354d");
-                Box(0,2.95f,p+6.93f*s,1.45f,.13f,.09f,"ffb04f");
+                if(!sculpt){
+                    Box(0,.3f,p+4*s,2.55f,.52f,2.8f,"292534");
+                    Box(0,2.38f,p+6.87f*s,2.95f,1.59f,.09f,"20354d");
+                    Box(0,2.95f,p+6.93f*s,1.45f,.13f,.09f,"ffb04f");
+                }
                 for(int k=-4;k<=4;k++){
                     bool door=k%3==0;
                     Box(s*1.596f,door?1.92f:2.24f,p+k*1.47f,.06f,door?2.51f:1.2f,1.32f,door?"778b96":"233b54");
@@ -117,7 +125,9 @@ public partial class WorldArt
                 GlowBox(s*1.1f,1.48f,p+6.94f,.45f,.21f,.08f,"ffefc0");
             }
         }
+        ExpressArtSubmittedForQa(_instances);
         Flush();
+        if(sculpt)LocalExpressArt.Mount(train);
         _solid=root;
         AddChild(train);
         ambience=new TownAmbience();

@@ -256,7 +256,10 @@ public partial class Expedition
         if(!signature)
         {
             // One sound owner at the cast cue, independent of the selected visual.
-            bool factionCue=(id is 11 or 12) && (deferWolfPackAudio||PlayFactionCue(school?.Name,false,id==12));
+            // A captured Antithesis attempt is already an admitted local
+            // finale. Reserve its one normal cue until the existing same
+            // synchronous accepted budget knows if the return succeeded.
+            bool factionCue=(id is 11 or 12) && (antithesis!=null||deferWolfPackAudio||PlayFactionCue(school?.Name,false,id==12));
             if(!factionCue)audio.Play(AnimeSfxKind.KidoChime,id==12?.78f:1.12f,-8);
         }
         if(target==null)AbilityEffect(id,body.Position,body.Position,0);

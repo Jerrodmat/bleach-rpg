@@ -53,6 +53,7 @@ public partial class Expedition
     string Prompt(){
         if(WritDutyPrompt() is {Length:>0} writ)return writ;
         if(ScoutEscortPrompt() is {Length:>0} escort)return escort;
+        if(PitchCatchPrompt() is {Length:>0} catchPrompt)return catchPrompt;
         if(j.NeedsClue&&Near(CluePos))return "E Examine the "+j.Clue;
         if(Near(mentorPos))return practice!=null?"E End practice":j.InTraining?"E Resume training with Nao":"E Speak with Nao";
         if(Near(gatePos))return PassagePromptSuffix("E Cross the realm gate");
@@ -86,6 +87,7 @@ public partial class Expedition
     void Interact(){
         if(TryWritDutyGate())return;
         if(TryScoutEscortInteract())return;
+        if(TryPitchCatchInteract())return;
         int r=j.Realm;
         if(j.NeedsClue&&Near(CluePos)){
             Progress(j.Investigate());

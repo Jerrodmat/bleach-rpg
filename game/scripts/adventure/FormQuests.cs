@@ -50,7 +50,7 @@ public partial class Expedition
             return foes.Exists(f=>f!=practice && f.Hp>0 && Engaged(f))
                 ? new(step.Heading,"Return to Nao for safety",StoryTarget.Mentor) : step;
         }
-        StoryGuide Power(StoryGuide step) => Released ? step : release.Charge>=100
+        StoryGuide Power(StoryGuide step) => step.BindArt>0 || Released ? step : release.Charge>=100
             ? new(step.Heading,"V   ·   Activate "+j.ReleaseTitle,StoryTarget.Enemy)
             : new(step.Heading,"Charge release with live hits",StoryTarget.Enemy,release.Charge,100);
 
@@ -68,6 +68,9 @@ public partial class Expedition
         }
         if(Form==3 && !j.HollowEvolutionComplete)
         {
+            // Before the basic release is earned, evolution is an optional
+            // parallel path. Respect an explicit story-first selection.
+            if(j.StoryFirst&&j.SharedTask==PartyTask.Release&&!j.OriginComplete)return story;
             if(j.CanEvolve)return Safe(j.HollowObjective());
             if(j.HollowNeedsTechnique && (j.HollowEvolutionStage<3 || j.OriginComplete))
                 return j.HollowEvolutionStage<3 ? j.HollowObjective() : Power(j.HollowObjective());
