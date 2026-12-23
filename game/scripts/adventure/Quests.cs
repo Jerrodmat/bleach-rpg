@@ -323,6 +323,8 @@ public partial class Expedition
     void MainMenu(){
         var list=Menu(wardrobe.Name,(j.OpeningActive?j.OpeningPlace:j.RealmName)+"   /   "+j.Race+"   /   Level "+j.Level);
         Button(list,"Resume",Close);
+        if(GraphicsQualityMenuAvailable())
+            Button(list,"Graphics quality   ·   "+(graphicsQuality?.Selection??GameGraphicsQuality.Tier.Quality),OpenGraphicsQuality);
         if(j.OpeningActive){
             Button(list,"My path   ·   G",()=>OpenPath());
             Button(list,"Current objective",OpeningJournal);

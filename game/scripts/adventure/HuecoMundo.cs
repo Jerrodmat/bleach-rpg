@@ -14,8 +14,14 @@ public partial class WorldArt
     static string HmVoid=>HuecoBoneArt?"17131c":"12162e";
     static string HmLight=>HuecoBoneArt?"b9e3e5":"83e5ff";
 
+    // Baseline-only QA observers; no implementation in shipping assembly.
+    partial void SandseaBeginForQa(Vector2I key);
+    partial void SandseaPropForQa(Vector2I key,int kind,Vector3 root,float value,int seedOrCount);
+    partial void SandseaBatchForQa(Vector2I key,List<(Transform3D Pose,Color Tint)>[] groups);
+
     private void HuecoBlock(Vector2I key)
     {
+        SandseaBeginForQa(key);
         _district=Basis.Identity;
         var rng=new Random(8831+key.X*7187+key.Y*773);
         bool fortress=key.Y==-1 && Math.Abs(key.X)<=1;
@@ -81,11 +87,20 @@ public partial class WorldArt
                 CrystalTree(vertices[first+3*n+14],1.36f,307);
             }
             else if(key==Vector2I.Zero || rng.Next(5)==0)
-                CrystalTree(root,.64f+rng.NextSingle()*.8f,rng.Next());
+            {
+                float scale=.64f+rng.NextSingle()*.8f;int seed=rng.Next();
+                CrystalTree(root,scale,seed);SandseaPropForQa(key,0,root,scale,seed);
+            }
             else if(rng.Next(5)==0)
-                BuriedColumn(root,6+rng.NextSingle()*13);
+            {
+                float height=6+rng.NextSingle()*13;
+                BuriedColumn(root,height);SandseaPropForQa(key,1,root,height,0);
+            }
             else if(rng.Next(3)==0)
-                BrokenSpine(root,rng.Next(4,8));
+            {
+                int count=rng.Next(4,8);
+                BrokenSpine(root,count);SandseaPropForQa(key,2,root,count,count);
+            }
         }
         if(vertices.Count==0) return;
         using var arrays=new Godot.Collections.Array();
@@ -101,6 +116,7 @@ public partial class WorldArt
         _solid.AddChild(new MeshInstance3D{Name="Windward",Mesh=dunes,MaterialOverride=realmGround,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         _solid.AddChild(new CollisionShape3D{Shape=dunes.CreateTrimeshShape()});
+        SandseaBatchForQa(key,_instances);
     }
 
     private void QuartzHollow()

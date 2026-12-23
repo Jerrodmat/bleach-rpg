@@ -19,7 +19,8 @@ public partial class TownAmbience : Node3D
         Bed(breeze,"TownAir",RealmAtmosphereSynth.Bed.TownAir);
         Bed(nightAir,"TownNight",RealmAtmosphereSynth.Bed.TownNight);
         Bed(rainAir,"TownRain",RealmAtmosphereSynth.Bed.TownRain);
-        water = Voice(Noise(3.8f, .52f, .048f, 89), -23, 78);
+        water = Voice(RiverCurrentAudio.Stream(), -65, 78);
+        water.Name="RiverCurrent";
         train = Voice(Wheels(), -16, 156);
         bell = Voice(Bake(2.7f, t => Chime(t, 830) + Chime(t-.45f, 622) +
             Chime(t-1.2f, 830) + Chime(t-1.65f, 622)), -20, 128);
@@ -68,7 +69,12 @@ public partial class TownAmbience : Node3D
             Mathf.Lerp(-64,-28,phase.Night)-phase.Rain*5,dt);
         rainAir.VolumeDb=RealmAtmosphereSynth.ApproachDb(rainAir.VolumeDb,
             Mathf.Lerp(-64,-22,phase.Rain),dt);
-        water.Position = new(WorldLayout.RiverColumn*WorldLayout.BlockSize, -2.8f, listener.Z);
+        water.Position = WorldArt.RiverSurfaceNearest(listener);
+        // Stay at the same near-water ceiling. Fade with real distance
+        // from the continuous surface, including elevation, before the
+        // existing engine's cutoff. The same loop remains alive at range.
+        float waterDb=Mathf.Lerp(-23,-65,Mathf.SmoothStep(5,72,listener.DistanceTo(water.Position)));
+        water.VolumeDb=RealmAtmosphereSynth.ApproachDb(water.VolumeDb,waterDb,dt);
         train.Position = trainPosition;
         if (!water.Playing) water.Play();
         if (!train.Playing) train.Play();

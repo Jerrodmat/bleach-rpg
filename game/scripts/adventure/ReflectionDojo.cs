@@ -33,6 +33,7 @@ public partial class Expedition
         var room=new SubViewport{OwnWorld3D=true,AudioListenerEnable3D=true,GuiDisableInput=true,
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         QaDojoMsaa.Configure(this,room,guest.ActiveSchool?.Name);
+        graphicsQuality?.ConfigureRehearsal(room);
         frame.AddChild(room);
         void Fit()=>room.Size=(Vector2I)frame.Size.Max(Vector2.One*2);
         frame.Resized+=Fit;

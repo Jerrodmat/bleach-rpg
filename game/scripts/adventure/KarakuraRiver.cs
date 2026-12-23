@@ -7,6 +7,16 @@ public partial class WorldArt
     // The river bed and approaches remain solid even during teleports.
     // The bank slopes down 3.4 m over 8 m. The last 42 cm are fordable.
     const float RiverX=WorldLayout.RiverColumn*BlockSize;
+    const float RiverSurfaceHalfWidth=19f,RiverSurfaceHeight=-2.98f;
+    // Same continuous strip rendered by the 38m x 128m Current planes.
+    // The nearest point gives one existing spatial emitter the correct
+    // shore-relative direction/distance with no query or new world node.
+    internal static Vector3 RiverSurfaceNearest(Vector3 at)
+    {
+        const float end=WorldLayout.Limit+WorldLayout.BlockSize*.5f;
+        return new(Mathf.Clamp(at.X,RiverX-RiverSurfaceHalfWidth,RiverX+RiverSurfaceHalfWidth),
+            RiverSurfaceHeight,Mathf.Clamp(at.Z,-end,end));
+    }
     ShaderMaterial? water;
     void RiverBanks()
     {
@@ -50,8 +60,8 @@ public partial class WorldArt
         float z=key.Y*BlockSize;
         Box(RiverX,-3.6f,z,36,.4f,128,"668384");
         _solid.AddChild(new MeshInstance3D{
-            Name="Current",Position=new(RiverX,-2.98f,z),
-            Mesh=new PlaneMesh{Size=new(38,128),Material=water},
+            Name="Current",Position=new(RiverX,RiverSurfaceHeight,z),
+            Mesh=new PlaneMesh{Size=new(RiverSurfaceHalfWidth*2,128),Material=water},
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off
         });
         // Slab meets the sidewalk exactly. The towpath passes under it.

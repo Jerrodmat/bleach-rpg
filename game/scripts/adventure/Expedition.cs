@@ -157,6 +157,7 @@ public partial class Expedition : Node3D
         Notify("Save failed. Check disk access.");
     }
     public override void _ExitTree(){
+        graphicsQuality?.Restore();
         if(saveAt>0)SaveJourney();
         // Retired rigs and effects can still hold native resources after several
         // form changes. Drain their finalizers before Godot tears down C# bindings.
