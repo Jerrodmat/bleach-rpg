@@ -15,6 +15,7 @@ internal sealed partial class SkillBook : Control
     Button remove=null!, companion=null!;
     int[] layout=[];
     int selected;
+    CoreArtDiscoveries? coreDiscoveries;
     Color tint;
     Journey j=null!;
     Func<bool> busy=null!;
@@ -195,6 +196,23 @@ internal sealed partial class SkillBook : Control
         };
         for(int i=0;i<slots.Length;i++)Highlight(slots[i],i==n,Gold);
         for(int i=1;i<choices.Length;i++)Highlight(choices[i],i==id,tint);
+        ReviewCore(id);
+    }
+    internal void TrackCoreDiscoveries(CoreArtDiscoveries state,bool inspectNew)
+    {
+        coreDiscoveries=state;
+        int next=state.Next(j);
+        if(inspectNew&&next>0)Select(next);
+        else ReviewCore(selected);
+    }
+    void ReviewCore(int id)
+    {
+        if(coreDiscoveries?.Review(j,id)!=true)return;
+        int n=Array.IndexOf(layout,id);
+        hint.Text="NEW CORE ART   /   L shows mastery bonuses";
+        message.Text=n>=0?$"NEW CORE ART   ·   Equipped on {Journey.KeyLabel(n)}   ·   {title.Text}":
+            busy()?"NEW CORE ART   ·   Unbound   ·   Finish combat to equip":
+                "NEW CORE ART   ·   Unbound   ·   Choose a slot to equip";
     }
     bool CanEdit()
     {

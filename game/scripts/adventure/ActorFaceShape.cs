@@ -74,6 +74,7 @@ internal sealed partial class Actor
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroCutV5Faces=[];
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroFaceV7Faces=[];
     static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroFaceV7BFaces=[];
+    static readonly Dictionary<(int,bool),(Mesh Skull,FaceSurface Surface)> HeroFaceV7CFaces=[];
 
     (Mesh? Skull,FaceSurface? Surface) HeadForForm(ShaderMaterial skin){
         // Broader mandibular plane and less needle-like lower face.
@@ -81,9 +82,9 @@ internal sealed partial class Actor
         // V7 works from the untouched joint-space skull because its own
         // sculpt authors orbital and lower-face volumes together.
         if(heroFaceV7){
-            skin.SetShaderParameter("face_shape",heroFaceV7B?new Vector3(female?.015f:.075f,female?-.007f:-.010f,female?-.006f:-.012f):
+            skin.SetShaderParameter("face_shape",heroFaceV7B?new Vector3(female?.015f:heroFaceV7C?.050f:.075f,female?-.007f:-.010f,female?-.006f:-.012f):
                 new Vector3(.10f,female?-.018f:-.015f,female?-.009f:-.016f));
-            var faceCache=heroFaceV7B?HeroFaceV7BFaces:HeroFaceV7Faces;
+            var faceCache=heroFaceV7C&&!female?HeroFaceV7CFaces:heroFaceV7B?HeroFaceV7BFaces:HeroFaceV7Faces;
             if(faceCache.TryGetValue((race,female),out var hero))return hero;
             if(Sculpt(female?"FemaleHead":"MaleHead") is not Mesh raw)return (null,null);
             var shaped=HeroFaceV7Sculpt(raw);

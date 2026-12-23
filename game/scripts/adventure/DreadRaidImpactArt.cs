@@ -2,9 +2,9 @@ using Godot;
 
 namespace Adventure;
 
-// Dread wave impact only. The warning and authoritative damage stay
-// unchanged. Use the previous committed beat's danger mask, not the
-// new view's shape or an unrelated full-circle torus.
+// Committed Dread wave and solo Silent chorus impact. Their warning and
+// authoritative damage stay unchanged. Both use the previous committed
+// beat's danger mask, not a new view or an unrelated full-circle torus.
 internal static class DreadRaidImpactArt
 {
     static readonly Shader Impact=new(){Code="""
@@ -62,6 +62,16 @@ internal static class DreadRaidImpactArt
     {
         int shape=phase switch{RaidPhase.Retreat=>0,RaidPhase.Gather=>1,RaidPhase.Seals=>2,RaidPhase.Echo=>3,_=>-1};
         if(shape<0)return;
+        DrawMask(parent,center,realm,shape,beat,"DreadRaid_Impact");
+    }
+
+    // The ordinary Hueco guardian has the same planar refuge exclusion.
+    // Its actual vertical damage band remains owned by SignatureProgress.
+    internal static void DrawChorusSignature(Node3D parent,Vector3 center,int beat)=>
+        DrawMask(parent,center,2,3,beat,"Guardian_SilentChorusImpact");
+
+    static void DrawMask(Node3D parent,Vector3 center,int realm,int shape,int beat,string name)
+    {
         var mat=new ShaderMaterial{Shader=Impact};
         mat.SetShaderParameter("shape",shape);mat.SetShaderParameter("realm",realm);mat.SetShaderParameter("beat",beat);
         mat.SetShaderParameter("radius",SignatureProgress.Radius);
@@ -78,7 +88,7 @@ internal static class DreadRaidImpactArt
             mat.SetShaderParameter("c"+(i+1),new Vector2(pos.X,pos.Y));
         }
         mat.SetShaderParameter("phase",0f);
-        var fx=new MeshInstance3D{Name="DreadRaid_Impact",Position=center+Vector3.Up*.135f,
+        var fx=new MeshInstance3D{Name=name,Position=center+Vector3.Up*.135f,
             Mesh=new PlaneMesh{Size=Vector2.One*(SignatureProgress.Radius*2)},MaterialOverride=mat,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         parent.AddChild(fx);

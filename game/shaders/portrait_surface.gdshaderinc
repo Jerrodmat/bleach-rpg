@@ -29,6 +29,9 @@ uniform bool hero_cut_v4=false;
 uniform bool hero_cut_v5_lock=false;
 uniform bool hero_hair_v6=false; // reviewed closed lofts only
 uniform bool hero_hair_frost_v7=false; // original Frost Sweep only
+// Optional combat-distance hair paint. Material flag is never saved.
+uniform bool hero_hair_distance_v8=false;
+uniform float hero_hair_reference_span=.224; // fitted head diameter, world units
 uniform bool hero_cut_v5_face=false;
 uniform bool hero_face_v7=false;
 uniform bool hero_face_v7b=false;
@@ -368,6 +371,31 @@ void fragment(){
         vec3 p=local_point;
         vec2 brush=vec2(.5+p.x/.512,(.286-p.y)/.256);
         float brush_ink=texture(silk,brush).r;
+        // Actual projection footprint: orthographic Studio and combat
+        // perspective use one formula. Each fragment tracks its view depth;
+        // reference span is the actor's fitted scalp, not its mesh AABB.
+        float major_detail=1.;
+        float minor_detail=1.;
+        float macro_mix=0.;
+        if(hero_hair_distance_v8){
+            float depth=PROJECTION_MATRIX[3][3]>.5?1.:max(.05,-VERTEX.z);
+            float head_px=hero_hair_reference_span*abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y*.5/depth;
+            float close=smoothstep(58.,80.,head_px);
+            float band_view=smoothstep(22.,56.,head_px);
+            // Old silk's brush strokes have no strand UV or mip filtering.
+            // Suppress only those tiny strokes, not the underlying shape.
+            brush_ink*=band_view;
+            bool authored=hero_cut_v5_lock || hero_hair_v6 || hero_hair_frost_v7;
+            if(authored){
+                // Only actual authored strand UVs are queried. Conservative
+                // width/length pixel footprint avoids aliasing at oblique
+                // angles; broad ribbon survives longer than the fine nib.
+                float width_px=1./max(max(fwidth(UV.x),fwidth(UV.y)),.0001);
+                major_detail=mix(smoothstep(1.8,4.8,width_px),1.,close);
+                minor_detail=mix(smoothstep(3.8,8.,width_px),1.,close);
+            }
+            macro_mix=(1.-band_view)*(authored?1.-.64*major_detail:1.);
+        }
         float pearl=smoothstep(.32,.84,luma);
         float layer=light+.11*clamp(p.y*6.,-1.,1.);
         vec3 shadow=base*vec3(.345,.342,.53);
@@ -396,7 +424,7 @@ void fragment(){
             float strand=smoothstep(.18,.39,UV.x)*(1.-smoothstep(.58,.79,UV.x));
             float taper=smoothstep(.09,.22,UV.y)*(1.-smoothstep(.61,.88,UV.y));
             float diffuse_strand=strand*taper*edge(.41,layer)*edge(.24,facing);
-            glint=.13*glint+.43*diffuse_strand;
+            glint=.13*glint+.43*diffuse_strand*major_detail;
         }
         if(hero_hair_v6){
             // Arc-space painted planes follow every curved closed loft.
@@ -412,8 +440,8 @@ void fragment(){
             float plane=edge(.39,layer)*edge(.20,facing)*life;
             float seam=(1.-smoothstep(.035,.15,u)+smoothstep(.86,.98,u))*life;
             // A shape-defined shadow rather than a cross-head painted stripe.
-            value*=1.-.11*seam;
-            glint=.045*glint+plane*(.72*band+.24*filament*taper);
+            value*=1.-.11*seam*minor_detail;
+            glint=.045*glint+plane*(.72*band*major_detail+.24*filament*taper*minor_detail);
             reflection=vec3(.105,.139,.218)+base*vec3(.17,.22,.27);
         }
         if(hero_hair_frost_v7){
@@ -428,10 +456,21 @@ void fragment(){
             float nib=smoothstep(.65,.70,u)*(1.-smoothstep(.755,.82,u));
             float niblength=smoothstep(.26,.36,t)*(1.-smoothstep(.54,.69,t));
             float occlusion=(1.-smoothstep(.03,.17,u)+smoothstep(.82,.97,u))*life;
-            value=mix(value,deep,.34*occlusion);
+            value=mix(value,deep,.34*occlusion*minor_detail);
             float keyplane=edge(.31,layer)*edge(.19,facing);
-            glint=.035*glint+keyplane*life*(.96*broad*sweep+.37*nib*niblength);
+            glint=.035*glint+keyplane*life*(.96*broad*sweep*major_detail+.37*nib*niblength*minor_detail);
             reflection=(vec3(.11,.147,.24)+base*vec3(.37,.48,.64))*(1.-.32*pearl);
+        }
+        if(hero_hair_distance_v8 && macro_mix>0.){
+            // At a 16-35 px scalp, one readable directional crown mass is
+            // better than repeatedly alternating half-pixel stripes. Keep
+            // the silhouette dark and respect dye, including white/pearl.
+            float crown=mix(.30,1.,smoothstep(-.11,.22,p.y));
+            float mass=crown*edge(.40,layer)*edge(.22,facing);
+            vec3 macro_reflect=(vec3(.075,.109,.177)+base*vec3(.20,.25,.29))*(1.-.52*pearl);
+            reflection=mix(reflection,macro_reflect,macro_mix);
+            glint=mix(glint,.60*mass,macro_mix);
+            value*=1.-.075*pearl*(1.-edge(.04,layer))*macro_mix;
         }
         value+=reflection*glint*(reaper_ink?.62:1.);
         float rim=(1.-edge(.32,facing))*edge(-.04,n.y)*edge(-.48,layer);

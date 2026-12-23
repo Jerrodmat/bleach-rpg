@@ -11,6 +11,7 @@ public partial class AdventureHud : CanvasLayer
     internal string Bearing = "";
     internal string PendingReleaseQuest = "";
     internal int NewTechniqueCount;
+    internal string NewCoreArtLabel="";
     internal bool OpeningScene, AcademyArrival, Fighting, Rehearsing;
     internal string Stakes="",Reward="";
     internal void Track(StoryGuide step,string bearing)
@@ -93,6 +94,7 @@ public partial class AdventureHud : CanvasLayer
         hash.Add(HashCode.Combine(Tracked,Bearing,OpeningScene,Fighting,Rehearsing,Stakes,Reward,AcademyArrival));
         hash.Add(PendingReleaseQuest);
         hash.Add(NewTechniqueCount);
+        hash.Add(NewCoreArtLabel);
         hash.Add(HashCode.Combine(Hp, MaxHp, Energy, MaxEnergy, Xp, NextXp, TargetHp, TargetMaxHp));
         hash.Add(TargetDistance);
         hash.Add(LockMark);
@@ -559,9 +561,21 @@ public partial class AdventureHud : CanvasLayer
         if (SkillNames.Length==Journey.BarSize && !Rehearsing && !Sensing && !Directing)
         {
             Origin(_width-166,_height-148);
-            KeyCap("F1",49);
-            string label=NewTechniqueCount>0?$"{NewTechniqueCount} new {(NewTechniqueCount==1?"art":"arts")}":"Skills";
-            Text(label,59,16,14,NewTechniqueCount>0?Spirit:Gold,100,heading:NewTechniqueCount>0);
+            string label=NewCoreArtLabel.Length>0?NewCoreArtLabel:
+                NewTechniqueCount>0?$"{NewTechniqueCount} new {(NewTechniqueCount==1?"art":"arts")}":"Skills";
+            bool fresh=NewCoreArtLabel.Length>0||NewTechniqueCount>0;
+            // The unbound core badge can reach into the otherwise unused
+            // space immediately left of this right-aligned existing control.
+            // Keep the normal optional-art label and key cap at their old positions.
+            if(NewCoreArtLabel=="New core · Unbound")
+            {
+                Origin(_width-202,_height-148);KeyCap("F1",49);
+                Text(label,59,16,14,Spirit,136,heading:true);
+            }
+            else
+            {
+                KeyCap("F1",49);Text(label,59,16,14,fresh?Spirit:Gold,100,heading:fresh);
+            }
         }
         if (BuildHint.Length > 0 && !OpeningScene && !Rehearsing && !Directing)
         {

@@ -133,6 +133,10 @@ public partial class Expedition
                 var ray=Vector3.Right.Rotated(Vector3.Up,(beat+2*i)*Mathf.Pi/4)*SignatureProgress.Radius;
                 Beam(center-ray,center+ray,new Color("ff9dec"),.28f);
             }
+        }else if(!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1){
+            // The mint circles are safe, not the points of impact. Paint
+            // exactly the committed floor outside the three real refuges.
+            DreadRaidImpactArt.DrawChorusSignature(worldActors,center,beat);
         }else{
             for(int i=0;i<3;i++){
                 var p=Refuge(beat,i);

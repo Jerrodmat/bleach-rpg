@@ -7,6 +7,7 @@ namespace Adventure;
 public partial class Expedition
 {
     readonly TechniqueDiscoveries newTechniques=new();
+    readonly CoreArtDiscoveries newCoreArts=new();
     string CombatTechniqueName(int id)
     {
         if(Form==1 && j.ActiveSchool is {} school && id is 11 or 12)
@@ -21,6 +22,7 @@ public partial class Expedition
     {
         if (duel) return;
         newTechniques.Observe(j);
+        newCoreArts.Observe(j);
         // The opening teaches the default attacks before hotbar editing becomes available.
         hud.SkillIds=j.OpeningActive ? [1,2] : j.EquippedSkills();
         hud.SchoolIcon=j.ActiveSchool?.Motif;
@@ -62,7 +64,10 @@ public partial class Expedition
         panel=book;
         book.Open(j,SpiritTone,SkillEditLocked,
             ()=>{ClearSetup(); RefreshSkills(); SaveJourney();},RoostHint,CompanionName,TrackRoost,TrackCourierMemory,OpenArts,OpenTraining,Close,selectedCore);
-        book.TrackDiscoveries(newTechniques,selectedCore==null&&selectedPassive==null&&inspectNew&&!SkillEditLocked()&&!j.OpeningActive&&!j.IsTestRun);
+        bool inspect=selectedCore==null&&selectedPassive==null&&inspectNew&&!SkillEditLocked()&&!j.OpeningActive&&!j.IsTestRun;
+        bool coreFirst=inspect&&newCoreArts.Next(j)>0;
+        book.TrackCoreDiscoveries(newCoreArts,coreFirst);
+        book.TrackDiscoveries(newTechniques,inspect&&!coreFirst);
         if(selectedPassive is {} perk)book.InspectPassive(perk);
     }
 }

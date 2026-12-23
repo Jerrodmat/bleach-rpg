@@ -6,7 +6,7 @@ internal sealed partial class Actor
     // Each key is a complete drawing projected onto the Blender sculpt.
     // Keep the eye whites, irises and lashes on the same lid arc at every key.
     enum StrokePart { Fixed, Brow, Fold, Eye, Iris, Lash, Lip, LowerLip, Bite }
-    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0,bool mangaEyes=false,bool portraitV3=false,bool faceV7=false,bool faceV7B=false)
+    sealed class FacialDrawing(bool female,int race,Func<Vector2,float,Vector3> project,int socketSide=0,bool mangaEyes=false,bool portraitV3=false,bool faceV7=false,bool faceV7B=false,bool faceV7C=false)
     {
         readonly List<Vector3> rest=[],focus=[],blink=[],voice=[],hurt=[],smile=[];
         readonly List<Vector3> left=[],right=[];
@@ -162,12 +162,12 @@ internal sealed partial class Actor
             bool crop=mangaEyes&&socketSide==0&&part==StrokePart.Iris;
             if(crop)
             {
-                neutral=ClipEye(female,race,side,neutral,EyeKey.Rest,portraitV3,faceV7,faceV7B);
-                intent=ClipEye(female,race,side,intent,EyeKey.Focus,portraitV3,faceV7,faceV7B);
-                closed=ClipEye(female,race,side,closed,EyeKey.Blink,portraitV3,faceV7,faceV7B);
-                open=ClipEye(female,race,side,open,EyeKey.Exert,portraitV3,faceV7,faceV7B);
-                wince=ClipEye(female,race,side,wince,EyeKey.Wince,portraitV3,faceV7,faceV7B);
-                amused=ClipEye(female,race,side,amused,EyeKey.Smirk,portraitV3,faceV7,faceV7B);
+                neutral=ClipEye(female,race,side,neutral,EyeKey.Rest,portraitV3,faceV7,faceV7B,faceV7C);
+                intent=ClipEye(female,race,side,intent,EyeKey.Focus,portraitV3,faceV7,faceV7B,faceV7C);
+                closed=ClipEye(female,race,side,closed,EyeKey.Blink,portraitV3,faceV7,faceV7B,faceV7C);
+                open=ClipEye(female,race,side,open,EyeKey.Exert,portraitV3,faceV7,faceV7B,faceV7C);
+                wince=ClipEye(female,race,side,wince,EyeKey.Wince,portraitV3,faceV7,faceV7B,faceV7C);
+                amused=ClipEye(female,race,side,amused,EyeKey.Smirk,portraitV3,faceV7,faceV7B,faceV7C);
             }
             var basePoint=project(neutral,lift);
             Vector3 Draw(Vector2 pos)=>pos==neutral?basePoint:project(pos,lift);
@@ -183,8 +183,8 @@ internal sealed partial class Actor
                 Vector2 towardLeft=neutral-step,towardRight=neutral+step;
                 if(crop)
                 {
-                    towardLeft=ClipEye(female,race,side,towardLeft,EyeKey.Rest,portraitV3,faceV7,faceV7B);
-                    towardRight=ClipEye(female,race,side,towardRight,EyeKey.Rest,portraitV3,faceV7,faceV7B);
+                    towardLeft=ClipEye(female,race,side,towardLeft,EyeKey.Rest,portraitV3,faceV7,faceV7B,faceV7C);
+                    towardRight=ClipEye(female,race,side,towardRight,EyeKey.Rest,portraitV3,faceV7,faceV7B,faceV7C);
                 }
                 left.Add(project(towardLeft,lift));
                 right.Add(project(towardRight,lift));

@@ -33,8 +33,8 @@ internal sealed partial class Actor
         new(.022f,-.010f),new(.051f,.009f),new(.084f,.015f),new(.124f,.013f),
         new(.136f,.012f),new(.119f,-.008f),new(.093f,-.018f),new(.057f,-.020f),
         new(.028f,-.015f)];
-    static Vector2[] EyeWhiteShape(bool female,bool portraitV3=false,bool faceV7=false)=>
-        (faceV7?(female?V7FemaleWhite:V7MaleWhite):portraitV3?PortraitV3White:female?FemaleWhite:MaleWhite).ToArray();
+    static Vector2[] EyeWhiteShape(bool female,bool portraitV3=false,bool faceV7=false,bool faceV7C=false)=>
+        (faceV7C?(female?V7CFemaleWhite:V7CMaleWhite):faceV7?(female?V7FemaleWhite:V7MaleWhite):portraitV3?PortraitV3White:female?FemaleWhite:MaleWhite).ToArray();
 
     // Keep the pupil/iris mesh and projected cheek intact. Sculpt the actual
     // angular pen contour a little heavier over spiritually awakened eyes;
@@ -95,9 +95,9 @@ internal sealed partial class Actor
             _=>Mathf.Lerp(neutral,focus,side>0?.64f:.23f)
         };
     }
-    static Vector2 ClipEye(bool female,int race,float side,Vector2 p,EyeKey key,bool portraitV3=false,bool faceV7=false,bool faceV7B=false)
+    static Vector2 ClipEye(bool female,int race,float side,Vector2 p,EyeKey key,bool portraitV3=false,bool faceV7=false,bool faceV7B=false,bool faceV7C=false)
     {
-        var shape=faceV7?(female?V7FemaleWhite:V7MaleWhite):portraitV3?PortraitV3White:female?FemaleWhite:MaleWhite;
+        var shape=faceV7C?(female?V7CFemaleWhite:V7CMaleWhite):faceV7?(female?V7FemaleWhite:V7MaleWhite):portraitV3?PortraitV3White:female?FemaleWhite:MaleWhite;
         var m=EyeMetrics.For(female,race,portraitV3,faceV7,faceV7B);
         // The actual eyelid seam remains; all iris triangles collapse at
         // full closure, so the bright catchlight cannot peek through.

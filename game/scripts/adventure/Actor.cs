@@ -139,7 +139,8 @@ internal sealed partial class Actor
         heroAtelier2=useSkeleton&&SelectHeroAtelier(look);
         heroCutV5=SelectHeroCutV5(look);
         heroFaceV7=SelectHeroFaceV7(look);
-        heroFaceV7B=heroFaceV7&&HeroFaceV7BEnabled;
+        heroFaceV7B=heroFaceV7&&(HeroFaceV7BEnabled||HeroFaceV7CEnabled);
+        heroFaceV7C=heroFaceV7&&HeroFaceV7CEnabled;
         heroCutV4=SelectHeroCutV4(look)||heroCutV5;
         // The portrait study is deliberately separate from the earlier
         // optional Hero Atelier import and old-eye A/B.

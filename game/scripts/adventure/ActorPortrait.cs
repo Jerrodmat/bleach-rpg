@@ -157,11 +157,11 @@ internal sealed partial class Actor
         var underLid=Ink(new Color(heroFaceV7?"c2b9c7":"9890ad"));
         var highlight=Ink(skinTone.Lerp(Colors.White,.36f));
         var shadow=Ink(skinTone.Lerp(new Color("782e36"),.47f));
-        var eyeShade=heroFaceV7?Ink(skinTone.Lerp(new Color("6c4657"),.17f)):
+        var eyeShade=heroFaceV7?Ink(skinTone.Lerp(new Color("6c4657"),heroFaceV7C?.11f:.17f)):
             heroCutV5?Ink(skinTone.Lerp(new Color("533947"),.24f)):shadow;
         var lip=Ink(skinTone.Lerp(new Color(heroFaceV7?"57303c":"32131e"),heroFaceV7?.57f:.81f));
         var white=Ink(new Color("fff6f0"));
-        var brow=Ink(locks.Lerp(new Color("1d1321"),heroFaceV7?(heroFaceV7B?(female?.68f:.73f):(female?.56f:.70f)):.78f));
+        var brow=Ink(locks.Lerp(new Color("1d1321"),heroFaceV7?(heroFaceV7B?(heroFaceV7C?(female?.75f:.78f):(female?.68f:.73f)):(female?.56f:.70f)):.78f));
         var pupil=Ink(iris.Lerp(new Color("090819"),.93f));
         var limbal=Ink(iris.Lerp(new Color("171326"),heroFaceV7?.63f:.74f));
         var jewel=Ink(iris);
@@ -195,7 +195,7 @@ internal sealed partial class Actor
 
 
         mangaEyes=MangaEyeArtEnabled;
-        var drawing=new FacialDrawing(female,race,Project,mangaEyes:mangaEyes,portraitV3:HeroWideEye,faceV7:heroFaceV7,faceV7B:heroFaceV7B);
+        var drawing=new FacialDrawing(female,race,Project,mangaEyes:mangaEyes,portraitV3:HeroWideEye,faceV7:heroFaceV7,faceV7B:heroFaceV7B,faceV7C:heroFaceV7C);
         var region=StrokePart.Fixed;
         void Paint(Node3D anchor,Material mat,int side,float lift,params Vector2[] polygon)
         {
@@ -285,14 +285,22 @@ internal sealed partial class Actor
             Paint(head,eyeShade,s,.0017f,new(.040f,.016f),new(.069f,.030f),new(.099f,.033f),
                 new(.124f,.022f),new(.098f,.030f),new(.069f,.027f),new(.043f,.013f));
             region=StrokePart.Fixed;
-            Paint(eyes,white,s,.0024f,EyeWhiteShape(female,false,true));
+            Paint(eyes,white,s,.0024f,EyeWhiteShape(female,false,true,heroFaceV7C));
             // Thin upper-lid shadow is restricted near the aperture edge.
-            float hi=female?.022f:.017f;
+            float hi=heroFaceV7C?(female?.0185f:.014f):female?.022f:.017f;
             Paint(eyes,underLid,s,.003f,new(.031f,.001f),new(.062f,hi-.002f),
                 new(.086f,hi),new(.113f,hi-.004f),new(.132f,.008f),
                 new(.112f,hi-.011f),new(.084f,hi-.008f),new(.060f,hi-.010f),new(.038f,.001f));
             Iris(s,.077f,-.001f,heroFaceV7B?(female?.0195f:.0193f):(female?.0238f:.0215f));
-            if(female)Paint(eyes,line,s,.007f,new(.021f,-.006f),new(.038f,.012f),new(.061f,.024f),
+            if(heroFaceV7C&&female)Paint(eyes,line,s,.007f,new(.021f,-.006f),new(.038f,.011f),new(.061f,.0205f),
+                new(.086f,.0247f),new(.112f,.022f),new(.139f,.012f),new(.145f,.015f),
+                new(.139f,.004f),new(.125f,.010f),new(.111f,.015f),new(.086f,.0177f),
+                new(.061f,.0155f),new(.039f,.007f),new(.025f,-.006f));
+            else if(heroFaceV7C)Paint(eyes,line,s,.007f,new(.021f,-.008f),new(.039f,.010f),new(.064f,.017f),
+                new(.088f,.0195f),new(.113f,.018f),new(.138f,.011f),new(.142f,.011f),
+                new(.137f,.003f),new(.123f,.007f),new(.111f,.011f),new(.088f,.0125f),
+                new(.064f,.011f),new(.040f,.006f),new(.026f,-.007f));
+            else if(female)Paint(eyes,line,s,.007f,new(.021f,-.006f),new(.038f,.012f),new(.061f,.024f),
                 new(.086f,.029f),new(.112f,.025f),new(.139f,.012f),new(.145f,.015f),
                 new(.139f,.004f),new(.125f,.011f),new(.111f,.018f),new(.086f,.022f),
                 new(.061f,.019f),new(.039f,.008f),new(.025f,-.006f));

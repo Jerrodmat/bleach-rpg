@@ -13,9 +13,10 @@ internal sealed partial class Actor
 {
     internal static async Task CheckHeroFaceV7B(Node3D scene)
     {
-        bool prior=HeroFaceV7Enabled,priorB=HeroFaceV7BEnabled,v4=HeroCutV4Enabled,v5=HeroCutV5Enabled,atelier=HeroAtelier2Enabled,
+        bool prior=HeroFaceV7Enabled,priorB=HeroFaceV7BEnabled,priorC=HeroFaceV7CEnabled,v4=HeroCutV4Enabled,v5=HeroCutV5Enabled,atelier=HeroAtelier2Enabled,
             portrait=HeroPortraitV3Enabled,academy=AcademyTailorV2Enabled,eyes=MangaEyeArtEnabled,uniform=HeroUniformSculptEnabled;
         try{
+            HeroFaceV7CEnabled=false;
             HeroFaceV7Enabled=true;HeroCutV4Enabled=HeroCutV5Enabled=true;HeroAtelier2Enabled=HeroPortraitV3Enabled=AcademyTailorV2Enabled=false;
             MangaEyeArtEnabled=HeroUniformSculptEnabled=true;
             for(int sex=0;sex<2;sex++)foreach(int outfit in new[]{7,Look.Academy})foreach(int build in new[]{0,1,2}){
@@ -81,7 +82,7 @@ internal sealed partial class Actor
             await scene.ToSignal(scene.GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("HERO FACE 7B PASS 12 paired native outfits/sexes/builds, seven projected expressions including closed iris, exact 12x72 rig/contact pose, 6 controls");
         }finally{
-            HeroFaceV7Enabled=prior;HeroFaceV7BEnabled=priorB;HeroCutV4Enabled=v4;HeroCutV5Enabled=v5;HeroAtelier2Enabled=atelier;
+            HeroFaceV7Enabled=prior;HeroFaceV7BEnabled=priorB;HeroFaceV7CEnabled=priorC;HeroCutV4Enabled=v4;HeroCutV5Enabled=v5;HeroAtelier2Enabled=atelier;
             HeroPortraitV3Enabled=portrait;AcademyTailorV2Enabled=academy;MangaEyeArtEnabled=eyes;HeroUniformSculptEnabled=uniform;
         }
     }

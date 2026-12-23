@@ -964,6 +964,7 @@ public partial class Expedition : Node3D
         hud.Bearing = "";
         hud.PendingReleaseQuest = "";
         hud.NewTechniqueCount=duel||inDojo||j.OpeningActive||j.IsTestRun?0:newTechniques.Count;
+        hud.NewCoreArtLabel=duel||inDojo||j.OpeningActive||j.IsTestRun?"":newCoreArts.Label(j);
         hud.OpeningScene = j.OpeningActive;
         hud.AcademyArrival = j.OpeningActive && j.Route==1 && j.Opening==OpeningStep.Briefing;
         hud.Fighting = j.OpeningActive ? AcademyCombat : MovementCombat;

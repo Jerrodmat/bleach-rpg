@@ -38,6 +38,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
+    AudioStreamWav? _benihimeRestructure;
     readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
     AudioStreamWav? _reiatsuSuppress,_reiatsuBurst,_guardianCeroIgnition,_kyokaReveal;
@@ -171,6 +172,12 @@ public partial class ProceduralAnimeAudio : Node
             Data=InkReleaseFusion.ComposeBenihimeWard(_streams[AnimeSfxKind.HitImpact].Data,
                 _signatureStreams[new(InkSoundSynth.Voice.Stitch,false,false,false,0)].Data,
                 _signatureStreams[new(InkSoundSynth.Voice.FullbringShield,false,false,false,0)].Data)
+        };
+        _benihimeRestructure=new AudioStreamWav
+        {
+            Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+            Data=InkBenihimeRestructureCue.Compose(
+                _signatureStreams[new(InkSoundSynth.Voice.Stitch,true,false,true,0)].Data)
         };
         _sooFinale=new AudioStreamWav
         {
@@ -596,6 +603,13 @@ public partial class ProceduralAnimeAudio : Node
         if(name=="Still Mirror"&&!bankai&&release&&!finisher&&_kyokaReveal!=null)
         {
             PlayStream(_kyokaReveal,1f,-7f,true);
+            return;
+        }
+        // True Bankai restructuring: the closure texture belongs inside
+        // one existing admitted cast, never a later hit or heal event.
+        if(name=="Red Loom"&&bankai&&!release&&finisher&&_benihimeRestructure!=null)
+        {
+            PlayStream(_benihimeRestructure,1f,-5f);
             return;
         }
         var key=new SoundKey(InkSoundSynth.ForSchool(name),bankai,release,finisher&&!release,0);

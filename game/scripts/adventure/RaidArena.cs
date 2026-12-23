@@ -86,6 +86,10 @@ public partial class Expedition
         raidEcho=raid.Dread?CreateSigil(raidArena):null;
         if(raidEcho!=null)raidEcho.Visible=false;
         BuildHymnRoutePreview();
+        // Optional local encounter scenery, appended after every original
+        // gold boundary, warning, seal and preview owner. No raid authority.
+        if(raid.Dread&&j.Realm==2&&HollowHymnNaveArt.Enabled)
+            HollowHymnNaveArt.Mount(raidArena,RaidSite);
     }
 
     // A reliable state snapshot may be a late observer's first view.

@@ -88,11 +88,12 @@ internal sealed partial class Actor
         return pass;
     }
 
-    static void TraceHair(ShaderMaterial hair,ShaderMaterial sheen){
+    void TraceHair(ShaderMaterial hair,ShaderMaterial sheen){
         hair.NextPass=sheen.NextPass=Stroke(.86f);
         silk??=LoadInk("res://models/ink/silk.svg");
         hair.SetShaderParameter("silk",silk);
         sheen.SetShaderParameter("silk",silk);
+        ApplyHairDistanceV8(hair,sheen);
     }
 
     static void TraceClothing(ShaderMaterial dark,ShaderMaterial trim,ShaderMaterial bone)
