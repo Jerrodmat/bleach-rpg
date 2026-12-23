@@ -136,6 +136,7 @@ internal sealed partial class Actor
         school=look?.Outfit==Look.School;
         figure=Proportions(female,look?.Build??Look.Athletic);
         useSkeleton=!monster && !Classic && Sculpt(female?"FemaleTorso":"MaleTorso")!=null;
+        hollowTarsusV9=HollowTarsusV9Enabled&&useSkeleton&&race==3&&look?.Outfit is 3 or 9;
         heroAtelier2=useSkeleton&&SelectHeroAtelier(look);
         heroCutV5=SelectHeroCutV5(look);
         heroFaceV7=SelectHeroFaceV7(look);
@@ -281,7 +282,7 @@ internal sealed partial class Actor
             FitClothing(look?.Outfit??route);
         }
         handTone=look?.SkinColor??new Color("f6c8ae");
-        BindMotion();
+        BindMotion(bone);
         if(useSkeleton) BindSkeleton();
         RefreshFieldLight(initial:true);
         Pose(0,0,false);

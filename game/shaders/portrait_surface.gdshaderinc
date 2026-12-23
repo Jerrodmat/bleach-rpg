@@ -32,6 +32,7 @@ uniform bool hero_cut_v5_lock=false;
 uniform bool hero_hair_v6=false; // reviewed closed lofts only
 uniform bool hero_hair_frost_v7=false; // original Frost Sweep only
 uniform bool hero_hair_ribbon_v9=false; // original gathered Ribbon Tail only
+uniform bool hero_hair_wild_v10=false; // original upright Wild Crest only
 // Optional combat-distance hair paint. Material flag is never saved.
 uniform bool hero_hair_distance_v8=false;
 uniform float hero_hair_reference_span=.224; // fitted head diameter, world units
@@ -412,7 +413,7 @@ void fragment(){
             // Old silk's brush strokes have no strand UV or mip filtering.
             // Suppress only those tiny strokes, not the underlying shape.
             brush_ink*=band_view;
-            bool authored=hero_cut_v5_lock || hero_hair_v6 || hero_hair_frost_v7 || hero_hair_ribbon_v9;
+            bool authored=hero_cut_v5_lock || hero_hair_v6 || hero_hair_frost_v7 || hero_hair_ribbon_v9 || hero_hair_wild_v10;
             if(authored){
                 // Only actual authored strand UVs are queried. Conservative
                 // width/length pixel footprint avoids aliasing at oblique
@@ -505,6 +506,22 @@ void fragment(){
             value=mix(value,deep,.25*seam*minor_detail);
             glint=.035*glint+plane*(.89*broad*taper*major_detail+.32*nib*niblength*minor_detail);
             reflection=(vec3(.10,.143,.228)+base*vec3(.30,.40,.53))*(1.-.34*pearl);
+        }
+        if(hero_hair_wild_v10){
+            // Bold drawn flame-flake plane on each continuous sculpted
+            // brow-to-crest lock, not unconnected petal highlights. Warm
+            // copper/flax and darker dyes retain their own selected pigment.
+            float t=UV.y;
+            float u=UV.x+.10*sin(3.14159*t)-.045*t;
+            float life=smoothstep(.055,.18,t)*(1.-smoothstep(.77,.97,t));
+            float blade=smoothstep(.11,.29,u)*(1.-smoothstep(.51,.69,u));
+            float taper=smoothstep(.17,.29,t)*(1.-smoothstep(.64,.86,t));
+            float nib=smoothstep(.68,.73,u)*(1.-smoothstep(.79,.86,u));
+            float seam=(1.-smoothstep(.035,.16,u)+smoothstep(.84,.98,u))*life;
+            float plane=edge(.34,layer)*edge(.21,facing)*life;
+            value=mix(value,deep,.27*seam*minor_detail);
+            glint=.030*glint+plane*(.94*blade*taper*major_detail+.25*nib*taper*minor_detail);
+            reflection=(vec3(.105,.135,.207)+base*vec3(.37,.42,.52))*(1.-.34*pearl);
         }
         if(hero_hair_distance_v8 && macro_mix>0.){
             // At a 16-35 px scalp, one readable directional crown mass is

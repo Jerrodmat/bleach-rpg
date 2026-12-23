@@ -39,6 +39,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
     AudioStreamWav? _mawRoar,_mawRasp,_benihimeWardContact,_sooFinale,_zankaActivation,_orchidTorrent,_rimeHoldFinale,_hakkaFrostFinale;
     AudioStreamWav? _benihimeRestructure;
+    readonly AudioStreamWav?[] _arroganteDecayFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _wolfPackFinale=new AudioStreamWav?[2];
     readonly AudioStreamWav?[] _harribelWaterFinale=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _evolution=new AudioStreamWav?[5];
@@ -230,6 +231,12 @@ public partial class ProceduralAnimeAudio : Node
                     i>=2,peak)
             };
         }
+        for(int i=0;i<_arroganteDecayFinale.Length;i++)
+            _arroganteDecayFinale[i]=new AudioStreamWav
+            {
+                Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkArroganteDecayCue.Compose(_signatureStreams[new(InkSoundSynth.Voice.ArrancarDecay,i!=0,false,true,0)].Data,i!=0)
+            };
         byte[] wolfPressure=_signatureStreams[new(InkSoundSynth.Voice.HollowMaw,false,false,false,5)].Data;
         for(int i=0;i<_wolfPackFinale.Length;i++)
             _wolfPackFinale[i]=new AudioStreamWav
@@ -699,6 +706,14 @@ public partial class ProceduralAnimeAudio : Node
             _harribelWaterFinale[(schoolName=="Rain Shark"?2:0)+(peak?1:0)] is {} water)
         {
             PlayStream(water,1f,-5.5f);
+            return true;
+        }
+        // Ash of Ages keeps the same admitted ordinary cast owner and
+        // instant contact; dry erosion belongs inside this one PCM.
+        if(form==5&&!release&&finisher&&schoolName=="Grey Breath"&&
+            _arroganteDecayFinale[peak?1:0] is {} decay)
+        {
+            PlayStream(decay,1f,-5.5f);
             return true;
         }
         var family=InkSoundSynth.ForFactionCue(form,schoolName,peak,release,finisher);

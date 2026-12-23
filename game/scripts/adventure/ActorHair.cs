@@ -13,16 +13,18 @@ internal sealed partial class Actor
 
         bool hero=race==1&&style==12;
         if(hero)glint=heroCutV5?SculptGaleV5():ReaperGale(heroPortraitV3||heroCutV4); // Original angular Gale silhouette.
-        bool strand6=HeroHairV6Active,frost7=HeroHairFrostV7Active,ribbon9=HeroHairRibbonV9Active;
-        if(ribbon9){crown=HeroHairRibbonV9Fit("Crown");glint=HeroHairRibbonV9Fit("Glint");back=HeroHairRibbonV9Fit("Back");ribbonTailV9Applied=true;}
+        bool strand6=HeroHairV6Active,frost7=HeroHairFrostV7Active,ribbon9=HeroHairRibbonV9Active,wild10=HeroHairWildV10Active;
+        if(wild10){crown=HeroHairWildV10Fit("Crown");glint=HeroHairWildV10Fit("Glint");back=HeroHairWildV10Fit("Back");}
+        else if(ribbon9){crown=HeroHairRibbonV9Fit("Crown");glint=HeroHairRibbonV9Fit("Glint");back=HeroHairRibbonV9Fit("Back");ribbonTailV9Applied=true;}
         else if(frost7){crown=HeroHairFrostV7Fit("Crown");glint=HeroHairFrostV7Fit("Glint");back=HeroHairFrostV7Fit("Back");}
         else if(strand6){crown=HeroHairV6Fit(style,"Crown");glint=HeroHairV6Fit(style,"Glint");back=HeroHairV6Fit(style,"Back");}
         else{crown=HeroCutHair(style,"Crown",crown);glint=HeroCutHair(style,"Glint",glint);back=HeroCutHair(style,"Back",back);}
         if(hair is ShaderMaterial hairPaint){ApplyHeroPaint(hairPaint,2);HeroCutPaint(hairPaint);}
         if(sheen is ShaderMaterial sheenPaint){ApplyHeroPaint(sheenPaint,2);HeroCutPaint(sheenPaint);}
-        crownLocks=Part(head,ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,FittedLocks(ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
+        crownLocks=Part(head,wild10?HeroHairWildV10Paint(hair):ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,FittedLocks(wild10?style+10000:ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV4?style+4000:heroAtelier2?style+2000:style,crown,false),default);
         Material glintPaint=hero?hair:sheen;
-        if(ribbon9)glintPaint=HeroHairRibbonV9Paint(glintPaint);
+        if(wild10)glintPaint=HeroHairWildV10Paint(glintPaint);
+        else if(ribbon9)glintPaint=HeroHairRibbonV9Paint(glintPaint);
         else if(frost7)glintPaint=HeroHairFrostV7Paint(glintPaint);
         else if(strand6)glintPaint=HeroHairV6Paint(glintPaint);
         if(heroCutV5&&glintPaint is ShaderMaterial strandPaint){
@@ -33,9 +35,9 @@ internal sealed partial class Actor
             strand.NextPass=Stroke(.94f);
             glintPaint=strand;
         }
-        forelock=Part(head,glintPaint,FittedLocks(ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
+        forelock=Part(head,glintPaint,FittedLocks(wild10?style+10000:ribbon9?style+9000:frost7?style+7000:strand6?style+6000:heroCutV5?style+5000:heroCutV4?style+4000:heroPortraitV3?style+3000:hero?style+1000:style,glint,true),default);
         if(hero && hair is ShaderMaterial ink)ink.NextPass=Stroke(heroCutV4?.94f:1.16f);
-        Part(fringe,ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,back,default).Name="Nape";
+        Part(fringe,wild10?HeroHairWildV10Paint(hair):ribbon9?HeroHairRibbonV9Paint(hair):frost7?HeroHairFrostV7Paint(hair):strand6?HeroHairV6Paint(hair):hair,back,default).Name="Nape";
         if(style is 1 or 8 or 10)TieHair(style,hair,cloth,metal);
         if(style==6){
             for(int i=-1;i<=1;i++)

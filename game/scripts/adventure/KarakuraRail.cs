@@ -126,6 +126,19 @@ public partial class WorldArt
         TickTown(0,new(0,0,8),false);
     }
 
+    // Actual existing train roof, not a new platform or positional proxy.
+    // The native floor ray must identify the train's own collision RID, and
+    // the CharacterBody must also report floor support and platform velocity.
+    internal bool RailFloor(CharacterBody3D rider)
+    {
+        if(region!=0||!GodotObject.IsInstanceValid(train)||!rider.IsOnFloor())return false;
+        using var ray=PhysicsRayQueryParameters3D.Create(rider.Position+Vector3.Up*.08f,
+            rider.Position-Vector3.Up*.17f,1,[rider.GetRid()]);
+        using var hit=rider.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        return hit.Count>0&&hit["rid"].AsRid()==train.GetRid();
+    }
+    internal Vector3 RailTrainPosition=>GodotObject.IsInstanceValid(train)?train.Position:Vector3.Zero;
+
     internal float LocalTimeOffset;
     internal void TickTown(float seconds, Vector3 listener,bool unlocked)
     {

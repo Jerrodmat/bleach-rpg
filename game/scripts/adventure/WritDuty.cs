@@ -80,17 +80,21 @@ public partial class Expedition
                 CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
             parent.AddChild(part);return part;
         }
-        foreach(int sign in new[]{-1,1})
+        if(WritCourtyardArt.Enabled)WritCourtyardArt.Gate(gate,contractStep);
+        else
         {
-            float x=sign*4.25f;
-            Part(gate,new BoxMesh{Size=new(.72f,3.7f,.68f)},new(x,1.85f,0),red);
-            Part(gate,new BoxMesh{Size=new(1.05f,.27f,.94f)},new(x,.14f,0),ink);
-            Part(gate,new CylinderMesh{TopRadius=.25f,BottomRadius=.31f,Height=.77f,RadialSegments=6},
-                new(x,2.85f,.52f),gold);
-            Part(gate,new BoxMesh{Size=new(.66f,1.42f,.06f)},new(x-sign*.62f,2.59f,.08f),ink);
+            foreach(int sign in new[]{-1,1})
+            {
+                float x=sign*4.25f;
+                Part(gate,new BoxMesh{Size=new(.72f,3.7f,.68f)},new(x,1.85f,0),red);
+                Part(gate,new BoxMesh{Size=new(1.05f,.27f,.94f)},new(x,.14f,0),ink);
+                Part(gate,new CylinderMesh{TopRadius=.25f,BottomRadius=.31f,Height=.77f,RadialSegments=6},
+                    new(x,2.85f,.52f),gold);
+                Part(gate,new BoxMesh{Size=new(.66f,1.42f,.06f)},new(x-sign*.62f,2.59f,.08f),ink);
+            }
+            Part(gate,new BoxMesh{Size=new(9.45f,.32f,.82f)},new(0,3.83f,0),ink);
+            Part(gate,new BoxMesh{Size=new(8.9f,.115f,.18f)},new(0,3.62f,.45f),gold);
         }
-        Part(gate,new BoxMesh{Size=new(9.45f,.32f,.82f)},new(0,3.83f,0),ink);
-        Part(gate,new BoxMesh{Size=new(8.9f,.115f,.18f)},new(0,3.62f,.45f),gold);
         writDoorMark=Part(gate,new TorusMesh{InnerRadius=1.22f,OuterRadius=1.28f,Rings=24,RingSegments=8},
             new(0,.12f,0),gold);
         writDoorText=Actor.Label(gate,"",4.5f,new Color("f7dbac"));
@@ -108,7 +112,8 @@ public partial class Expedition
             paper.RotationDegrees=Vector3.Back*5;
             for(int i=0;i<writSeals.Length;i++)
             {
-                var stamp=Part(ward,new BoxMesh{Size=new(.19f,.58f,.12f)},new((i-1)*.28f,1.31f,.07f),red);
+                var stamp=WritCourtyardArt.Enabled?WritCourtyardArt.Seal(ward,i,new((i-1)*.28f,1.31f,.07f)):
+                    Part(ward,new BoxMesh{Size=new(.19f,.58f,.12f)},new((i-1)*.28f,1.31f,.07f),red);
                 stamp.RotationDegrees=Vector3.Back*(i-1)*9f;
                 writSeals[i]=stamp;
             }

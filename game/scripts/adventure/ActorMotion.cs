@@ -106,7 +106,7 @@ internal sealed partial class Actor
         Swing=0;TwinCrossCue=false;wolfPresentationAim=null;ClearGinjoNamedPose();ClearForniNamedPose();attackAge=2;hitStop=0;ClearTrails();
     }
 
-    void BindMotion(){
+    void BindMotion(Material bone){
         for(int i=0;i<2;i++){
             var arm=i==0?Rig.LeftArmPivot:Rig.RightArmPivot;
             var leg=thighs[i]=Rig.VisualRoot.GetChild<Node3D>(i);
@@ -118,9 +118,13 @@ internal sealed partial class Actor
             Rig.VisualRoot.AddChild(foot);
             foot.Scale=leg.Scale;
             var boot=school?Dye(new("332b32")):shin.MaterialOverride;
-            shin.Mesh=Garment("BootShin")??Shape(new(.035f,.093f,.101f),new(-.095f,.097f,.098f,.016f),new(-.199f,.078f,.083f,.018f),
+            shin.Mesh=hollowTarsusV9?HollowShin(i*2-1):Garment("BootShin")??Shape(new(.035f,.093f,.101f),new(-.095f,.097f,.098f,.016f),new(-.199f,.078f,.083f,.018f),
                 new(-.26f,.069f,.079f),new(-.312f,.066f,.069f));
-            if(heroUniformSculpt)ReaperTabi(foot,i*2-1,boot);
+            if(hollowTarsusV9){
+                MakeHollowPaw(foot,i*2-1,boot!,bone);
+                Part(shin,bone,HollowTarsusShell(i*2-1),default).Name="HollowTarsusShellV9";
+            }
+            else if(heroUniformSculpt)ReaperTabi(foot,i*2-1,boot);
             else
             {
                 Part(foot,boot,Garment("BootFoot")??Shape(new(.058f,.068f,.077f),new(-.03f,.077f,.091f),

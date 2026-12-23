@@ -90,6 +90,139 @@ public partial class Expedition
             Need(writDuty is {Room:0,Entered:true}&&Pack().Select(f=>f.ContractKind).SequenceEqual(new[]{5,5}),
                 "actual duty entry retains authored first pack");
             await Frames(4);
+            bool initialArt=WritCourtyardArt.Enabled;
+            Need(initialArt==OS.GetCmdlineUserArgs().Contains("writ-courtyard-art"),"Writ art literal default off");
+            var meshCache=new Dictionary<int,Mesh>();
+            int artChecks=0;
+            async Task CheckArtRoom(int step)
+            {
+                // Isolate visual rebuilds in the same actual loaded room,
+                // with no progress writes, while comparing physical rays
+                // and capsule sweeps directly old/new.
+                world.Stream(WritGateSite,Vector3.Zero);await Frames(4);
+                var duty=writDuty!;int integrity=duty.Integrity,receipt=j.ContractStep(tier);
+                bool entered=duty.Entered;var pack=Pack();int currentTokens=j.ContractTokens(1);
+                async Task<(Vector3[],Vector3[],string,bool)> Sample(bool art)
+                {
+                    WritCourtyardArt.Enabled=art;ClearWritRoom();await Frames(3);
+                    BuildWritRoom();await Frames(3);
+                    var gate=writRoom!.GetNode<Node3D>("WritThreshold");
+                    Need(gate.Position==WritGateSite&&writDoorMark!.GetParent()==gate&&
+                        writDoorMark.Mesh is TorusMesh torus&&torus.OuterRadius==1.28f&&
+                        writDoorMark.Position==new Vector3(0,.12f,0)&&writDoorText!.Position.Y==4.5f&&
+                        writDoorMark.Visible==!entered,
+                        "actual original threshold center, radius, label and visibility");
+                    Need(!writRoom.FindChildren("*","",true,false).Any(n=>n is CollisionObject3D||n is Light3D),
+                        "spectral room art is non-solid, no new lighting owner");
+                    var sculpt=gate.GetNodeOrNull<MeshInstance3D>("WritSpectralFolds");
+                    Need(gate.GetChildren().OfType<MeshInstance3D>().Count()==(art?2:11)&&
+                        (sculpt!=null)==art,"actual old ten gate primitives replaced by one surface");
+                    if(art)
+                    {
+                        Need(sculpt!.Mesh is ArrayMesh am&&am.GetSurfaceCount()==1&&
+                            sculpt.MaterialOverride is StandardMaterial3D m&&m.VertexColorUseAsAlbedo&&
+                            m.Transparency==BaseMaterial3D.TransparencyEnum.Alpha&&!m.EmissionEnabled&&
+                            sculpt.CastShadow==GeometryInstance3D.ShadowCastingSetting.Off,
+                            "actual single translucent suspended gate surface");
+                        using var ar=sculpt.Mesh.SurfaceGetArrays(0);
+                        var v=ar[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                        var tags=ar[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                        var norm=ar[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                        var colors=ar[(int)Mesh.ArrayType.Color].AsColorArray();
+                        GD.Print($"WRIT ART arrays room={step} v={v.Length} uv2={tags.Length} normals={norm.Length} colors={colors.Length} distinct={colors.Distinct().Count()} alphaRange={colors.Select(c=>c.A).DefaultIfEmpty(-1f).Min():F8}..{colors.Select(c=>c.A).DefaultIfEmpty(-1f).Max():F8} alpha=[{string.Join(",",colors.Select(c=>c.A).Distinct().OrderBy(a=>a).Select(a=>a.ToString("F8")))}]");
+                        // Godot 4.8 ARRAY_COLOR packs linear RGBA into uint8 per channel;
+                        // .78 becomes floor(.78*255)/255. Only one byte of tolerance.
+                        Need(v.Length==(step==1?428:392)*3&&
+                            v.Length==tags.Length&&v.Length==norm.Length&&v.Length==colors.Length&&
+                            colors.All(c=>Mathf.Abs(c.A-.78f)<=1.001f/255f)&&colors.Distinct().Count()>=5,
+                            $"actual dimensional spectral vertex budget room={step} triangles={v.Length/3}");
+                        Need(v.Min(p=>p.Y)>1&&v.Max(p=>p.Y)>7.25f&&v.Max(p=>p.Y)<7.8f&&
+                            v.Min(p=>p.X)<-6.35f&&v.Max(p=>p.X)>6.35f&&v.Max(p=>Mathf.Abs(p.X))<6.6f&&
+                            v.Where(p=>p.Y<5.5f).All(p=>Mathf.Abs(p.X)>3.5f),
+                            "actual broad elevated silhouette, open scenery and label/player clearance");
+                        Need(tags.Count(q=>q.X==0)==264*3&&tags.Count(q=>q.X==1)==56*3&&
+                            tags.Count(q=>q.X==step+2)==(step==1?108:72)*3&&
+                            tags.Where(q=>q.X==step+2).Select(q=>q.Y).Distinct().Count()==(step==1?3:2),
+                            "actual six paper wings, two broken eaves, and distinct room crest");
+                        for(int i=0;i<v.Length;i+=3)
+                            Need((v[i+1]-v[i]).Cross(v[i+2]-v[i]).Normalized().Dot(norm[i])<-.98f,
+                                "actual clockwise dimensional gate winding");
+                        if(meshCache.TryGetValue(step,out var cached))Need(sculpt.Mesh==cached,"actual same room cached native surface");
+                        else meshCache.Add(step,sculpt.Mesh);
+                        GD.Print($"WRIT ART room={step} actual gate triangles={v.Length/3} dimensions={sculpt.Mesh.GetAabb().Size}");
+                    }
+                    if(step==1)
+                    {
+                        var ward=writRoom.GetNode<Node3D>("ArchiveWrit");
+                        Need(ward.Position==WritWardSite&&writWardText!.Position.Y==2.38f&&
+                            ward.GetChildren().OfType<MeshInstance3D>().Count()==7&&
+                            ward.GetChildren().OfType<MeshInstance3D>().Any(n=>n.Mesh is TorusMesh ring&&ring.OuterRadius==1.08f),
+                            "actual original warrant site/book, radius and label remain");
+                        for(int i=0;i<3;i++)
+                        {
+                            var seal=writSeals[i]!;
+                            Need(seal.GetParent()==ward&&seal.Position==new Vector3((i-1)*.28f,1.31f,.07f)&&
+                                Mathf.Abs(seal.RotationDegrees.Z-(i-1)*9)<.01f&&seal.Visible==(i<integrity),
+                                "actual original individual integrity owner position, tilt and visibility");
+                            if(!art){Need(seal.Mesh is BoxMesh,"actual old stamp shape");continue;}
+                            Need(seal.Mesh is ArrayMesh sm&&sm.GetSurfaceCount()==1&&seal.Mesh==writSeals[0]!.Mesh,
+                                "actual three shared fitted parchment reliefs, no extra draw slots");
+                            using var a=seal.Mesh.SurfaceGetArrays(0);
+                            var v=a[(int)Mesh.ArrayType.Vertex].AsVector3Array();var t=a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                            Need(v.Length==64*3&&v.Min(p=>p.Y)==-.43f&&v.Max(p=>p.Y)==.43f&&
+                                t.Count(q=>q.X==5)==36*3&&t.Count(q=>q.X==6)==28*3,
+                                "actual dimensional parchment and fitted stamp geometry");
+                        }
+                    }
+                    var rays=new List<Vector3>();
+                    foreach(float x in new[]{-5f,0,5f})
+                    foreach(float z in new[]{-2f,2f})
+                    {
+                        Vector3 p=WritGateSite+new Vector3(x,0,z);
+                        using var q=PhysicsRayQueryParameters3D.Create(p+Vector3.Up*9,p+Vector3.Down*2,1,[body.GetRid()]);
+                        using var hit=GetWorld3D().DirectSpaceState.IntersectRay(q);
+                        Need(hit.Count>0&&Mathf.Abs(hit["position"].AsVector3().Y)<.05f,
+                            $"actual open threshold ground ray room{step} {p}");
+                        rays.Add(hit["position"].AsVector3());
+                    }
+                    var paths=new List<Vector3>();
+                    var cap=new CharacterBody3D{CollisionLayer=0,CollisionMask=1,MotionMode=CharacterBody3D.MotionModeEnum.Floating};
+                    cap.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D{Radius=.34f,Height=1.86f},Position=Vector3.Up*.93f});
+                    AddChild(cap);cap.AddCollisionExceptionWith(body);await Frames(2);
+                    try
+                    {
+                        foreach(float x in new[]{-5f,0,5f})
+                        foreach(float y in new[]{.11f,5f})
+                        {
+                            Vector3 p=WritGateSite+new Vector3(x,y,3f);
+                            cap.Position=p;cap.ResetPhysicsInterpolation();var delta=Vector3.Forward*6;
+                            using var collision=cap.MoveAndCollide(delta);
+                            Need(collision==null&&cap.Position.DistanceTo(p+delta)<.002f,
+                                $"actual ground/air threshold capsule path room{step} {p} -> {cap.Position}");
+                            paths.Add(cap.Position);
+                        }
+                    }
+                    finally{cap.QueueFree();await Frames(3);}
+                    Need(writDuty==duty&&duty.Entered==entered&&duty.Integrity==integrity&&
+                        j.ContractStep(tier)==receipt&&j.ContractTokens(1)==currentTokens&&Pack().SequenceEqual(pack),
+                        "actual fixture art rebuild and physics do not advance quest, seals, actors or rewards");
+                    return(rays.ToArray(),paths.ToArray(),writDoorText!.Text,writDoorMark.Visible);
+                }
+                try
+                {
+                    var old=await Sample(false);var current=await Sample(true);
+                    Need(old.Item1.SequenceEqual(current.Item1)&&old.Item2.Zip(current.Item2).All(pair=>
+                        pair.First.DistanceTo(pair.Second)<.002f)&&old.Item3==current.Item3&&old.Item4==current.Item4,
+                        "actual native old/new threshold rays, capsule sweeps, prompt and ring match");
+                    artChecks++;
+                }
+                finally
+                {
+                    WritCourtyardArt.Enabled=initialArt;ClearWritRoom();await Frames(3);
+                    BuildWritRoom();await Frames(3);
+                }
+            }
+            await CheckArtRoom(0);
             foreach(var f in Pack())Kill(f);
             TickContracts();
             Need(contractStep==1&&j.ContractStep(tier)==1&&Pack().Length==0&&
@@ -103,6 +236,7 @@ public partial class Expedition
             async Task EnterGate(int step,int kind)
             {
                 Need(contractStep==step&&writDuty is {Entered:false},"actual room waiting "+step);
+                await CheckArtRoom(step);
                 Place(WritGateSite);await Frames(3);
                 Need(StoryPrompt().StartsWith("E Enter"),"actual story interaction prompt at threshold");
                 await Press(Key.E);
@@ -168,7 +302,8 @@ public partial class Expedition
                 "same three checkpoints, one regional token, next unlock and exit cleanup");
             TickContracts();
             Need(j.ContractTokens(1)==tokens+1,"no duplicate reward");
-            GD.Print("WRIT DUTY COMPLETE · standard control, gated rooms, real destructible objective, original reward");
+            Need(artChecks==4&&meshCache.Count==3,"actual three distinct rooms and retry art cached");
+            GD.Print("WRIT DUTY COMPLETE · standard control, gated rooms, real destructible objective, original reward · actual 24 matched rays/24 capsule paths, three crests/retry");
             GetTree().Quit();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}

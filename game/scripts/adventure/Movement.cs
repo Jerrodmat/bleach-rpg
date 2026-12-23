@@ -142,7 +142,7 @@ public partial class Expedition
         }
         if (!WallRunning) wallDistance = 0;
         TravelEffects(dt,delta);
-        TickCourse(before);
+        TickCourse(before,dt);
         TickSkylineFlight(before,dt);
     }
 

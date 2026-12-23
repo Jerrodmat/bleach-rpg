@@ -10,7 +10,7 @@ public partial class Expedition
 
     float ImminentWarningCamera()
     {
-        float strongest=0;
+        float strongest=ImminentSignatureCamera();
         foreach(var f in foes)
         {
             // Restrict to actual ordinary/contract/guardian warning planes.
@@ -29,6 +29,23 @@ public partial class Expedition
             if(strongest>=.999f)break;
         }
         return strongest;
+    }
+
+    // Actual shield phrases own a separate deadline and visible sigil. Use
+    // the same closing curve and the exact existing authority geometry, not
+    // the previous beat, a safe refuge, or merely nearby guardian proximity.
+    float ImminentSignatureCamera()
+    {
+        if(Online||OnlineBusy||PartyJoined||PartyMembers.Count>1||duel||inDojo||
+            j.OpeningActive||ContractActive||RaidActive||WarActive||Participating||life<=0)return 0;
+        var f=Guardian;
+        if(f==null||!f.SignatureLocked||!GodotObject.IsInstanceValid(f.Sigil)||
+            f.Sigil!.IsQueuedForDeletion()||!f.Sigil.IsVisibleInTree())return 0;
+        int beat=f.SignatureBeat;
+        if(beat<0||beat>=SignatureProgress.Count(j.Realm))return 0;
+        float left=f.SignatureUntil-time-SignatureProgress.Remaining(j.Realm,beat+1);
+        if(left<=0||left>=.60f||!SignatureThreat(body.Position,f.A.Pos,beat))return 0;
+        return 1-Mathf.SmoothStep(.14f,.60f,left);
     }
 
     float AdvanceWarningCamera(float dt,float precision)

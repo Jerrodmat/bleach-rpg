@@ -9,15 +9,27 @@ public partial class Expedition
         new(0,2,40), new(0,2,128), new(128,2,128), new(128,12,0),
         new(128,2,-128), new(0,2,-128), new(0,2,-40)
     ];
+    // The optional route starts farther south and uses the actual elevated
+    // train at the first timed gate. Remaining rings are the old route.
+    // Its authored gate-to-gate distance is longer than the original.
+    static readonly Vector3[] RailCourse = [new(0,2,-40),new(48,11.665f,128),
+        Course[2],Course[3],Course[4],Course[5],Course[6]];
+    bool railCircuit;
+    readonly RailRideProgress railRide=new();
+    Vector3[] ActiveCourse=>railCircuit?RailCourse:Course;
+    bool RailGate=>railCircuit&&checkpoint==1;
+    static System.Numerics.Vector3 RidePoint(Vector3 p)=>new(p.X,p.Y,p.Z);
     const int CourseTime = 36;
     MeshInstance3D? courseGate;
     int checkpoint;
     float startedRun;
 
-    void StartCourse()
+    void StartCourse(bool rail=false)
     {
+        if(rail&&j.Realm!=0)return;
         if(ContractActive){Notify("Leave the contract in F2 first.");return;}
         StopCourse();
+        railCircuit=rail;
         if (practice!=null) EndPractice();
         if (focus!=null) ToggleFocus();
         checkpoint = 0;
@@ -28,15 +40,16 @@ public partial class Expedition
         };
         world.AddChild(courseGate);
         PositionGate();
-        yaw = Facing(Course[0]-body.Position);
-        Notify("Cross the gold ring to start   ·   Hold Shift to travel");
+        yaw = Facing(ActiveCourse[0]-body.Position);
+        Notify(railCircuit?"Rail circuit · Cross the gold ring, then board the train":"Cross the gold ring to start   ·   Hold Shift to travel");
     }
 
     void PositionGate()
     {
         if(courseGate==null)return;
-        courseGate.Position = Course[checkpoint];
-        Vector3 heading = checkpoint==0 ? Vector3.Back : Course[checkpoint]-Course[checkpoint-1];
+        var route=ActiveCourse;
+        courseGate.Position = route[checkpoint];
+        Vector3 heading = checkpoint==0||RailGate ? Vector3.Back : route[checkpoint]-route[checkpoint-1];
         courseGate.Rotation = new(Mathf.Pi*.5f,Facing(heading),0);
         courseGate.ResetPhysicsInterpolation();
     }
@@ -44,13 +57,15 @@ public partial class Expedition
     void StopCourse()
     {
         if (IsInstanceValid(courseGate)) courseGate!.QueueFree();
-        courseGate = null;
+        courseGate = null;railCircuit=false;railRide.Reset();
     }
 
-    void TickCourse(Vector3 before)
+    void TickCourse(Vector3 before,float dt=1f/60)
     {
         if(courseGate==null)return;
         if(Online||WarActive||RaidActive){StopCourse();return;}
+        if(RailGate&&!railRide.Step(RidePoint(before),RidePoint(body.Position),
+            !Flying&&!AirWalking&&world.RailFloor(body),FloorMotion.Z,dt))return;
         // Sweep a point at chest height so a full-speed dash cannot skip a gate.
         var from=before+Vector3.Up;
         var to=body.Position+Vector3.Up;
@@ -60,16 +75,19 @@ public partial class Expedition
         if (checkpoint==0) startedRun=time;
         audio.Play(AnimeSfxKind.KidoChime,1+.08f*checkpoint,-7);
         Pulse(courseGate.Position,2,SpiritTone,.26f);
-        if (++checkpoint < Course.Length) { PositionGate(); return; }
+        if (++checkpoint < ActiveCourse.Length) { PositionGate(); return; }
+        bool wasRail=railCircuit;
         StopCourse();
         float elapsed=time-startedRun;
-        bool best=j.RecordCircuit(Mathf.RoundToInt(elapsed*1000));
+        // The regular best record compares only the original authored course.
+        // The alternate rail path uses the same existing XP payout and clock.
+        bool best=!wasRail&&j.RecordCircuit(Mathf.RoundToInt(elapsed*1000));
         int xp=elapsed<=CourseTime?30:15;
         int prior=j.MovementScore;
         MovementReward(xp);
         SaveJourney();
         string reward=j.MovementScore>prior?$"   ·   +{j.MovementScore-prior} movement":"";
-        Notify($"{(best?"Personal best":"Circuit complete")}   ·   {elapsed:0.00} s    /    {CourseTime} s"+reward);
+        Notify($"{(wasRail?"Rail circuit complete":best?"Personal best":"Circuit complete")}   ·   {elapsed:0.00} s    /    {CourseTime} s"+reward);
     }
 
     void CourseHud()
@@ -83,17 +101,19 @@ public partial class Expedition
         string tip=rise< -3?"Hold Ctrl to descend":rise<=3?"Hold Shift + WASD to travel":
             Flying||AirWalking&&traversal.RisingAllowed?"Hold Space to rise":
             flow.AirSpent||MovementCombat&&AirSpent?"Land to renew footing, then F":"F to fly, then hold Space to rise";
-        int timedGates=Course.Length-1;
+        int timedGates=ActiveCourse.Length-1;
         bool waiting=checkpoint==0;
         float elapsed=waiting?0:time-startedRun;
         string name=waiting?"Start ring":$"Gate {checkpoint} / {timedGates}";
-        string heading=waiting?"Movement circuit":$"Movement circuit · {elapsed:0.0} s";
+        string title=railCircuit?"Rail circuit":"Movement circuit";
+        string heading=waiting?title:$"{title} · {elapsed:0.0} s";
         string reward=waiting?$"{CourseTime}s target: up to 30 movement XP · later 15":
             elapsed<=CourseTime?$"{Mathf.Max(0,CourseTime-elapsed):0.0}s left for up to 30 XP · later 15":
             "Time target missed · finish for up to 15 movement XP";
+        if(RailGate)tip=$"Board the moving train before the ring. Stay grounded on its roof · {railRide.Distance:0}/{RailRideProgress.Needed:0} m carried";
         string instruction=(waiting?"Cross the start ring to begin the clock.":$"Next {name}")+
             $"\nGate height {goal.Y:0} m · {tip}\n{reward}\nZ Map · Backspace Cancel";
-        if(j.BestCircuitMs>0)instruction+=$"\nBest here · {j.BestCircuitMs/1000f:0.00} s";
+        if(!railCircuit&&j.BestCircuitMs>0)instruction+=$"\nBest here · {j.BestCircuitMs/1000f:0.00} s";
         trackedMapGoal=goal;trackedMapName=name;
         hud.Stakes=hud.Reward=hud.PendingReleaseQuest="";
         hud.Track(new(heading,instruction,Done:checkpoint>0?checkpoint-1:0,Total:timedGates),BearingTo(goal));

@@ -18,10 +18,10 @@ public partial class Expedition
         menu.Open(j, Fighting(), Online, Close, (draft, run) =>
         {
             // Party play can continue while the menu is open.
-            if (duel || Fighting() || (run && Online) || !j.EquipMovement(draft)) return;
+            if (duel || Fighting() || (run!=0 && Online) || (run==2&&j.Realm!=0) || !j.EquipMovement(draft)) return;
             Close();
             Progress($"{j.Mobility.Title}   ·   {j.Mobility.TravelSpeed:0.#} m/s travel   ·   Chain limit {j.Mobility.Steps}");
-            if (run) StartCourse();
+            if (run!=0) StartCourse(run==2);
         });
     }
 }
@@ -42,16 +42,16 @@ public partial class MovementMenu : Control
     readonly Font serif = new SystemFont { FontNames = ["Georgia", "Times New Roman"], FontWeight = 700 };
     readonly Control sheet = new() { Size = new(1160,704) };
     readonly Button[] minus = new Button[3], plus = new Button[3], styles = new Button[5];
-    Button refund = null!, apply = null!, course = null!;
+    Button refund = null!, apply = null!, course = null!, rail = null!;
     Journey journey = null!;
     MovementBuild draft;
     bool fighting, online;
     Action close = null!;
-    Action<MovementBuild, bool> save = null!;
+    Action<MovementBuild, int> save = null!;
     int Available => journey.MovementRank - draft.Spent;
     int Points(int i) => i == 0 ? draft.Velocity : i == 1 ? draft.Control : draft.Footwork;
 
-    public void Open(Journey state, bool inCombat, bool inParty, Action cancel, Action<MovementBuild, bool> equip)
+    public void Open(Journey state, bool inCombat, bool inParty, Action cancel, Action<MovementBuild, int> equip)
     {
         (journey,draft,fighting,online,close,save) = (state,state.Movement,inCombat,inParty,cancel,equip);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -73,7 +73,9 @@ public partial class MovementMenu : Control
             int style = i;
             styles[i] = Btn(Styles[i],186+189*i,450,178,()=>UpdateDraft(draft with { Style = style }));
         }
-        course = Btn("Start course",904,546,216,Run);
+        course = Btn("Start course",904,534,216,Run);
+        rail = Btn("Rail circuit",904,582,216,RunRail);
+        rail.TooltipText="Karakura only · Same movement XP, original best time unchanged. Board and ride the real moving train before its gold gate.";
         refund = Btn("Refund all",38,628,148,()=>UpdateDraft(new(0,0,0,draft.Style)));
         Btn("Esc    Cancel",714,628,174,close);
         apply = Btn("Enter    Equip",904,628,216,Confirm);
@@ -149,11 +151,14 @@ public partial class MovementMenu : Control
         refund.Disabled = draft.Spent==0;
         apply.Disabled = fighting || !journey.Awakened;
         course.Disabled = apply.Disabled || online;
+        rail.Disabled=course.Disabled||journey.Realm!=0;
+        rail.Text=journey.Realm!=0?"Rail · Karakura":online?"Solo rail circuit":draft==journey.Movement?"Rail circuit":"Equip & rail circuit";
         course.Text = online ? "Solo course" : draft==journey.Movement ? "Start course" : "Equip & run course";
         sheet.QueueRedraw();
     }
-    void Confirm() { if (!apply.Disabled) save(draft,false); }
-    void Run() { if (!course.Disabled) save(draft,true); }
+    void Confirm() { if (!apply.Disabled) save(draft,0); }
+    void Run() { if (!course.Disabled) save(draft,1); }
+    void RunRail() { if (!rail.Disabled) save(draft,2); }
     public override void _Input(InputEvent input)
     {
         if (input is not InputEventKey { Pressed:true, Echo:false } key || IsQueuedForDeletion()) return;
