@@ -148,6 +148,7 @@ public partial class Expedition
         OfferSkylineRelay(list,realm,step);
         OfferLastTransmission(list,realm,step);
         OfferMawChoice(list,realm,step);
+        OfferWatchLantern(list,realm,step);
         Button(list,"District map",OpenFieldMap);
         Button(list,"Leave",Close);
     }

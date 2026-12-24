@@ -214,6 +214,7 @@ public partial class WorldArt
 
     private void House(bool traditional=false)
     {
+        var world01=traditional?null:BeginWorld01Lot(World01Source.House);
         string wall=traditional?Tone("d8c5a5","f0e2c9","cd9f78"):Tone("f8dfb2","f3e2d4","dbc7ae","c6d8dc","e8c7b7");
         string roof=traditional?Tone("404856","544144","505963"):Tone("466886","8a5352","415777","507871","6b6a76");
         B(0,3,-1,10.8f,6,9.8f,wall,true);
@@ -257,6 +258,7 @@ public partial class WorldArt
         L(new(-3,7,0),new(-3,9.55f,0),.068f,Rail);
         B(-3,9.35f,0,1.4f,.065f,.08f,Rail);
         B(-3,9.03f,0,.92f,.065f,.08f,Rail);
+        CollectWorld01Capture(world01,preserveShrubs:true);MountWorld01Capture(world01);
     }
 
     private void Tree(float x,float z,bool pink,float scale)
@@ -299,11 +301,15 @@ public partial class WorldArt
 
     private void GardenCourt()
     {
+        var world01=BeginWorld01Lot(World01Source.Garden);
         B(0,.006f,0,14,.01f,14,"95b763");
         B(0,.016f,0,2.4f,.01f,14,"e7d3a9");
+        CollectWorld01Capture(world01);
         Tree(-4,-2,townRoll.Next(4)==0,1.06f);
         Tree(4,2,false,.89f);
+        ResumeWorld01Capture(world01);
         Bench(-4,4);
+        CollectWorld01Capture(world01);MountWorld01Capture(world01);
     }
 
     private void Bench(float x,float z)

@@ -311,7 +311,7 @@ public partial class WorldArt
 
     private void BroadcastBuilding()
     {
-        Apartments(5);
+        if(!TryBroadcastStreetfront())Apartments(5);
         for(int j=0;j<10;j++)
         {
             float y=15+j*3,r=4.5f-j*.4f;

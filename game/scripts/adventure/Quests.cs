@@ -74,6 +74,7 @@ public partial class Expedition
         if(SkylineRelayPrompt() is {Length:>0} relay)return relay;
         if(OrreryCalibrationPrompt() is {Length:>0} orrery)return orrery;
         if(TransmissionPrompt() is {Length:>0} transmission)return transmission;
+        if(WatchLanternPrompt() is {Length:>0} watch)return watch;
         if(NearFieldSite() is int fieldSite)return FieldPrompt(fieldSite);
         string chronicle=ChroniclePrompt();
         if(chronicle.Length>0)return chronicle;
@@ -178,6 +179,7 @@ public partial class Expedition
         else if(InteractSkylineRelay())return;
         else if(InteractOrreryCalibration())return;
         else if(InteractTransmission())return;
+        else if(InteractWatchLantern())return;
         else if(NearFieldSite() is int fieldSite)FieldConversation(fieldSite);
         else if(ChroniclePrompt().Length>0)InteractChronicle();
         else if(InteractWindwardSurvey())return;

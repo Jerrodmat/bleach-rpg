@@ -144,7 +144,7 @@ internal struct GuardianMind
     }
 
     public GuardianAttack Commit(int realm, float gap, bool released, bool followUp = false, bool dive = false,
-        bool postSignature = false,bool allowTollCloseAnswer=true,bool allowWardenCrossAnswer=false)
+        bool postSignature = false,bool allowTollCloseAnswer=true,bool allowWardenCrossAnswer=false,GuardianMove? wardenPhraseFinal=null)
     {
         bool pressure = Blocking >= .45f && !(Last is GuardianMove.Rain or GuardianMove.Binding or GuardianMove.Tremor);
         bool answer = Toll == TollOutcome.Hit || followUp || (released && !Answered);
@@ -168,6 +168,7 @@ internal struct GuardianMind
                 TollCloseAnswer ? GuardianMove.Arrow :
                 gap < 3.5f ? GuardianMove.Repulse : Last == GuardianMove.Arrow ? GuardianMove.Volley : GuardianMove.Arrow,
             1 => answer ? GuardianMove.CrossCut : pressure ? GuardianMove.Binding :
+                postSignature&&wardenPhraseFinal is (GuardianMove.Binding or GuardianMove.DrawCut)?wardenPhraseFinal.Value:
                 // After Prison Lattice, Warden Shino stops repeating the
                 // same lane into a stand-off fighter. Use the existing seal
                 // at their committed position; close and aerial responses

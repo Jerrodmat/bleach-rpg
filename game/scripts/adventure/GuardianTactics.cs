@@ -20,6 +20,7 @@ public partial class Expedition
             MeleeClashRestUntil=0;
             CoverFlankGoal=null;CoverFlankAttempted=false;
             TollReangleSign=0;TollReangleGoal=null;
+            ClearFourGates(reset:true);
             Tracking = false;
             ParriedUntil=0;
             BurstUntil = NextBurst = 0;
@@ -59,12 +60,13 @@ public partial class Expedition
             string hint = attack.CounterplayCue(GuardianThreat(f,body.Position),f.LaunchReady<=time);
             string name=f.Mind.ChoirGroundAnswer?"Bone tremor · Ground answer":
                 f.Mind.TollCloseAnswer?"Heilig Pfeil · Close answer":attack.Name;
-            return $"{name}   /   {f.Windup:0.0} s   ·   {hint}";
+            return $"{FourGatesLivePrefix(f)}{name}   /   {f.Windup:0.0} s   ·   {hint}";
         }
         if (f.ParriedUntil>time) return $"Staggered   ·   {f.ParriedUntil-time:0.0} s";
         if (f.ChoirBreathUntil>time) return $"Chorus broken · Attack now · {f.ChoirBreathUntil-time:0.0} s";
         if (f.MeleeClashRestUntil>time) return $"Clash recoil · Attack now · {f.MeleeClashRestUntil-time:0.0} s";
         if (f.OpenUntil > time) return $"Exposed   ·   +20% damage   /   {f.OpenUntil-time:0.0} s";
+        if(f.FourGates==WardenGateStage.Opened&&f.FourGatesRest>time)return "Four gates read · Warden recovering";
         if(f.TollReangleGoal!=null) return "Re-angling · Close in before next tell";
         if (f.Tracking && f.A.FastTravel) return focus==f ? "Aerial pursuit" : "Aerial pursuit   ·   Tab  Lock on";
         if (f.Repositioning) return "Follow-up   ·   Watch the next mark";
@@ -75,10 +77,11 @@ public partial class Expedition
     // windup, perfect dodge, parry, X clash, knockout and 55% shield lifecycle.
     bool TickGuardianTactics(Foe f, float dt)
     {
-        if (!Engaged(f)){ClearTollVolleyReangle(f);return false;}
+        if (!Engaged(f)){ClearTollVolleyReangle(f);f.ClearFourGates();return false;}
         var actor = f.A;
         f.Mind.Observe(guard,Released,dt);
         CancelInvalidTollVolleyReangle(f);
+        CancelInvalidFourGates(f);
         if (f.Windup > 0)
         {
             if (f.Mind.Toll == TollOutcome.Hit && !f.Mind.KeepVolley(true,ClearTownPath(actor.Pos,body.Position)))
@@ -113,6 +116,7 @@ public partial class Expedition
             actor.Pose(time,dt,false);
             return true;
         }
+        if(TickFourGatesRest(f,dt))return true;
         // A genuine airborne precision parry may grant only the ordinary
         // stagger lease (no OpenUntil damage bonus). Keep that same lease
         // still and attackable as the established ground parry.
@@ -178,8 +182,9 @@ public partial class Expedition
         // Never apply this solo Warden response to the legacy party AI.
         bool postSignature=!Online && (j.Realm is 1 or 2) && f.SignatureUntil==0 &&
             f.Hp<=SignatureProgress.Gate(f.Max) && (j.Realm==1 || f.A.Pos.Y<.8f && body.Position.Y<.8f);
+        var phraseFinal=FourGatesFinalAnswer(f,gap,dive);
         var attack = f.Mind.Commit(j.Realm,gap,Released,f.Repositioning,dive,postSignature:postSignature,
-            allowTollCloseAnswer:TollCloseSolo(f),allowWardenCrossAnswer:WardenCrossSolo(f));
+            allowTollCloseAnswer:TollCloseSolo(f),allowWardenCrossAnswer:WardenCrossSolo(f),wardenPhraseFinal:phraseFinal);
         // Preserve the full escape window. Quicken the reset between exchanges.
         if (f.A.Flying && attack.Move!=GuardianMove.Skyfall)
             attack = attack with { Recovery=attack.Recovery*.76f };
@@ -202,6 +207,7 @@ public partial class Expedition
             f.Mind.TollCloseAnswer?"CLOSE ANSWER · SIDESTEP":attack.GuardPressure ? "GUARD DRAIN" : attack.Name;
         f.A.ShotTarget = f.Aim + Vector3.Up;
         PaintGuardianStrike(f);
+        FourGatesCommitted(f,attack,phraseFinal,gap);
         // Cero's actual 1.48 s warning owns the one protected pressure
         // ignition. Same .73s charge/.60 pitch (~1.22s playback), with
         // an audible opening and the original late growl. No premature
@@ -339,6 +345,8 @@ public partial class Expedition
         if (avoided && guard && counterTarget==f && perfectUntil>time && attack.Launcher)
             f.ParriedUntil=f.OpenUntil;
         if(f.OpenUntil>time)GuardianOpeningFlash(f,f.ParriedUntil>time);
+        FourGatesResolved(f,inMark,visible,avoided,guard&&counterTarget==f&&
+            precision=="Perfect parry"&&perfectUntil>priorPrecision&&perfectUntil>time);
         f.A.Tag.Text = f.ParriedUntil>time ? "STAGGERED" : avoided ? "EXPOSED" : j.BossName;
     }
 }

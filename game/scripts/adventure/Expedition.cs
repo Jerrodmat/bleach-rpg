@@ -51,6 +51,7 @@ public partial class Expedition : Node3D
         LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
         MasteredRivalBook.Enabled=OS.GetCmdlineUserArgs().Contains("mastered-rivals");
         MawChoiceBook.Enabled=OS.GetCmdlineUserArgs().Contains("maw-choices");
+        WatchLanternBook.Enabled=OS.GetCmdlineUserArgs().Contains("watch-lantern");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -467,6 +468,7 @@ public partial class Expedition : Node3D
             camera.LookAt(aim);
             camera.RotateObjectLocal(Vector3.Back,lens.Z);
         }
+        if(!duel&&!inDojo){world.UpdateBroadcastStreetfront(camera.GlobalPosition);world.UpdateWorld01Block(camera.GlobalPosition);}
         foreach(var foe in foes){
             if(PatrolStanding.Grade(foe.WorldId)>=0){
                 bool ally=Friendly(foe);
@@ -477,6 +479,7 @@ public partial class Expedition : Node3D
             UpdateOrbitVisibility(foe,aim);
         }
         UpdateHud();
+        UpdateFieldNameplates();
     }
 
     Node3D worldActors=null!;
@@ -1048,7 +1051,7 @@ public partial class Expedition : Node3D
         UpdateFocusLockMark();
         hud.Race=Form==3&&!duel?j.HollowTitle:j.Race;hud.Level=j.Level;
         hud.Zone=duel?j.RealmName:DistrictLabel(body.Position);
-        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();TransmissionHud();MawChoiceHud();}
+        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();TransmissionHud();MawChoiceHud();WatchLanternHud();}
         hud.MasteryLabel=duel||!j.Awakened?"":MasteryName;
         hud.PressureHint=j.OpeningActive?"":ReiatsuHint();
         hud.ReleaseLabel=duel||!j.ReleaseUnlocked?"":Released && player.RegaliaFx is {} fx

@@ -256,6 +256,7 @@ public partial class Expedition
             Learn(dodge>0?Discipline.Hoho:Discipline.Hakuda,source==practice,technique:reset?"Hoho   ·   Dash ready":"");
             HearNameTrailDefense(source,label);
             IndigoDefense(source,label);
+            WatchLanternDefense(source,label);
             if(inDojo)DojoTrialDefense(source,label);
         }
     }

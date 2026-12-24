@@ -157,6 +157,7 @@ public partial class Expedition
     void AfterMovement(Vector3 before,float dt)
     {
         MawChoiceMovement(before,dt);
+        WatchLanternMovement(before,dt);
         var m = j.Mobility;
         player.TravelStyle = m.Style;
         player.FastTravel = Traveling;

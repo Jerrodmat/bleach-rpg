@@ -16,6 +16,21 @@ Follow the diamond and distance in the upper right. Move with **WASD**, turn wit
 
 During the [ambush](docs/path-drain.png), the Hollow tries to drain the relic. You have 4.5 seconds to interrupt with **2** against the hunter or **1** against the sentry. A combo finisher or counter works against either. Break the drain and win for 15 extra coins. If it finishes, the Hollow heals and the fight continues. Win and enter the crossing to start chapter two.
 
+### Optional v124 playtest features
+
+The original route remains available by launching normally. To try the new adventure features together, pass these user arguments to Godot or to the standalone Windows executable (after the `--` separator):
+
+```text
+-- --field-nameplate-clarity --warden-four-gates watch-lantern --karakura-broadcast-streetfront --karakura-world01-block
+```
+
+- **Clearer field labels:** smaller, HUD-aware enemy labels retain selected-target and danger information.
+- **Warden Four Gates:** a new learnable four-beat pattern with punish windows using the existing accepted dodge, parry and interrupt rules.
+- **Watch Lantern Charter:** an optional Seireitei story with two meaningful roles and two lantern destinations. Speak to Suzu, then Kinu, when eligible. Check the journal for the next objective.
+- **Karakura streetfront:** original authored building fronts and a neighboring three-lot block, with distance-specific meshes, the old collision/routes and missing-asset fallback preserved. The visual previews remain optional.
+
+See [v124 validation and asset provenance](tests/SchoolArena/v124-wave3.md).
+
 ### Choose a fighting style
 
 **G** opens [My path](docs/path-overview.png) from the first mission. Check who needs you, the next action, your reward and the guardian ahead. Use **+** and **−** to spend or refund focus on the active build outside combat. Each point adds 6% damage to that discipline. Two points unlock its perk. The highlighted discipline powers your pinned goal or current release. **B** opens both builds after the crossing.

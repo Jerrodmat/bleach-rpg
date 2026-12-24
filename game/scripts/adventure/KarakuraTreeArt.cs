@@ -39,6 +39,9 @@ public partial class WorldArt
         townTreeRows.Clear();
     }
 
+    // Erased in the ordinary assembly; fixture records actual setter payload.
+    partial void World01TreeSubmittedForQa(StaticBody3D owner,string name,float[] payload);
+
     void SubmitTownTreeBatch(ArrayMesh mesh,string name,bool color)
     {
         int stride=color?16:12;
@@ -70,6 +73,7 @@ public partial class WorldArt
             UseColors=color,Mesh=mesh,InstanceCount=townTreeRows.Count
         };
         group.Buffer=payload;
+        World01TreeSubmittedForQa(_solid,name,payload);
         // CPU bounds include the known card gust amplitude, keeping the
         // alpha silhouette/cast shadow stable during a camera orbit.
         _solid.AddChild(new MultiMeshInstance3D{

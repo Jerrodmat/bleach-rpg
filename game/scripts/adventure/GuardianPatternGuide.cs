@@ -51,6 +51,8 @@ public partial class Expedition
             }
             if(realm==0)
                 LedgerText(tells,"A timed parry of Reishi burst may earn a close Heilig Pfeil answer after the usual opening. Read the narrow lane and sidestep; the familiar timing defense still works.",15,"d8e4ee");
+            if(realm==1&&WardenFourGatesEnabled)
+                LedgerText(tells,"After Prison Lattice, a midrange Shunpo cut may begin Four Gates. Sidestep the lane, move diagonally between Crosscut arms, then leave Skyfall's locked landing. Read the final seal circle or close Iai. Attack during any normal opening to interrupt; other defenses are still safe.",16,"89dfd4");
             if(realm==2)
             {
                 LedgerText(tells,"Optional chorus route: step about 3 m out of the first note, let the second note lock there, return to the mint memory, then leave the third note. Three clean ground exits silence one ordinary breath; other safe escapes still work.",15,"89dfd4");

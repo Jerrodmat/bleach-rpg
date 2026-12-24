@@ -59,6 +59,8 @@ public partial class WorldArt : Node3D
         _solid = new StaticBody3D { Name = "Architecture" };
         AddChild(_solid);
         bool town = realm==0 && !duel;
+        broadcastStreetfront=town&&BroadcastStreetfrontRequested;
+        world01Block=town&&World01BlockRequested;
         paintedTown=town&&PaintedTownRequested;
         rainAfterglow=town&&RainAfterglowRequested;
         coreSpatialBoxes=town&&CoreSpatialBoxesRequested;
@@ -678,8 +680,8 @@ public partial class WorldArt : Node3D
     // QA-only original instance setter capture; erased in shipping.
     partial void SteelwaterSubmittedForQa(MultiMeshInstance3D node,List<(Transform3D Pose,Color Tint)> source);
 
-    private void SubmitDistrictBatch(PrimitiveMesh shape,List<(Transform3D Pose,Color Tint)> source,
-        bool coreBoxes,int quadrant=-1)
+    private MultiMeshInstance3D SubmitDistrictBatch(PrimitiveMesh shape,List<(Transform3D Pose,Color Tint)> source,
+        bool coreBoxes,int quadrant=-1,Node3D? renderOwner=null)
     {
         var group=new MultiMesh
         {
@@ -700,9 +702,10 @@ public partial class WorldArt : Node3D
             node.CustomAabb=bounds.Grow(.02f);
             node.Name=$"KarakuraCoreOpaque{quadrant}";
         }
-        _solid.AddChild(node);
+        (renderOwner??_solid).AddChild(node);
         SpatialBoxSubmittedForQa(node,source,coreBoxes);
         SteelwaterSubmittedForQa(node,source);
+        return node;
     }
 
     // Split bronze astrolabe held aloft by the fragments of a ruined mountaintop.

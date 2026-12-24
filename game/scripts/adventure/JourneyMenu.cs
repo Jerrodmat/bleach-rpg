@@ -177,6 +177,7 @@ public partial class Expedition
                 Button(exploration,"Scout's two fears · "+(j.MawRemembrance!=MawChoice.None?"Remember at Moonwell":"Track next step"),TrackMawChoice);
                 exploration.GetChild<Button>(-1).Name="JourneyMawChoice";
             }
+            WatchLanternJournal(exploration);
             Button(exploration,"Realm map   /   Z",OpenTownMap);
         }
         Button(list,"Resume   ·   J",Close);
