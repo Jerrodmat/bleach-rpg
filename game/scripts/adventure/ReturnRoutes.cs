@@ -26,6 +26,7 @@ public partial class Expedition
     // choices are earned. No new collider, NPC identity, or AI authority.
     void BuildReturnRoutesRuiBoard()
     {
+        emptyCup=null;
         returnRoutesRuiBoard=null;
         if(returnRoutesPinOwner!=j)ClearReturnRoutesPinIntent();
         if(!ReturnRoutesLocal||j.Realm!=0||walkers.Count<2)return;
@@ -80,6 +81,7 @@ public partial class Expedition
 
     void OfferReturnRoutesResident(VBoxContainer list,int road)
     {
+        if(road==0)OfferEmptyCup(list);
         if(!ReturnRoutesQuiet||j.Realm!=0||road!=1||RememberedReturnRoutes().All(r=>r.Realm==0))return;
         Button(list,"Remembered roads · Rui's route notices",()=>{
             if(!ReturnRoutesQuiet||j.Realm!=0||NearbyResident()!=1){Close();return;}

@@ -44,7 +44,7 @@ public partial class Expedition
         Button(list,"Return",Close);
     }
 
-    void FullbringContact(Foe victim,int slot,bool linked,bool confirmedGroundFinisher)
+    void FullbringContact(Foe victim,int slot,bool linked,bool confirmedGroundFinisher,BraceletBind? transfer=null)
     {
         if (duel || hud.ArtRoute != 4 || Form != 4 || victim == practice) return;
         int before = j.Attunement(j.Treasure);
@@ -54,12 +54,8 @@ public partial class Expedition
         if (effect.Ward > 0)
         {
             ward = Mathf.Max(ward,effect.Ward);
-            if (!victim.Heavyweight && victim.Hp > 0)
-            {
-                victim.Stun = Mathf.Max(victim.Stun,effect.Bind);
-                victim.Brace = Mathf.Max(victim.Brace,effect.Bind);
-            }
-            Pulse(victim.A.Pos,1.2f,new Color("f5c278"));
+            if(transfer!=null&&victim.Hp>0)transfer.Bind=effect.Bind;
+            else ApplyBraceletBind(victim,effect.Bind);
         }
         if (effect.Rewind > 0)
         {
@@ -91,6 +87,7 @@ public partial class Expedition
         };
         var word = Actor.Label(worldActors,effect.Mastered ? Journey.KeepsakeName(j.Treasure)+" mastered" : cue,
             0,effect.Mastered ? new Color("ffda84") : cyan);
+        if(transfer!=null&&!effect.Mastered)transfer.Word=word;
         word.FontSize = 36;
         word.Position = body.Position + Vector3.Up * 2.3f;
         var tween = word.CreateTween();
@@ -101,6 +98,7 @@ public partial class Expedition
     // A spirit emblem rides just outside the shoulder, visible from the chase camera.
     void FitKeepsake()
     {
+        braceletPull=null;
         if (IsInstanceValid(keepsake)) keepsake!.QueueFree();
         keepsake = null;
         if (duel || Form != 4) return;

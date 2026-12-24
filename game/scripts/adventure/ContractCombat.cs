@@ -95,6 +95,9 @@ public partial class Expedition
 
     static string ContractCall(Foe f) => f.ContractKind switch
     {
+        7 when f.SecondBeat && f.StandardEcho is {} turn => turn,
+        7 when !f.SecondBeat && !f.Broken && f.StandardPhase==2 => "BREAK BANNER · LEAD",
+        7 when !f.SecondBeat && !f.Broken && f.StandardPhase==3 => "BREAK BANNER · CUTBACK",
         3 or 7 when f.SecondBeat => "DODGE THE ECHO",
         7 when f.Broken => "BANNER DOWN",
         11 when f.Broken => "ENTER THE GAP",
@@ -218,6 +221,7 @@ public partial class Expedition
         PaintContract(f);
         MagistrateWritCommitted(f);
         WitnessLancerCommitment(f);
+        if(f.ContractKind==7)ReadStandardBeat(f,second);
         syncWorldAt = 0;
     }
 
@@ -284,8 +288,9 @@ public partial class Expedition
         bool follow = f.ContractKind is 3 or 7 && !f.SecondBeat && !f.Broken && !signal;
         if (signal || f.Broken && f.ContractKind == 7 || f.ContractKind == 10 && !soloBurrow)
             ExposeContractFoe(f, signal ? 3 : f.Pattern.Recovery);
-        if (follow) StartContractAttack(f, target, true);
+        if (follow) StartContractAttack(f, StandardEchoAim(f,target), true);
         else UpdateConductorSignal(f);
+        if(!follow && f.ContractKind==7)EndStandardBeat(f);
 
         // Apply a knockout last. Hurt may reset or remove this entire wave.
         bool launcher=f.ContractGuardian && !follow && !f.Exposed && !broken;

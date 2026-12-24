@@ -54,6 +54,7 @@ public partial class Expedition
             LedgerText(card,SchriftBook.Description(letter),16,"d8e4ee").Name="SchriftEffect"+id;
             LedgerText(card,"ORIGIN PATH ONLY",13,"b9c9dc");
             LedgerText(card,j.ReleasePreview((int)letter-1),15,"b9c9dc").Name="SchriftOriginPreview"+id;
+            if(letter==Schrift.Echo)EmptyCupReminder(card);
             if(unbound)
             {
                 Button(card,$"{(engaged?"View":"Bind")} {j.Skill(art)}   /   F1",()=>OpenSkills(false,art));
@@ -91,6 +92,7 @@ public partial class Expedition
 
         var impact = foe.SchriftState.Hit(j.CurrentSchrift, slot, flow.Step, air, flow.Countering,
             distance, time, power);
+        bool answered=emptyCup!=null&&ListenForEcho(foe,slot,air,impact);
         switch (impact.Letter)
         {
             case Schrift.Anchor:
@@ -130,7 +132,7 @@ public partial class Expedition
                 cooldown[0] = 0;
                 var gold = new Color("f9d477");
                 Beam(body.Position + Vector3.Right.Rotated(Vector3.Up, yaw) * 1.5f, foe.A.Pos, gold);
-                SchriftCue(foe, "E  ·  Star Arrow ready", gold);
+                SchriftCue(foe,answered?"E · Star Arrow ready · Return to Luz":"E  ·  Star Arrow ready",gold);
                 break;
         }
         return impact.Damage;

@@ -76,6 +76,7 @@ public partial class Expedition
             // One existing physics dispatch tick tolerates the edge of
             // the admitted input window; the cooldown is still exact.
             bufferedCombatStepUntil=time+CombatStepInputWindow+1f/60f;
+            if(SupersedesGroundTechnique())flow.DropTechnique();
             return;
         }
         Dodge();

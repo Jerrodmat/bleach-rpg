@@ -55,7 +55,7 @@ public partial class Expedition
         {
             EndFlight();
             Notify("Out of spirit   ·   Flight ended");
-            return body.Velocity;
+            return FlightStepExit(motion);
         }
         // Retain committed attack lunges and three-dimensional pursuit.
         if (dodge>0 || recovery>0) return Flat(motion);

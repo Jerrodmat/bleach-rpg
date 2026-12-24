@@ -650,6 +650,7 @@ public partial class Expedition : Node3D
         // markers. All other ground/line/range footprints are untouched.
         if(school!=null && !orchidFork)ShowFootprint(area,target,range,splash);
         int secondary=school==null ? power : SchoolPlay.Splash(area,techniqueId==11?school.Starter:school.Finale,power,splash?.Count??0);
+        var braceletBind=!extra&&slot==2&&linked?ReserveBraceletBind(target):null;
         foreach(var f in foes.ToArray()){
             bool hit=school!=null ? f.Hp>0 && (f==target || splash?.Contains(f)==true) :
                 extra?f.Hp>0&&(f==target||slot==2&&body.Position.DistanceTo(f.A.Pos)<=range):
@@ -785,8 +786,15 @@ public partial class Expedition : Node3D
                 !flow.Aerial&&!flow.Countering&&(flow.Step is 1 or 2),
                 actualPaidCore:paidCoreCast&&!extra&&slot>0&&dealt>0&&f==target);
             if(!extra)StrikeEffect(f,target,slot);
-            if(!extra&&f==target)FullbringContact(f,slot,linked,
-                dealt>0&&localBasicContact is {Step:3,Counter:false}&&flow.Confirmed&&!flow.Aerial);
+            if(!extra&&f==target)
+            {
+                if(Form==4)ObserveBraceletContact(f,slot,dealt,localBasicContact);
+                FullbringContact(f,slot,linked,
+                    dealt>0&&localBasicContact is {Step:3,Counter:false}&&flow.Confirmed&&!flow.Aerial,
+                    dealt>0?braceletBind:null);
+            }
+            else if(braceletBind!=null&&braceletBind.Pulled==f&&dealt>0&&f.Hp>0)
+                braceletBind.Landed=true;
             if(!f.IsRaid&&(!Online||f.Hp>0))ObserveHollow(f,slot);
             if(Guest)continue;
             if(f.IsRaid){RaidHit(f);continue;}
@@ -819,6 +827,7 @@ public partial class Expedition : Node3D
             string outcome=j.SoloKillReward(f.Boss);
             if(outcome.Length>0)reward=reward.Length>0?reward+" · "+outcome:outcome;
         }
+        if(braceletBind is {Bind:>0})ResolveBraceletBind(braceletBind,target);
         // Exactly one existing finale cue, in the same synchronous cast.
         // Only the real claimed hold gets the crystalline lock material;
         // spent, unqualified, protected or no accepted hold keeps the original.
@@ -1118,6 +1127,7 @@ public partial class Expedition : Node3D
             AirWalking?"Air walk   ·   Space  Rise    /    Ctrl  Descend":
             InFlight&&!flow.AirSpent?(Form!=0&&!AirSpent?
                 "Space again   ·   Air step     /     LMB   Air combo":"LMB   Air combo"):PatrolRallyHint();
+        if(braceletPull!=null)BraceletReelHint(f);
         hud.TargetName=f==null?"":(focus!=null?"◆  ":"")+(f==practice?"Training Hollow":f.Boss?j.BossName:FoeName(f));
         hud.TargetHp=f?.Hp??0;hud.TargetMaxHp=f?.Max??1;
         if(f!=null && !f.Heavyweight && !j.OpeningActive && (focus!=null || j.ActiveSchool!=null))
