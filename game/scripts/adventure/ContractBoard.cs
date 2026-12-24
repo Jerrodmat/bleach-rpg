@@ -56,6 +56,9 @@ public partial class Expedition
 
         if(ContractActive){
             Button(list,"Return to the hunt",Close);
+            if(ContractWaveGuideTarget()!=null)Button(list,"Show current wave on map",()=>{
+                if(ContractWaveGuideTarget()!=null)OpenTownMap();
+            });
             if(!Guest)Button(list,"Leave hunt   ·   Keep cleared waves",()=>{
                 Close();
                 if(!ContractActive||Guest)return;

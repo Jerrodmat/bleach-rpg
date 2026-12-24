@@ -112,7 +112,8 @@ public partial class Expedition
         int roostPin=PinnedRoostIndex();
         // An explicit green pin survives a circuit. The actual live gold
         // gate remains visible beside it until the circuit ends or cancels.
-        Vector3? mapObjective=!fields&&(townPin==null||circuit)&&!j.OpeningActive?trackedMapGoal:null;
+        bool contractGuide=ContractWaveGuideTarget()!=null;
+        Vector3? mapObjective=(contractGuide||!fields&&(townPin==null||circuit))&&!j.OpeningActive?trackedMapGoal:null;
         bool town=j.Realm==0;
         bool society=j.Realm==1;
         var passage=!fields?AftermathPassageStop():null;
@@ -365,6 +366,7 @@ public partial class Expedition
         }
         Header("MapHeaderDestination",fields?District.Story:"Select a destination",new Rect2(754,17,328,36),23,gold);
         Header("MapHeaderHint",circuit?(townPin!=null?"Gold gate · Green pin · Q sense":"Gold gate · Q sense in field"):
+            contractGuide?(townPin!=null?"Gold wave · Green pin · Q sense":"Gold wave · Q sense in field"):
             roostPin>=0?"Green roost · Q sense · E to learn":"Hold Q in the field to follow your pin.",new Rect2(754,57,328,30),16,paper);
         if(passage is {} ride)
         {
@@ -414,7 +416,7 @@ public partial class Expedition
                 marker.DrawPolyline(diamond,gold,2,true);
             };
             var caption=new Label{Name="TrackedObjectiveMapCaption",Position=new(329,590),Size=new(390,28),
-                Text=(circuit?"◇ Circuit   /   ":"◇ Objective   /   ")+trackedMapName+
+                Text=(circuit?"◇ Circuit   /   ":contractGuide?"◇   ":"◇ Objective   /   ")+trackedMapName+
                     (Project(goal)!=position?"   ·   Beyond map":""),Modulate=gold,ClipText=true,
                 TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,MouseFilter=Control.MouseFilterEnum.Ignore};
             caption.AddThemeFontSizeOverride("font_size",15);sheet.AddChild(caption);

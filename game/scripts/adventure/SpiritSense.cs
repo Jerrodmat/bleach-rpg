@@ -17,10 +17,12 @@ public partial class Expedition
             var local=Flat(pos-body.Position).Rotated(Vector3.Up,-yaw);
             hud.Signals.Add(new(new Vector2(local.X,local.Z),color,strong));
         }
+        var contractGuide=ContractWaveGuideTarget();
         foreach(var foe in foes)
         {
             if(foe==practice||foe.Hp<=0) continue;
-            Add(foe.A.Pos,Friendly(foe)?cyan:foe.Boss?new Color("edaaff"):new Color("ff886d"),foe.Boss);
+            if(foe==contractGuide)Add(foe.A.Pos,ContractWaveGuideGold,true);
+            else Add(foe.A.Pos,Friendly(foe)?cyan:foe.Boss?new Color("edaaff"):new Color("ff886d"),foe.Boss);
         }
         if(j.OpeningActive){
             hud.NearestRoost="";

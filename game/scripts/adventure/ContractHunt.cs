@@ -284,7 +284,7 @@ public partial class Expedition
     {
         if(!ContractActive)return;
         var hunt=Contracts.Get(contractTier);
-        var target=foes.Find(f=>f.ContractKind>=0&&f.Hp>0);
+        var target=CurrentContractHudTarget();
         hud.QuestTitle=$"{(j.CombatLevel<j.Level?"Sync":"Lv")} {contractTier}   ·   {(writDuty!=null?"Duty · ":"")}{hunt.Name}";
         if(contractChoicePending)
         {
@@ -292,7 +292,7 @@ public partial class Expedition
             return;
         }
         bool eligible=j.CanPlayContract(contractTier)&&j.ContractStep(contractTier)==contractStep;
-        string progress=eligible?"F2   Contract":"Assist only   ·   Different checkpoint";
+        string progress=eligible?(ContractWaveGuideTarget()!=null?"F2 Contract · Z map":"F2   Contract"):"Assist only   ·   Different checkpoint";
         string mark=target==null?Guest?"Waiting for leader":"Collect   "+BearingTo(contractLastKill):
             FoeName(target)+"   "+BearingTo(target.A.Pos);
         if(writDuty is {Entered:false})mark=WritDutyStatus();

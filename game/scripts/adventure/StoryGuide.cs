@@ -53,7 +53,15 @@ public partial class Expedition
         trackedMapGoal=null;trackedMapName="";
         if (HasFieldActivity)
         {
-            if (IsInstanceValid(storyMarker)) storyMarker!.Hide();
+            if(ContractWaveGuideTarget() is {} contractTarget)
+            {
+                // Exact live target already selected by ContractHud. The
+                // explicit unrelated green destination is never rewritten.
+                trackedMapGoal=contractTarget.A.Pos;
+                trackedMapName=ContractWaveGuideName(contractTarget);
+                MarkGoal(StoryTarget.Enemy,contractTarget.A.Pos,ContractWaveMarkerRange);
+            }
+            else if (IsInstanceValid(storyMarker)) storyMarker!.Hide();
             // Opening Z re-resolves objectives; retain the live circuit's
             // actual checkpoint instead of clearing its map destination.
             if(courseGate!=null)CourseHud();
@@ -160,14 +168,14 @@ public partial class Expedition
                 "\nGuardian credit · In range" : $"\nMove within {SharedStoryProgress.Radius} m for credit";
     }
 
-    void MarkGoal(StoryTarget type, Vector3 point)
+    void MarkGoal(StoryTarget type, Vector3 point,float range=85f)
     {
         if (!IsInstanceValid(storyMarker) || storyMarker!.GetParent() != worldActors)
         {
             storyMarker = Actor.Label(worldActors,"◆",0,new Color("ffda84"));
-            storyMarker.VisibilityRangeEnd = 85;
             storyMarker.NoDepthTest = true;
         }
+        if(storyMarker!.VisibilityRangeEnd!=range)storyMarker.VisibilityRangeEnd=range;
         float height = type == StoryTarget.Guardian ? 8 :
             type is StoryTarget.Enemy or StoryTarget.Invader ? 4.3f :
             type == StoryTarget.Gate ? 5 : 3.2f;
