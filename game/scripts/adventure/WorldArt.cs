@@ -49,6 +49,7 @@ public partial class WorldArt : Node3D
         coreSpatialBoxes=town&&CoreSpatialBoxesRequested;
         districtBoxCache=town&&DistrictBoxCacheRequested;
         districtWallBox=null;
+        districtStaticShapeCache=!duel&&DistrictStaticShapeCacheRequested;
         dyeWatchWeave=realm==1&&!duel&&DyeWharfArt.Enabled;
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
         eastFoothillTerrain=realm==1&&!duel&&EastFoothillTerrainRequested;
@@ -541,10 +542,16 @@ public partial class WorldArt : Node3D
         }
         """ } };
 
-    private void Collider(Vector3 center, Vector3 size) => _solid.AddChild(new CollisionShape3D
+    private void Collider(Vector3 center, Vector3 size)
     {
-        Shape = new BoxShape3D { Size = size }, Transform = new(_district, _district*center)
-    });
+        var collider = new CollisionShape3D
+        {
+            Shape = DistrictStaticBox(size), Transform = new(_district, _district*center)
+        };
+        _solid.AddChild(collider);
+        DistrictStaticBoxForQa(_solid,collider);
+    }
+    partial void DistrictStaticBoxForQa(StaticBody3D owner,CollisionShape3D collider);
 
     private void Piece(int type, Vector3 p, Vector3 size, string color, Basis rotation)
     {

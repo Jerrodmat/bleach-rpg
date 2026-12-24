@@ -35,7 +35,8 @@ public partial class Expedition
     }
 
     // Positions are feet. Waves radiate from the player, even if a primary is supplied.
-    void AbilityEffect(int id,Vector3 from,Vector3 to,float radius,bool empowered=false,bool deferRimeHoldAudio=false)
+    void AbilityEffect(int id,Vector3 from,Vector3 to,float radius,bool empowered=false,bool deferRimeHoldAudio=false,
+        bool deferShinsoAcceptedAxis=false)
     {
         bool shot=radius<=0 && id is not (0 or 3 or 5 or 6 or 9) && from.DistanceSquaredTo(to)>.01f;
         bool release=id is 0 or 12;
@@ -102,7 +103,9 @@ public partial class Expedition
             // East and Kageyoshi blade torrent are drawn once by local/host
             // ApplyDamage after actual victims are known. Keep the existing
             // guest presentation without adding unconfirmed contact flashes.
-            if(!RimeTargetBurstArtActive(id,school)&&
+            if(deferShinsoAcceptedAxis)
+                ZanInkCinematics.Accent(worldActors,school!.Name,from,to,Forward,radius,false,bankai,id==12);
+            else if(!RimeTargetBurstArtActive(id,school)&&
                (Guest || !bankai || id!=12 || school!.Name is not ("Ember Compass" or "Orchid Rain")))
                 SchoolSignatures.Draw(worldActors,school!.Name,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id==0,bankai,id==12,
                     bankai && this.release.LegacyZabimaru && !Online && !OnlineBusy,

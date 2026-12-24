@@ -7,6 +7,7 @@ namespace Adventure;
 internal static class ShinsoBladeArt
 {
     internal static bool Enabled=!OS.GetCmdlineUserArgs().Contains("classic-shinso-steel");
+    internal static readonly bool AcceptedAxisEnabled=OS.GetCmdlineUserArgs().Contains("shinso-accepted-axis");
     static readonly ArrayMesh?[] Meshes=new ArrayMesh?[3];
     static readonly Shader Steel=new(){Code="""
         shader_type spatial;
@@ -117,7 +118,7 @@ internal static class ShinsoBladeArt
     }
 
     internal static void Draw(Node3D parent,Vector3 from,Vector3 to,Vector3 forward,
-        bool peak,bool finisher,ReleaseRegalia? owner)
+        bool peak,bool finisher,ReleaseRegalia? owner,Vector3? acceptedContact=null)
     {
         // Original SchoolSignatures horizontal direction, clamp, and chest
         // line exactly for gallery, unreleased, or non-live owner routes.
@@ -129,6 +130,13 @@ internal static class ShinsoBladeArt
         Vector3 aim=flat.Normalized()*reach;
         Vector3 at=from+Vector3.Up*1.05f;
         Vector3 initial=Vector3.Up*.36f,end=initial+aim,last=initial;
+        // Only the real damage resolver may supply this actual contact in
+        // the same original world-actor coordinates. All old direct routes
+        // still use the previous horizontal ray. Do not normalize or clamp
+        // away the accepted target height; steel's length is a visual span.
+        if(AcceptedAxisEnabled&&acceptedContact is {} actual&&actual.IsFinite()&&
+           (actual-at-initial).LengthSquared()>.0001f)
+        {end=actual-at;aim=end-initial;}
         float duration=peak?.69f:.49f;
         int index=peak?(finisher?2:1):0;
         var mat=new ShaderMaterial{Shader=Steel};

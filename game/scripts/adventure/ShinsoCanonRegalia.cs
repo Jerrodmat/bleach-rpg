@@ -22,6 +22,7 @@ internal sealed partial class ReleaseRegalia
         shinsoCueStart=-1;
         shinsoCueId=0;
         shinsoCueDirection=Vector3.Zero;
+        shinsoAcceptedWorldPoint=null;
     }
 
     void ShinsoCanon(Forge grip)
@@ -81,6 +82,7 @@ internal sealed partial class ReleaseRegalia
         Vector3 flat=to-from;flat.Y=0;
         float length=flat.LengthSquared();
         if(!float.IsFinite(length)||length<.01f)return;
+        shinsoAcceptedWorldPoint=null;
         shinsoCueStart=clock;
         shinsoCueId=id;
         shinsoCueDirection=flat.Normalized();
@@ -101,6 +103,11 @@ internal sealed partial class ReleaseRegalia
             float hold=Peak?.071f:.089f;
             float end=Peak?.114f:.153f;
             float pulse=Mathf.SmoothStep(.014f,arrive,t)*(1-Mathf.SmoothStep(hold,end,t));
+            if(shinsoAcceptedWorldPoint is {} accepted)
+            {
+                var aim=accepted-blade.GlobalPosition;
+                if(aim.LengthSquared()>.0001f)shinsoCueDirection=aim.Normalized();
+            }
             float alignment=Mathf.Clamp(weapon.GlobalBasis.Y.Normalized().Dot(shinsoCueDirection),-1,1);
             float aimed=Mathf.SmoothStep(.50f,.82f,alignment);
             float max=Peak?(shinsoCueId==12?2.6f:2.4f):(shinsoCueId==12?2.2f:2.05f);
@@ -109,6 +116,7 @@ internal sealed partial class ReleaseRegalia
         }
         else if(Ending||actor.Swing<=0||actor.Dashing||actor.Skill!=(int)TechniqueShape.Shot)
             shinsoCueStart=-1;
+        if(shinsoCueStart<0)shinsoAcceptedWorldPoint=null;
         blade.Scale=new(1,scale,1);
     }
 

@@ -13,6 +13,7 @@ public partial class WorldArt
     {
         districts ??= new DistrictStreamer<StaticBody3D>(LoadBlock, block =>
         {
+            ReleaseDistrictStaticBoxes(block);
             RemoveChild(block);
             block.QueueFree();
         });
@@ -27,21 +28,27 @@ public partial class WorldArt
         _solid = block;
         try
         {
+            BeginDistrictStaticBoxes(block);
             PaintBlock(key);
             Flush();
+            DistrictStaticBlockBuiltForQa(block);
             AddChild(block);
             return block;
         }
         catch
         {
+            ReleaseDistrictStaticBoxes(block);
             block.QueueFree();
             throw;
         }
         finally
         {
+            activeDistrictStaticSizes=null;
             _solid = core;
         }
     }
+
+    partial void DistrictStaticBlockBuiltForQa(StaticBody3D block);
 
     void PaintBlock(Vector2I key)
     {

@@ -311,7 +311,8 @@ public partial class Expedition
             bool radial=area==Area.Sweep || area==null && !shot;
             bool deferRimeHoldAudio=id==12&&Form==1&&school?.Name=="Rime Crown"&&Released&&
                 release.RimeComplete&&!Online&&!OnlineBusy&&!inDojo;
-            AbilityEffect(id,body.Position,target.A.Pos,radial?art.Range:0,bonus>0,deferRimeHoldAudio);
+            bool deferShinsoAcceptedAxis=ShinsoAcceptedAxisActive(id,school);
+            AbilityEffect(id,body.Position,target.A.Pos,radial?art.Range:0,bonus>0,deferRimeHoldAudio,deferShinsoAcceptedAxis);
             player.Root.Rotation=new(0,Facing(target.A.Pos-body.Position),0);
             bool tailoredVisual=signature || (Form==1 && ZanSecondarySignatures.Has(school?.Name)) || (Form==3 && HollowInkEffects.Has(school?.Name)) ||
                 (Form==4 && FullbringSignatureEffects.Has(school?.Name)) ||
@@ -320,7 +321,8 @@ public partial class Expedition
             if (!tailoredVisual && (area==Area.Point || area==null && shot))
                 Beam(body.Position,target.A.Pos,tone,id==12?.34f:.17f);
             ApplyDamage((int)art.Shape,target,power,art.Range,techniqueId:id,schoolBonus:bonus,antithesis:antithesis,
-                deferRimeHoldAudio:deferRimeHoldAudio,deferWolfPackAudio:deferWolfPackAudio);
+                deferRimeHoldAudio:deferRimeHoldAudio,deferWolfPackAudio:deferWolfPackAudio,
+                deferShinsoAcceptedAxis:deferShinsoAcceptedAxis);
             // Training props cannot be farmed for healing or spirit.
             if (target==practice) return;
             if(bonus>0 && school!=null)

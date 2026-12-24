@@ -576,7 +576,7 @@ public partial class Expedition : Node3D
     }
     void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0,
         AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false,PendingHit? localBasicContact=null,
-        bool deferWolfPackAudio=false){
+        bool deferWolfPackAudio=false,bool deferShinsoAcceptedAxis=false){
         bool extra=techniqueId!=0;
         bool localBasicSoundPlayed=false;
         if(!extra && slot>0)AbilityEffect(slot,body.Position,target.A.Pos,slot==1||Piercing(slot)?0:range);
@@ -607,6 +607,9 @@ public partial class Expedition : Node3D
         bool orchidFork=techniqueId==12 && Form==1 && Released && release.Bankai &&
             school?.Name=="Orchid Rain" && !Guest;
         var orchidContacts=orchidFork?new List<(Vector3 Feet,float Height,bool Primary)>(3):null;
+        var shinsoOrigin=body.Position;var shinsoAim=target.A.Pos;var shinsoForward=Forward;
+        bool shinsoPeak=release.Bankai;
+        Vector3? shinsoAcceptedContact=null;
         bool rimeBurst=RimeTargetBurstArtActive(techniqueId,school);
         var rimeOrigin=body.Position;var rimeTarget=target.A.Pos;bool rimePeak=release.Bankai;
         var rimeContacts=rimeBurst?new List<ZanInkCinematics.RimeBurstContact>(5):null;
@@ -680,6 +683,11 @@ public partial class Expedition : Node3D
                 eastContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f));
                 orchidContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
                 if(f!=bladeShadow)rimeContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f));
+                if(deferShinsoAcceptedAxis&&f==target&&f!=bladeShadow)
+                {
+                    shinsoAcceptedContact=f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f);
+                    player.RegaliaFx?.CueShinsoAccepted(techniqueId,worldActors.ToGlobal(shinsoAcceptedContact.Value));
+                }
                 if(f==target&&f!=bladeShadow&&BenihimeRestructureActingActive(techniqueId,school))
                     player.RegaliaFx?.CueBenihimeRestructureHit(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f));
                 if(f!=bladeShadow)wolfContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
@@ -799,6 +807,9 @@ public partial class Expedition : Node3D
             ZanInkCinematics.OrchidFork(worldActors,eastOrigin,eastTarget,Forward,orchidContacts);
         if(rimeContacts!=null)
             ZanInkCinematics.RimeTargetBurst(worldActors,rimeOrigin,rimeTarget,range,rimePeak,rimeContacts);
+        if(deferShinsoAcceptedAxis)
+            ShinsoBladeArt.Draw(worldActors,shinsoOrigin,shinsoAim,shinsoForward,shinsoPeak,techniqueId==12,
+                player.RegaliaFx,shinsoAcceptedContact);
         // Only an actual successful existing wound return changes this
         // ONE reserved admitted cue. Failed allocation retains the original
         // QuincyFate cue at the same synchronous transaction.

@@ -599,6 +599,8 @@ internal sealed partial class Actor
                 target=target.Slerp(grip*Rig.WeaponSocket.Quaternion.Inverse(),mix);
             }
         }
+        if(race==1&&ShinsoBladeArt.AcceptedAxisEnabled&&art&&mix>0)
+            target=AimAcceptedShinsoWrist(target);
         wrist.Quaternion=posed&&mix<.995f?wrist.Quaternion.Slerp(target,Ease(dt,42+120*mix)):target;
         posed=true;
         bool both=sword&&(activeStyle is 0 or 3 or 4)
