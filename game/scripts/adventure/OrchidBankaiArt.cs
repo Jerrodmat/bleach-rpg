@@ -191,6 +191,7 @@ internal sealed partial class ReleaseRegalia
             };
             root.AddChild(piece);
             orchidStreams.Add((piece,mat,lane==0?-1:1));
+            CaptureOrchidTraceFacets(piece,true);
         }
     }
 

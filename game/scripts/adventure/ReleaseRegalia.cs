@@ -38,7 +38,7 @@ internal sealed partial class Actor
     internal void ClearRelease()
     {
         ClearReleaseCharacterActing();
-        if(twinTraceOwner!=null)ClearTrails();
+        if(twinTraceOwner!=null||orchidTraceOwner!=null)ClearTrails();
         RegaliaFx?.Dispose();
         RegaliaFx=null;
     }
@@ -140,6 +140,7 @@ internal sealed partial class ReleaseRegalia
         RestoreRimeStature();
         rimeFlowers.Clear();
         orchidStreams.Clear();
+        orchidTraceSources?.Clear();
         using(QaPhaseTape.Measure(QaPhase.RegaliaSculpt)) Sculpt();
         CaptureHakkaFrost();
         field.SetInstanceShaderParameter("burst_power",Visual.BurstPower);

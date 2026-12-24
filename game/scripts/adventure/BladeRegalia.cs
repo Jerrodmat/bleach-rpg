@@ -741,6 +741,7 @@ internal sealed partial class ReleaseRegalia
                 swarm.Stroke(center,center+axis,.036f,0,tone,edge,ray);
             }
             Attach(swarm,new(0,1.26f+.14f*side,0),MotionKind.Orbit,side);
+            CaptureOrchidTraceFacets(ornaments[^1].Model,false);
         }
     }
 

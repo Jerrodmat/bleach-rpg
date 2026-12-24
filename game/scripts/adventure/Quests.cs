@@ -73,6 +73,7 @@ public partial class Expedition
         if(j.Realm!=0&&RealmVisitPrompt() is {Length:>0} trip)return PassagePromptSuffix(trip);
         if(SkylineRelayPrompt() is {Length:>0} relay)return relay;
         if(OrreryCalibrationPrompt() is {Length:>0} orrery)return orrery;
+        if(TransmissionPrompt() is {Length:>0} transmission)return transmission;
         if(NearFieldSite() is int fieldSite)return FieldPrompt(fieldSite);
         string chronicle=ChroniclePrompt();
         if(chronicle.Length>0)return chronicle;
@@ -176,6 +177,7 @@ public partial class Expedition
         else if(j.Realm!=0&&RealmVisitPrompt().Length>0)InteractRealmVisit();
         else if(InteractSkylineRelay())return;
         else if(InteractOrreryCalibration())return;
+        else if(InteractTransmission())return;
         else if(NearFieldSite() is int fieldSite)FieldConversation(fieldSite);
         else if(ChroniclePrompt().Length>0)InteractChronicle();
         else if(InteractWindwardSurvey())return;

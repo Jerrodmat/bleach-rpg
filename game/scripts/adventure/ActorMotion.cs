@@ -23,6 +23,7 @@ internal sealed partial class Actor
     Node3D? twinTracePart;
     void ClearTrails(){
         edges.Clear();twinEdges.Clear();twinTraceOwner=null;twinTracePart=null;
+        ClearOrchidTrails();
         if(claws!=null)foreach(var paw in claws)foreach(var line in paw.Trails)line.Clear();
         if(ribbonMesh!=null && ribbonMesh.GetSurfaceCount()>0)ribbonMesh.ClearSurfaces();
     }
@@ -731,9 +732,27 @@ internal sealed partial class Actor
         node.GlobalTransform=new Transform3D(basis*Basis.FromScale(new(width,axis.Length(),width)),(a+b)*.5f);
     }
 
+    void EnsureStrikeRibbon(){
+        if(strikeRibbon!=null)return;
+        ribbonMesh=new ImmediateMesh();
+        trailPaint=new(){VertexColorUseAsAlbedo=true,Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
+        strikeRibbon=new MeshInstance3D{Mesh=ribbonMesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,TopLevel=true};
+        Root.AddChild(strikeRibbon);
+    }
+
     void Trace(float dt,bool drawing){
-        if(beast||!Root.IsInsideTree()||!Root.IsVisibleInTree())return;
+        if(beast||!Root.IsInsideTree()||!Root.IsVisibleInTree()){
+            if(orchidTraceOwner!=null)ClearTrails();
+            return;
+        }
         trailTime+=dt;
+        ReleaseRegalia? orchid=ReleaseRegalia.OrchidBasicPetalTraceEnabled&&
+            Skill==0&&StrikeStep>0&&RegaliaFx?.OrchidOwnsBasicTrace==true?RegaliaFx:null;
+        if(!ReferenceEquals(orchid,orchidTraceOwner)){
+            ClearTrails();orchidTraceOwner=orchid;
+        }
+        if(orchid!=null){TraceOrchidBasics(dt,drawing,orchid);return;}
         Vector3 pairRH=default,pairRT=default,pairLH=default,pairLT=default;
         bool leftLive=false;
         var pairOwner=RegaliaFx;
@@ -758,13 +777,7 @@ internal sealed partial class Actor
         if(claws!=null)foreach(var paw in claws)foreach(var line in paw.Trails)
             while(line.Count>0&&trailTime-line[0].Stamp>.098f)line.RemoveAt(0);
         if(drawing&&dt>0){
-            if(strikeRibbon==null){
-                ribbonMesh=new ImmediateMesh();
-                trailPaint=new(){VertexColorUseAsAlbedo=true,Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
-                    ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
-                strikeRibbon=new MeshInstance3D{Mesh=ribbonMesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,TopLevel=true};
-                Root.AddChild(strikeRibbon);
-            }
+            EnsureStrikeRibbon();
             if(claws!=null){
                 for(int side=0;side<2;side++){
                     if(side!=LeadingHand&&!BothClaws)continue;

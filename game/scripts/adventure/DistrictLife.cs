@@ -146,6 +146,7 @@ public partial class Expedition
         OfferQuietRoad(list,realm,step);
         OfferIndigo(list,realm,step);
         OfferSkylineRelay(list,realm,step);
+        OfferLastTransmission(list,realm,step);
         Button(list,"District map",OpenFieldMap);
         Button(list,"Leave",Close);
     }

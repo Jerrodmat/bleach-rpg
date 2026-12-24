@@ -167,6 +167,11 @@ public partial class Expedition
             // Keep the main chapter and release unlock cards unchanged.
             if(NameTrailLive&&j.NameTrail is not (NameTrailStage.Offered or NameTrailStage.Complete))
                 Button(exploration,"Optional story   /   "+NameTrailTitle,OpenNameTrail);
+            if(TransmissionLocal)
+            {
+                Button(exploration,"Last transmission · "+(j.LastTransmission==TransmissionStage.Offered?"Mio":LastTransmissionBook.Open(j.LastTransmission)?"Supply cache":"Track next step"),TrackTransmission);
+                exploration.GetChild<Button>(-1).Name="JourneyLastTransmission";
+            }
             Button(exploration,"Realm map   /   Z",OpenTownMap);
         }
         Button(list,"Resume   ·   J",Close);

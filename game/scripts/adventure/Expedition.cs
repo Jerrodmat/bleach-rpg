@@ -48,6 +48,7 @@ public partial class Expedition : Node3D
         FormationCitationBook.Enabled=OS.GetCmdlineUserArgs().Contains("formation-citations");
         TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
         CompanionBondBook.Enabled=OS.GetCmdlineUserArgs().Contains("companion-bonds");
+        LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -307,6 +308,7 @@ public partial class Expedition : Node3D
     }
     Vector3 Forward=>Vector3.Forward.Rotated(Vector3.Up,yaw);
     public override void _PhysicsProcess(double delta){
+        if(panel!=null)transmissionListen.Reset();
         // The solo clock can pause in menus or special control modes.
         // Drop the queued edge even while that clock is stopped.
         if(bufferedCombatStepUntil>0&&(panel!=null||dojo!=null||duel||Online||OnlineBusy||
@@ -1017,7 +1019,7 @@ public partial class Expedition : Node3D
         UpdateFocusLockMark();
         hud.Race=Form==3&&!duel?j.HollowTitle:j.Race;hud.Level=j.Level;
         hud.Zone=duel?j.RealmName:DistrictLabel(body.Position);
-        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();}
+        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();TransmissionHud();}
         hud.MasteryLabel=duel||!j.Awakened?"":MasteryName;
         hud.PressureHint=j.OpeningActive?"":ReiatsuHint();
         hud.ReleaseLabel=duel||!j.ReleaseUnlocked?"":Released && player.RegaliaFx is {} fx
