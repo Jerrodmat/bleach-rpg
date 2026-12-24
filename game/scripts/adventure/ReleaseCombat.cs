@@ -85,7 +85,13 @@ public partial class Expedition
         }
         else if (!release.Start(j,allowTwin:!Online && !OnlineBusy && !inDojo)) { Notify("Build release with live hits, finishers and counters."); return; }
         using var qaAccepted=QaPhaseTape.Measure(QaPhase.ReleaseAccepted);
+        // Accepted ordinary Bankai only: the previous visual still owns
+        // the actual living flame until ShowRegalia exchanges the sword.
+        var zankaHeat=release.Bankai && !Guest && !inDojo && practice==null &&
+            ReleaseRegalia.ZankaHeatCondensationEnabled
+            ?player.RegaliaFx?.CaptureZankaHeat():null;
         ShowRegalia();
+        if(zankaHeat is {} heat)player.RegaliaFx?.BeginZankaHeatCondensation(heat);
         CueReleaseCamera();
         RefreshSkills();
         bool signature=Form==1 && SchoolSignatures.Has(j.ActiveSchool?.Name);

@@ -102,6 +102,7 @@ internal sealed partial class ReleaseRegalia
     internal void Change(float age)
     {
         RestoreHakkaFrost();
+        ClearZankaHeatCondensation();
         clock=age;
         Stage=Visual.At(age);
         elapsed=age;
@@ -152,6 +153,7 @@ internal sealed partial class ReleaseRegalia
     {
         if(ending)return;
         ending=true;
+        ClearZankaHeatCondensation();
         ClearBenihimeRestructureActing();
         ClearDemiAnatomy();
         RestoreRimeStature();
@@ -184,6 +186,7 @@ internal sealed partial class ReleaseRegalia
             weapon.Scale=Vector3.One*Mathf.Max(.001f,form);
         }
         else weapon.Scale=Vector3.One*size;
+        MoveZankaHeatCondensation();
         MoveOrnaments(size,speed);
         UpdateKyokaVeil();
         UpdateRimeFlowers();
@@ -239,6 +242,7 @@ internal sealed partial class ReleaseRegalia
 
     internal void Dispose()
     {
+        ClearZankaHeatCondensation();
         RestoreHakkaFrost();
         ClearPanteraHead();
         ClearPanteraHands();
