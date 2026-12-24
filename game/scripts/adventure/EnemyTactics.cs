@@ -94,7 +94,8 @@ public partial class Expedition
             return true;
         }
         if(TickHunterRest(foe,lunger && aggro,dt))return true;
-        bool lesson=!retreat && EnemyProgress.TeachesToll(foe.WorldId,j.Realm,j.OpeningActive,Online,duel);
+        bool lesson=!retreat && (EnemyProgress.TeachesToll(foe.WorldId,j.Realm,j.OpeningActive,Online,duel)||
+            MasteredSentry(foe));
         if(lesson && foe.Windup>0){
             TickSentrySweep(foe,aggro,dt);
             return true;

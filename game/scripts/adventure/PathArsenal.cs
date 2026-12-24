@@ -134,7 +134,7 @@ internal partial class PathBook
         Fill(cards,536,395,529,1,Line);
         Write(cards,"PAIR WITHIN 5 SECONDS     /     +"+school.Bonus+"% FINALE",536,406,530,25,14,tint);
         Write(cards,school.Condition+". "+school.Play.Guide+".",536,432,528,52,16,Paper,wrap:true);
-        string reward=j.Proven(school)?"Mastered   ·   First solo pair complete":
+        string reward=j.Proven(school)?(MasteredRivalBook.Available(j,school)?"Mastered   ·   Rival training at Mirror Lake":"Mastered   ·   First solo pair complete"):
             j.Level>=100?$"First solo pair on a live foe   +{Journey.ProofCoins} coins":
             $"First solo pair on a live foe   +{Journey.ProofXp} XP   +{Journey.ProofCoins} coins";
         Write(cards,reward,536,490,528,23,15,Gold);

@@ -49,6 +49,7 @@ public partial class Expedition : Node3D
         TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
         CompanionBondBook.Enabled=OS.GetCmdlineUserArgs().Contains("companion-bonds");
         LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
+        MasteredRivalBook.Enabled=OS.GetCmdlineUserArgs().Contains("mastered-rivals");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -605,6 +606,9 @@ public partial class Expedition : Node3D
         bool orchidFork=techniqueId==12 && Form==1 && Released && release.Bankai &&
             school?.Name=="Orchid Rain" && !Guest;
         var orchidContacts=orchidFork?new List<(Vector3 Feet,float Height,bool Primary)>(3):null;
+        bool rimeBurst=RimeTargetBurstArtActive(techniqueId,school);
+        var rimeOrigin=body.Position;var rimeTarget=target.A.Pos;bool rimePeak=release.Bankai;
+        var rimeContacts=rimeBurst?new List<ZanInkCinematics.RimeBurstContact>(5):null;
         bool wolfPack=Form==5 && techniqueId is 11 or 12 && school?.Name=="Wolf Arsenal" && !Guest && !inDojo && practice==null;
         var wolfOrigin=body.Position;var wolfAim=target.A.Pos;bool wolfPeak=Released&&release.Segunda;
         var wolfContacts=wolfPack?new List<LosLobosPackArt.Contact>(techniqueId==11?3:5):null;
@@ -674,6 +678,7 @@ public partial class Expedition : Node3D
                 // moves, disappears or changes phase. Never retarget a visual.
                 eastContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f));
                 orchidContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
+                if(f!=bladeShadow)rimeContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f));
                 if(f!=bladeShadow)wolfContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
             }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
@@ -789,6 +794,8 @@ public partial class Expedition : Node3D
             ZanInkCinematics.ZankaEast(worldActors,eastOrigin,eastTarget,Forward,range,eastContacts);
         if(orchidContacts!=null)
             ZanInkCinematics.OrchidFork(worldActors,eastOrigin,eastTarget,Forward,orchidContacts);
+        if(rimeContacts!=null)
+            ZanInkCinematics.RimeTargetBurst(worldActors,rimeOrigin,rimeTarget,range,rimePeak,rimeContacts);
         // Only an actual successful existing wound return changes this
         // ONE reserved admitted cue. Failed allocation retains the original
         // QuincyFate cue at the same synchronous transaction.

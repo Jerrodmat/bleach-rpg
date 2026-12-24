@@ -11,6 +11,19 @@ public partial class Expedition
     Action? dojoReturn;
     QaReleaseWarmup? dojoWarmup;
     bool inDojo, dojoDuel;
+    bool dojoMasteredRival;
+    MasteredRival dojoRival=MasteredRival.Hunter;
+
+    bool MasteredSentry(Foe f)=>inDojo&&dojoMasteredRival&&dojoRival==MasteredRival.Sentry&&
+        foes.Count==1&&f==foes[0]&&f.WorldId==(int)MasteredRival.Sentry;
+    void CycleMasteredRival()
+    {
+        if(!inDojo||!dojoMasteredRival)return;
+        dojoRival=MasteredRivalBook.Next(dojoRival);
+        dojoDuel=true;
+        ResetDojo();
+        Notify("Rival · "+MasteredRivalBook.Caption(dojoRival));
+    }
     int dojoDamage, dojoCombos;
     string? dojoPracticeLabel;
     float dojoCelebration;
@@ -25,6 +38,11 @@ public partial class Expedition
 
     void MountRehearsal(Journey guest,Action? returnToDraft=null,string? practiceLabel=null)
     {
+        // Resolve on the actual real parent, never the synthetic, unsaved
+        // rehearsal or its copied mastery. Default and locked previews stay
+        // exactly as before; G, recorded sets and B drafts share this gate.
+        bool masteredRival=!Online&&!OnlineBusy&&!PartyJoined&&!duel&&!inDojo&&
+            guest.Route==j.Route&&MasteredRivalBook.Available(j,guest.ActiveSchool);
         Close();
         dojoReturn=returnToDraft;
         var frame=new TextureRect{ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -41,7 +59,7 @@ public partial class Expedition
         frame.Texture=room.GetTexture();
         panel=frame;
         dojo=new Expedition{inDojo=true,j=guest,wardrobe=guest.IsDraftRehearsal?wardrobe.Draft():wardrobe,
-            dojoPracticeLabel=practiceLabel,
+            dojoPracticeLabel=practiceLabel,dojoMasteredRival=masteredRival,
             swordStyle=guest.IsDraftRehearsal?swordStyle:0,cinematic=guest.IsDraftRehearsal?cinematic:true};
         room.AddChild(dojo);
         var rehearsal=dojo;
@@ -85,12 +103,17 @@ public partial class Expedition
                     return;
                 case Key.R: if(k.Pressed)dojo.ResetDojo();return;
                 case Key.H: if(k.Pressed)dojo.CycleDojoTrial();return;
+                // T is the field faction key, but this isolated input
+                // router already consumes it before any field action.
+                case Key.T: if(k.Pressed)dojo.CycleMasteredRival();return;
                 case Key.F:
                     if(k.Pressed)
                     {
                         dojo.dojoDuel=!dojo.dojoDuel;
                         ClearWarning(dojo.foes[0]);
                         dojo.foes[0].Delay=.25f;
+                        if(dojo.dojoMasteredRival)
+                        {dojo.foes[0].SentryRest=default;dojo.foes[0].SentryUntil=0;}
                     }
                     return;
                 case Key.Tab: case Key.Shift: case Key.V: case Key.Space:
@@ -144,6 +167,12 @@ public partial class Expedition
         float gap=s.Pattern is Pattern.Barrage or Pattern.Siege ? Math.Min(s.Starter.Range,9) : 2.9f;
         f.Recover();
         ClearWarning(f);
+        if(dojoMasteredRival)
+        {
+            f.WorldId=(int)dojoRival;
+            f.SentryRest=default;f.SentryUntil=0;
+            f.A.Tag.Text="Reflection · "+dojoRival;
+        }
         f.Hp=s.Pattern==Pattern.Reap ? f.Max/2 : f.Max;
         f.Delay=.6f;
         f.A.Pos=f.Home=body.Position+Vector3.Forward*gap;
@@ -168,7 +197,7 @@ public partial class Expedition
         {
             var toward=Flat(body.Position-f.A.Pos);
             if(toward.LengthSquared()>.01f)f.A.Root.Rotation=Vector3.Up*Facing(toward);
-            f.A.Tag.Text="Reflection";
+            f.A.Tag.Text=dojoMasteredRival?"Reflection · "+dojoRival:"Reflection";
             f.A.LocalMotion=Vector3.Zero;
             f.A.Pose(time,dt,false);
         }
@@ -190,6 +219,11 @@ public partial class Expedition
             j.IsDraftRehearsal?$"Mirror lake   /   Draft {(j.UsingB?"B":"A")}":"Mirror lake   /   Practice";
         hud.PlayerName=wardrobe.Name;
         hud.PressureHint=hud.MovementLine=hud.MasteryLabel=hud.FieldNotice=hud.GuardianHint="";
+        if(dojoMasteredRival)
+        {
+            hud.FieldAlert=false;
+            hud.FieldNotice="T Rival · "+MasteredRivalBook.Caption(dojoRival);
+        }
         hud.BuildHint=$"R Reset · F {(dojoDuel?"Pause":"Spar")} · "+(j.IsDraftRehearsal?"B Back":"H Lesson");
         hud.TrainingHint=$"Damage   {dojoDamage}      ·      Pairs   {dojoCombos}";
         hud.TargetName="";

@@ -102,7 +102,8 @@ public partial class Expedition
             // East and Kageyoshi blade torrent are drawn once by local/host
             // ApplyDamage after actual victims are known. Keep the existing
             // guest presentation without adding unconfirmed contact flashes.
-            if(Guest || !bankai || id!=12 || school!.Name is not ("Ember Compass" or "Orchid Rain"))
+            if(!RimeTargetBurstArtActive(id,school)&&
+               (Guest || !bankai || id!=12 || school!.Name is not ("Ember Compass" or "Orchid Rain")))
                 SchoolSignatures.Draw(worldActors,school!.Name,from,to,Forward,camera.GlobalTransform.Basis.Z,radius,id==0,bankai,id==12,
                     bankai && this.release.LegacyZabimaru && !Online && !OnlineBusy,
                     Released && this.release.TrueTwin && !Online && !OnlineBusy,
