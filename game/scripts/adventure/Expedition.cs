@@ -754,6 +754,8 @@ public partial class Expedition : Node3D
             // interrupt, knockback, timing and damage rules stay independent.
             bool pairedImpact=techniqueId==12&&school!=null&&schoolBonus==school.Bonus&&
                 dealt>0&&f==target&&!Guest&&f!=practice&&f!=bladeShadow&&!Friendly(f);
+            if(petalRead!=null&&f==target&&f==raidBoss&&techniqueId is 11 or 12)
+                PetalHit(techniqueId,dealt,pairedImpact);
             if(!Guest||f==practice)DamageNumber(f,dealt,pairedImpact||slot==4||slot==0&&flow.Step==3);
             if(slot==0)player.Impact(flow.Step==3);
             if(f==target)ImpactCue(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f),slot,pairedImpact,localBasicContact!=null);

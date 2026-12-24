@@ -152,6 +152,7 @@ public partial class Expedition
             if(!aggro||foe!=focus&&!RiftRivalEmpowered(foe)||!j.Awakened||time<clashReady||foe.NextCast>time||
                 foe.Delay>0||foe.Windup>0||distance is <5 or >18||practice!=null)return false;
             if(FieldCastReserved(foe)||MawPairReserved(foe))return false;
+            if(FreightRelayEnabled && foe.FieldGuard && FreightCastOccupied(foe))return false;
             bool hado=HadoSentry(foe)||RiftRivalFight(foe);
             var delta=body.Position-foe.A.Pos;
             if(hado && Mathf.Abs(delta.Y)>EnemyProgress.HadoHeight)return false;

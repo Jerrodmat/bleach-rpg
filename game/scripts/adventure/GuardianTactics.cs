@@ -213,6 +213,7 @@ public partial class Expedition
             f.Mind.TollCloseAnswer?"CLOSE ANSWER · SIDESTEP":attack.GuardPressure ? "GUARD DRAIN" : attack.Name;
         f.A.ShotTarget = f.Aim + Vector3.Up;
         PaintGuardianStrike(f);
+        if(GuardianHandoffEnabled && attack.Move==GuardianMove.Arrow && f.Mind.Turns==1)HandoffNorthCast(f);
         FourGatesCommitted(f,attack,phraseFinal,gap);
         // Cero's actual 1.48 s warning owns the one protected pressure
         // ignition. Same .73s charge/.60 pitch (~1.22s playback), with

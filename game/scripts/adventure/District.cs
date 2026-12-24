@@ -102,6 +102,7 @@ public partial class Expedition
                 (raid.Dread&&raidView.Round>0?$"\nOpening {raidView.Round} / {RaidProgress.MaxRounds}   ·   {(raidView.Second?"Finish":"Reach 50%")}":
                 "\nStay inside for credit"): "Enter the gold circle\n"+BearingTo(RaidSite)+"   South road";
             if(factionOath is {} oath)hud.Objective+="\n"+oath.Hint(raid.Second,j);
+            if(petalRead!=null)hud.Objective+="\n"+PetalCue(petalRead);
             hud.Objective+="\nI   Raid details";
         }else if(WarActive){
             hud.QuestTitle="West watch";

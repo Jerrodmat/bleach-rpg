@@ -47,6 +47,7 @@ public partial class Expedition
             (factionOath is {} oath?"\n"+oath.Hint(raid.Second,j):""));
         if(RaidActive&&!Guest)Button(list,"End raid",()=>{Close();EndRaid(false);});
         else if(!RaidActive&&RaidLock==null)Button(list,"Call the Bell Eater",()=>StartRaid(false));
+        if(PetalAvailable)OfferPetalBreak(list);
         if(!RaidActive)Button(list,"Dread raid   /   "+RaidProgress.DreadName(j.Realm)+"   ·   2–3 players",OpenDread);
         Button(list,"Faction oaths   /   Solo mastery",OpenFactionOaths);
         Button(list,"Boss trophies   /   "+j.Trophy.Name,OpenTrophies);
@@ -96,6 +97,7 @@ public partial class Expedition
 
     void ResetRaid()
     {
+        petalRead=null;
         factionOath=null;
         hymnRefrain=null;
         if(raidBoss is not {} f)return;
@@ -130,6 +132,7 @@ public partial class Expedition
     {
         bool dread=raid.Dread;
         var oath=factionOath;
+        bool petals=petalRead?.Won==true;
         ResetRaid();
         if(!won){Notify(expired?"Final opening missed   ·   Dread raid failed":"Raid ended   ·   Try again anytime");return;}
         Pulse(RaidSite,6,cyan);
@@ -142,7 +145,7 @@ public partial class Expedition
                 string proof=j.ClaimFactionOath(oath);
                 reward+=" · "+(proof.Length>0?proof:"Oath not fulfilled · normal raid reward kept");
             }
-            Progress(reward);
+            Progress(petals?reward+" · Petal Break complete":reward);
         }
         else Notify(dread?"Raid assist   ·   Deal damage and finish inside for credit":"Raid assist   ·   Awaken and finish inside for credit");
     }
@@ -218,6 +221,7 @@ public partial class Expedition
                 if(factionOath is {} oath&&!raid.Dread&&(blast is RaidPhase.Retreat or RaidPhase.Gather))
                     oath.ResolveWave(raid.Second,!Online&&life>0&&InRaid(body.Position)&&life>=beforeWave);
             }
+            if(petalRead!=null)ReadPetalWave(blast);
             if(CurrentRaidView!=raidView || time>=raidSync ||
                 f.A.Pos.Y!=sentRaidHeight && time>=nextHeightSync)PublishRaid();
         }else f.A.Pos=start.Lerp(f.Destination,1-Mathf.Exp(-dt*24));
