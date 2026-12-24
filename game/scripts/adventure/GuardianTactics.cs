@@ -19,6 +19,7 @@ public partial class Expedition
         {
             MeleeClashRestUntil=0;
             CoverFlankGoal=null;CoverFlankAttempted=false;
+            TollReangleSign=0;TollReangleGoal=null;
             Tracking = false;
             ParriedUntil=0;
             BurstUntil = NextBurst = 0;
@@ -64,6 +65,7 @@ public partial class Expedition
         if (f.ChoirBreathUntil>time) return $"Chorus broken · Attack now · {f.ChoirBreathUntil-time:0.0} s";
         if (f.MeleeClashRestUntil>time) return $"Clash recoil · Attack now · {f.MeleeClashRestUntil-time:0.0} s";
         if (f.OpenUntil > time) return $"Exposed   ·   +20% damage   /   {f.OpenUntil-time:0.0} s";
+        if(f.TollReangleGoal!=null) return "Re-angling · Close in before next tell";
         if (f.Tracking && f.A.FastTravel) return focus==f ? "Aerial pursuit" : "Aerial pursuit   ·   Tab  Lock on";
         if (f.Repositioning) return "Follow-up   ·   Watch the next mark";
         return null;
@@ -73,9 +75,10 @@ public partial class Expedition
     // windup, perfect dodge, parry, X clash, knockout and 55% shield lifecycle.
     bool TickGuardianTactics(Foe f, float dt)
     {
-        if (!Engaged(f)) return false;
+        if (!Engaged(f)){ClearTollVolleyReangle(f);return false;}
         var actor = f.A;
         f.Mind.Observe(guard,Released,dt);
+        CancelInvalidTollVolleyReangle(f);
         if (f.Windup > 0)
         {
             if (f.Mind.Toll == TollOutcome.Hit && !f.Mind.KeepVolley(true,ClearTownPath(actor.Pos,body.Position)))
@@ -127,6 +130,7 @@ public partial class Expedition
         var forward = gap > .01f ? delta/gap : -actor.Root.Basis.Z.Normalized();
         actor.Root.Rotation = Vector3.Up*Facing(forward);
         f.Delay -= dt;
+        if(TickTollVolleyReangle(f,dt,exposed,marking))return true;
         // Back away in view, within the 16 m detection radius. The player
         // can chase or hit with ranged arts throughout the step.
         if (f.Repositioning && f.Delay > 0 && !exposed)
@@ -168,6 +172,7 @@ public partial class Expedition
 
     void CommitGuardianStrike(Foe f, Vector3 forward, float gap, bool dive)
     {
+        ClearTollVolleyReangle(f);
         // The health gate is authoritative: TickSignature finishes the
         // entire shield/stagger phrase before ordinary tactics can resume.
         // Never apply this solo Warden response to the legacy party AI.
@@ -330,6 +335,7 @@ public partial class Expedition
             if (j.Realm!=1) f.NextArt = Mathf.Max(f.NextArt,time+f.Delay+.1f);
         }
         f.OpenUntil = avoided ? time + attack.Recovery : 0;
+        WitnessTollVolleyReangle(f,inMark,visible,reply,avoided);
         if (avoided && guard && counterTarget==f && perfectUntil>time && attack.Launcher)
             f.ParriedUntil=f.OpenUntil;
         if(f.OpenUntil>time)GuardianOpeningFlash(f,f.ParriedUntil>time);

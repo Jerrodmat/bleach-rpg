@@ -125,6 +125,11 @@ internal static class SchoolSignatures
     internal static void Draw(Node3D parent,string name,Vector3 from,Vector3 to,Vector3 forward,Vector3 cameraForward,float radius,bool release,bool peak,bool finisher=false,bool legacy=false,bool trueTwin=false,bool demi=false,ReleaseRegalia? shinsoOwner=null)
     {
         if(!Has(name))return;
+        // Optional original water-mirror body-level Shikai activation. A failed
+        // asset load falls through to the original two generic meshes. Sword veil
+        // and all actual damage, timing, audio, release/Bankai and attacks are untouched.
+        if(name=="Still Mirror" && release && !peak && !finisher &&
+            KyokaWaterMirrorArt.TryDraw(parent,from,forward))return;
         // Bankai activation remains the exact coherent rank-to-petal
         // transition. The previous ordinary static diamond layer is now
         // a finer flowing blade current. Keep the second Accent, stage

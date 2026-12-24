@@ -129,6 +129,8 @@ public partial class Expedition
 
     void OnGuardianHit(Foe f,int slot, Vector3? origin=null,int? step=null,string? technique=null)
     {
+        // A real accepted hit during the earned punish/step cancels the optional reply.
+        if(f.TollReangleSign!=0||f.TollReangleGoal!=null)ClearTollVolleyReangle(f);
         if(SignatureHit(f))return;
         if (j.Realm==1 && f.SealUntil>time && slot==0 && (step??flow.Step)==3)
         {
