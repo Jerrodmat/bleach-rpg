@@ -1,6 +1,6 @@
 # Kyoka Water Mirror visual experiment
 
-Opt-in after the Godot argument separator: `--kyoka-water-mirror-vfx`.
+Opt-in after the Godot argument separator: `kyoka-water-mirror-vfx` (no leading dashes).
 This replaces only the generic two body-level Shikai activation panes of the
 Still Mirror path with a low water-ring and small fractured mirror surfaces.
 The existing sword-side mirror pieces, all attacks, cues and fan-original
