@@ -23,8 +23,11 @@ public partial class Expedition
 {
     protected async Task CheckFirstHuntRecovery()
     {
-        bool enabled=OS.GetCmdlineUserArgs().Contains("first-hunt-recovery");
-        bool hollow=OS.GetCmdlineUserArgs().Contains("--hollow-origin");
+        var args=OS.GetCmdlineUserArgs();
+        bool enabled=!args.Contains("--legacy-first-hunt-cues");
+        bool cameraAccessible=!args.Contains("--legacy-opening-camera-menu");
+        int route=args.Contains("--quincy-origin")?2:args.Contains("--hollow-origin")?3:
+            args.Contains("--fullbringer-origin")?4:args.Contains("--arrancar-origin")?5:1;
         string stage="setup";
         static void Need(bool ok,string why){if(!ok)throw new InvalidOperationException(why);}
         async Task Frames(int n=4){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);}
@@ -52,16 +55,38 @@ public partial class Expedition
             AddChild(audio);AddChild(body);AddChild(camera);AddChild(hud);AddChild(menus);
             body.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D{Radius=.34f,Height=1.86f},Position=Vector3.Up*.93f});
             hud.Cooldowns=cooldown;SetupNetwork();
-            int route=hollow?3:1;
             var start=Journey.Begin(route);var look=Wardrobe.Starter(route);look.Name="First hunt QA";
             string path=characters.Create(start,look)??throw new InvalidOperationException("isolated slot");
             EnterJourney(path,start,look);await Frames();
-            if(!hollow)
+            stage="opening reduced-camera accessibility";
+            byte[] beforeCamera=File.ReadAllBytes(path);
+            Need(cinematic,"same Cinematic default on a fresh profile");
+            await KeyTap(Key.Escape);
+            Button? CameraButton()=>panel?.FindChildren("*","Button",true,false).OfType<Button>()
+                .SingleOrDefault(b=>b.IsVisibleInTree()&&!b.IsQueuedForDeletion()&&b.Text.StartsWith("Camera movement"));
+            Need((CameraButton()!=null)==cameraAccessible,"actual opening pause option or explicit legacy rollback");
+            if(cameraAccessible)
+            {
+                var option=CameraButton()!;
+                Need(option.Text.Contains("Cinematic"),"unchanged default label");
+                option.EmitSignal(Godot.Button.SignalName.Pressed);await Frames();
+                Need(!cinematic&&CameraButton()!.Text.Contains("Reduced"),"actual native existing reduced preference toggle");
+                var stored=new ConfigFile();
+                Need(stored.Load(PreferencesPath)==Error.Ok&&!stored.GetValue("combat","cinematic",true).AsBool(),
+                    "same persisted combat preference schema");
+                cinematic=true;ReadPreferences();
+                Need(!cinematic&&beforeCamera.SequenceEqual(File.ReadAllBytes(path)),"read preference again with unchanged character archive");
+                CameraButton()!.EmitSignal(Godot.Button.SignalName.Pressed);await Frames();
+                Need(cinematic&&CameraButton()!.Text.Contains("Cinematic"),"actual existing camera toggle reverses");
+            }
+            await KeyTap(Key.Escape);Need(panel==null,"native Escape resumes opening");
+            GD.Print($"OPENING CAMERA PASS route={route} accessible={cameraAccessible}");
+            if(route!=3)
             {
                 stage="first real briefing";
                 Place(OpeningTarget+Vector3.Back*1.5f);await KeyTap(Key.E);
                 var button=panel!.FindChildren("*","Button",true,false).OfType<Button>()
-                    .Single(b=>b.IsVisibleInTree()&&!b.IsQueuedForDeletion()&&b.Text=="Protect the class");
+                    .Single(b=>b.IsVisibleInTree()&&!b.IsQueuedForDeletion()&&b.Text==(route==1?"Protect the class":"Go after the Hollow"));
                 button.EmitSignal(Godot.Button.SignalName.Pressed);await Frames();
             }
             Need(j.Opening==OpeningStep.Hunt&&foes.Count==1,"real authored first hunt");

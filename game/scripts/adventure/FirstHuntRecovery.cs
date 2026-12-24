@@ -9,7 +9,7 @@ public partial class Expedition
     // existing range/line-of-sight gate has already rejected.
     bool ExplainFirstHuntMiss(int slot,float reach)
     {
-        if(!OS.GetCmdlineUserArgs().Contains("first-hunt-recovery")||
+        if(OS.GetCmdlineUserArgs().Contains("--legacy-first-hunt-cues")||
             j.Opening!=OpeningStep.Hunt||duel||Online||OnlineBusy||PartyJoined||PartyMembers.Count>1||inDojo||
             slot is not (0 or 1)||life<=0||perfectUntil>time&&flow.CounterUntil>time)
             return false;

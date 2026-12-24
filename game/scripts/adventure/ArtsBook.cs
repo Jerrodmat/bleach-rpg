@@ -99,7 +99,7 @@ internal sealed partial class ArtsBook : Control
                 ? $"Next art    /    {NameOf(state.Level<4?3:4)} at level {(state.Level<4?4:6)}. Earn XP from hunts, deliveries and the job board."
                 : "All four arts unlocked. Invest two focus points in Arts to halve cooldowns on linked attack hits.";
         var hint=Text(sheet,next,475,22,573,76,18,Muted);
-        string[]? keys=state.Awakened&&!state.OpeningActive&&OS.GetCmdlineUserArgs().Contains("art-mastery-overview")?new string[4]:null;
+        string[]? keys=state.Awakened&&!state.OpeningActive&&!OS.GetCmdlineUserArgs().Contains("--legacy-art-overview")?new string[4]:null;
         Fill(sheet,Edge,40,112,1020,1);
         for (int i=0; i<4; i++)
         {

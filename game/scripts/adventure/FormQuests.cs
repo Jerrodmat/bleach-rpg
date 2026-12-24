@@ -21,6 +21,7 @@ public partial class Expedition
                 break;
             case 2:
                 if(release.Vollstandig)energy=Math.Min(100,energy+5);
+                if(FoldedSkyEnabled)FoldedSkyCredit(slot,distance,ref reward);
                 if(j.RecordSurveyHit(slot,air,distance,release))
                     text=$"{j.SurveyTitle}   ·   {j.SurveyCount}/2"+(j.SurveyReady?"   /   J to chart the stars":"");
                 break;

@@ -15,6 +15,7 @@ public partial class Expedition
     {
         trackedPost=null;
         outposts.Clear();
+        ResetKilnArt();
         foreach(var site in Settlement.All)
         {
             if(site.Realm!=j.Realm)continue;
@@ -50,6 +51,7 @@ public partial class Expedition
 
     void TickSettlements(float dt)
     {
+        if(KilnRequested)RefreshKilnArt(dt);
         foreach(var post in outposts)
         {
             var keeper=post.Keeper;
@@ -84,7 +86,7 @@ public partial class Expedition
         return null;
     }
 
-    string SettlementPrompt()=>NearbyPost() is {} post?"E Speak with "+post.Site.Keeper:"";
+    string SettlementPrompt()=>NearbyPost() is {} post?"E Speak with "+post.Site.Keeper:KilnPrompt();
 
     string SettlementHint()
     {
@@ -103,6 +105,7 @@ public partial class Expedition
             "Every road welcomes every origin. Help a keeper to reopen their outpost. Any open post can refill your single supply for free. Restored posts unlock their own recipes; choose one at a keeper. It activates in combat at half HP.\n\n"+
             pack+"\n\n"+string.Join("\n",Settlement.All.Select(s=>
                 $"{(j.Settled(s.Origin)?"◆":"◇")}   {s.Name}   ·   {Journey.RouteName(s.Origin)}   /   {Journey.RealmLabel(s.Realm)}   ·   {s.Road}")));
+        ReedDistrictLead(list);
         foreach(var post in outposts)
         {
             var site=post.Site;
@@ -114,13 +117,14 @@ public partial class Expedition
                 Close();
             });
         }
+        OfferKilnPin(list);
         Button(list,"Back to district",OpenDistrict);
         Button(list,"Return to the field",Close);
     }
 
     void TalkSettlement()
     {
-        if(NearbyPost() is not {} post)return;
+        if(NearbyPost() is not {} post){ReadKilnGate();return;}
         if(trackedPost==post.Site)trackedPost=null;
         ShowKeeper(post,false);
     }
@@ -138,6 +142,7 @@ public partial class Expedition
             "\nOne supply activates at half HP in combat. Restored keepers offer their recipes. Choosing another replaces, never stacks, your packed item.";
         var list=Menu(site.Name+"   /   "+site.Keeper,
             Journey.RouteName(site.Origin)+" settlement   ·   "+site.Road+" road\n\n"+note);
+        if(open&&site.Origin==1)OfferReedDrum(list,post);
         if(j.Awakened&&!open)
         {
             for(int i=0;i<site.Answers.Length;i++)
@@ -156,6 +161,7 @@ public partial class Expedition
         }
         else if(open)
         {
+            OfferKiln(list,post);
             if(!j.SupplyPacked)
                 Button(list,"Pack a supply",()=>{
                     Close();

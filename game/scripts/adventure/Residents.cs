@@ -53,6 +53,7 @@ public partial class Expedition
             actor.Tag.Modulate=new Color("a2ebce");
             actor.Root.ResetPhysicsInterpolation();
             walkers.Add(new(person,actor));
+            if(road==0)RefreshBorrowedSecondBadge();
         }
         BuildReturnRoutesRuiBoard();
     }
@@ -158,6 +159,7 @@ public partial class Expedition
         OfferNameResident(list,road);
         OfferReturnRoutesResident(list,road);
         OfferArrowResident(list,road);
+        OfferBorrowedSecond(list,road);
         Button(list,j.HeardResident(road)?"Hear the story again":"Listen to "+person.Name,()=>{
             string result=j.HearResident(road);
             if(result.Length>0)Progress(result);

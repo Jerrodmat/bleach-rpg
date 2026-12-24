@@ -46,6 +46,7 @@ public partial class Expedition
     {
         stepOrigin = body.Position;
         if(!duel)PreparePursuit();
+        if(!duel)TakeStingChase();
         var target = focus == null ? Vector3.Zero : Flat(focus.A.Pos - stepOrigin);
         stepYaw = Form != 0 && target.Length() >= .75f ? Facing(target) : yaw;
         footwork.Begin(Form, duel, MovementInput(), target.Length(), TravelStep ? j.Mobility.StepRange : 0);

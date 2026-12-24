@@ -97,7 +97,7 @@ public partial class HotbarPairGuideCheck : Node
             int[] initial=j.EquippedSkills();
             Open();await Frames();
             Need(initial.SequenceEqual(j.EquippedSkills())&&saves==0,"preview cannot equip");
-            if(!OS.GetCmdlineUserArgs().Contains("hotbar-pair-guide"))
+            if(OS.GetCmdlineUserArgs().Contains("--legacy-hotbar-pair-guide"))
             {
                 Need(book.FindChild("HotbarPair",true,false)==null&&Find<Label>("SelectedSkillHint").Visible&&
                     Find<Label>("SelectedSkillHint").Text=="Dog Ear → Rewrite within 5 s\n"+j.ActiveSchool!.Combo,"v123 default");

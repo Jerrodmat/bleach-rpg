@@ -1,0 +1,544 @@
+{
+  "boots": {
+    "boot-combined": [
+      "--warden-four-gates",
+      "watch-lantern",
+      "--field-nameplate-clarity",
+      "--karakura-broadcast-streetfront",
+      "--karakura-world01-block",
+      "hymn-refrain",
+      "--toll-countercurrent",
+      "--twin-rivers-draw",
+      "--dune-pack",
+      "mirror-relay",
+      "oath-roles",
+      "backward-arrow",
+      "hueco-aquifer",
+      "art-mastery-overview",
+      "first-hunt-recovery",
+      "flood-shark-reveal",
+      "travel-look-ahead",
+      "--karakura-road-filtering",
+      "defense-readout",
+      "--protect-aerial-counter",
+      "return-routes",
+      "--magistrate-writ-route",
+      "hotbar-pair-guide",
+      "mastered-rivals",
+      "borrowed-second",
+      "--quincy-crossfire",
+      "--escorpion-sting-chase",
+      "folded-sky",
+      "tavi-kiln",
+      "reed-drum"
+    ],
+    "boot-default": [],
+    "boot-legacy": [
+      "--legacy-first-hunt-cues",
+      "--legacy-art-overview",
+      "--legacy-hotbar-pair-guide",
+      "--legacy-opening-camera-menu"
+    ]
+  },
+  "destination_to_source": {
+    "game/hotbar_pair_guide_check.tscn": "tests/SchoolArena/hotbar_pair_guide_check.tscn",
+    "game/scenes/main/art_overview_check.tscn": "tests/SchoolArena/art_overview_check.tscn",
+    "game/scenes/main/borrowed_second_check.tscn": "tests/SchoolArena/borrowed_second_check.tscn",
+    "game/scenes/main/escorpion_sting_check.tscn": "tests/SchoolArena/escorpion_sting_check.tscn",
+    "game/scenes/main/first_hunt_recovery_check.tscn": "tests/SchoolArena/first_hunt_recovery_check.tscn",
+    "game/scenes/main/folded_sky_check.tscn": "tests/SchoolArena/folded_sky_check.tscn",
+    "game/scenes/main/kiln_check.tscn": "tests/SchoolArena/kiln_check.tscn",
+    "game/scenes/main/quincy_crossfire_check.tscn": "tests/SchoolArena/quincy_crossfire_check.tscn",
+    "game/scenes/main/reed_drum_check.tscn": "tests/SchoolArena/reed_drum_check.tscn",
+    "game/scripts/adventure/ArtOverviewCheck.cs": "tests/SchoolArena/ArtOverviewCheck.cs",
+    "game/scripts/adventure/BorrowedSecondCheck.cs": "tests/SchoolArena/BorrowedSecondCheck.cs",
+    "game/scripts/adventure/EscorpionStingCheck.cs": "tests/SchoolArena/EscorpionStingCheck.cs",
+    "game/scripts/adventure/FirstHuntRecoveryCheck.cs": "tests/SchoolArena/FirstHuntRecoveryCheck.cs",
+    "game/scripts/adventure/FoldedSkyCheck.cs": "tests/SchoolArena/FoldedSkyCheck.cs",
+    "game/scripts/adventure/HotbarPairGuideCheck.cs": "tests/SchoolArena/HotbarPairGuideCheck.cs",
+    "game/scripts/adventure/KilnCheck.cs": "tests/SchoolArena/KilnCheck.cs",
+    "game/scripts/adventure/QuincyCrossfireCheck.cs": "tests/SchoolArena/QuincyCrossfireCheck.cs",
+    "game/scripts/adventure/ReedDrumCheck.cs": "tests/SchoolArena/ReedDrumCheck.cs"
+  },
+  "rows": [
+    [
+      "crossfire-off",
+      "quincy-crossfire-test",
+      "quincy_crossfire_check",
+      [],
+      [
+        "COMBAT-12 reference damage=",
+        "COMBAT-12 left intercept SP=10",
+        "COMBAT-12 X intercept SP=15",
+        "COMBAT-12 short SP no shot",
+        "COMBAT-12 cooldown no shot",
+        "COMBAT-12 buffered paid candidate=False",
+        "COMBAT-12 COMPLETE candidate=False cases=18"
+      ]
+    ],
+    [
+      "crossfire-on",
+      "quincy-crossfire-test",
+      "quincy_crossfire_check",
+      [
+        "--quincy-crossfire"
+      ],
+      [
+        "COMBAT-12 reference damage=",
+        "COMBAT-12 left paid damage=",
+        "COMBAT-12 right paid damage=",
+        "COMBAT-12 left release loss=0",
+        "COMBAT-12 reentry release loss=17",
+        "COMBAT-12 rebind paid damage=",
+        "COMBAT-12 step only no shot",
+        "COMBAT-12 sidestep intercept SP=10",
+        "COMBAT-12 late intercept SP=10",
+        "COMBAT-12 neutral intercept SP=10",
+        "COMBAT-12 X intercept SP=15",
+        "COMBAT-12 party intercept SP=10",
+        "COMBAT-12 short SP no shot",
+        "COMBAT-12 cooldown no shot",
+        "COMBAT-12 Bala intercept SP=10",
+        "COMBAT-12 lost lock intercept SP=10",
+        "COMBAT-12 wall intercept SP=10",
+        "COMBAT-12 wrong form intercept SP=10",
+        "COMBAT-12 buffered paid candidate=True",
+        "COMBAT-12 COMPLETE candidate=True cases=18"
+      ]
+    ],
+    [
+      "sting-off",
+      "escorpion-sting-test",
+      "escorpion_sting_check",
+      [],
+      [
+        "COMBAT-13 cut landed=False",
+        "COMBAT-13 stock-near landed=True",
+        "COMBAT-13 COMPLETE candidate=False cases=18"
+      ]
+    ],
+    [
+      "sting-on",
+      "escorpion-sting-test",
+      "escorpion_sting_check",
+      [
+        "--escorpion-sting-chase"
+      ],
+      [
+        "COMBAT-13 cut landed=True",
+        "COMBAT-13 master landed=True",
+        "COMBAT-13 segunda landed=True",
+        "COMBAT-13 evaded landed=False",
+        "COMBAT-13 COMPLETE candidate=True cases=18"
+      ]
+    ],
+    [
+      "borrowed-off",
+      "borrowed-second-test",
+      "borrowed_second_check",
+      [],
+      [
+        "BORROWED SECOND REWIND ",
+        "BORROWED SECOND DEFAULT OFF PASS"
+      ]
+    ],
+    [
+      "borrowed-on",
+      "borrowed-second-test",
+      "borrowed_second_check",
+      [
+        "borrowed-second"
+      ],
+      [
+        "BORROWED SECOND REWIND ",
+        "BORROWED SECOND PASS receipt=Recognized coins="
+      ]
+    ],
+    [
+      "borrowed-unmastered",
+      "borrowed-second-test",
+      "borrowed_second_check",
+      [
+        "borrowed-second",
+        "--unmastered"
+      ],
+      [
+        "BORROWED SECOND UNMASTERED PASS"
+      ]
+    ],
+    [
+      "rpg11-off",
+      "folded-sky-test",
+      "folded_sky_check",
+      [],
+      [
+        "FOLDED SKY DEFAULT OFF PASS"
+      ]
+    ],
+    [
+      "rpg11-horizon",
+      "folded-sky-test",
+      "folded_sky_check",
+      [
+        "folded-sky"
+      ],
+      [
+        "FOLDED SKY PASS Horizon",
+        "saved after opt-out"
+      ]
+    ],
+    [
+      "rpg11-tithe",
+      "folded-sky-test",
+      "folded_sky_check",
+      [
+        "folded-sky",
+        "sky-tithe-qa"
+      ],
+      [
+        "FOLDED SKY PASS Tithe",
+        "saved after opt-out"
+      ]
+    ],
+    [
+      "rpg12-off",
+      "kiln-test",
+      "kiln_check",
+      [],
+      [
+        "KILN OFF PASS"
+      ]
+    ],
+    [
+      "rpg12-homes",
+      "kiln-test",
+      "kiln_check",
+      [
+        "tavi-kiln"
+      ],
+      [
+        "KILN BRANCH PASS \u00b7 Workshop",
+        "KILN BRANCH PASS \u00b7 Beacon",
+        "KILN PASS"
+      ]
+    ],
+    [
+      "rpg13-off",
+      "reed-drum-test",
+      "reed_drum_check",
+      [],
+      [
+        "RPG13 PASS enabled=False full=False stop=False walk=False",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "rpg13-reeds",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum"
+      ],
+      [
+        "RPG13 PASS enabled=True full=False stop=False walk=False",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "rpg13-full",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "--full"
+      ],
+      [
+        "RPG13 PASS enabled=True full=True stop=False walk=False",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "rpg13-known",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "--known"
+      ],
+      [
+        "RPG13 KNOWN PASS"
+      ]
+    ],
+    [
+      "rpg13-exit",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "--stop"
+      ],
+      [
+        "RPG13 PASS enabled=True full=False stop=True walk=False",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "rpg13-walk",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "--walk"
+      ],
+      [
+        "RPG13 PASS enabled=True full=False stop=False walk=True",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "default-hunt-academy-on",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [],
+      [
+        "OPENING CAMERA PASS route=1 accessible=True",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT OBSTRUCTION Path blocked",
+        "FIRST HUNT RECOVERY PASS enabled=True route=1 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-academy-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "first-hunt-recovery",
+        "--legacy-first-hunt-cues"
+      ],
+      [
+        "OPENING CAMERA PASS route=1 accessible=True",
+        "FIRST HUNT RANGE ",
+        "FIRST HUNT OBSTRUCTION Aim at an enemy in range",
+        "FIRST HUNT RECOVERY PASS enabled=False route=1 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-quincy-on",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--quincy-origin"
+      ],
+      [
+        "OPENING CAMERA PASS route=2 accessible=True",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT OBSTRUCTION Path blocked",
+        "FIRST HUNT RECOVERY PASS enabled=True route=2 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-quincy-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--quincy-origin",
+        "first-hunt-recovery",
+        "--legacy-first-hunt-cues"
+      ],
+      [
+        "OPENING CAMERA PASS route=2 accessible=True",
+        "FIRST HUNT RANGE ",
+        "FIRST HUNT OBSTRUCTION Aim at an enemy in range",
+        "FIRST HUNT RECOVERY PASS enabled=False route=2 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-hollow-on",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--hollow-origin"
+      ],
+      [
+        "OPENING CAMERA PASS route=3 accessible=True",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT OBSTRUCTION Path blocked",
+        "FIRST HUNT RECOVERY PASS enabled=True route=3 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-hollow-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--hollow-origin",
+        "first-hunt-recovery",
+        "--legacy-first-hunt-cues"
+      ],
+      [
+        "OPENING CAMERA PASS route=3 accessible=True",
+        "FIRST HUNT RANGE ",
+        "FIRST HUNT OBSTRUCTION Aim at an enemy in range",
+        "FIRST HUNT RECOVERY PASS enabled=False route=3 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-fullbringer-on",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--fullbringer-origin"
+      ],
+      [
+        "OPENING CAMERA PASS route=4 accessible=True",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT OBSTRUCTION Path blocked",
+        "FIRST HUNT RECOVERY PASS enabled=True route=4 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-fullbringer-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--fullbringer-origin",
+        "first-hunt-recovery",
+        "--legacy-first-hunt-cues"
+      ],
+      [
+        "OPENING CAMERA PASS route=4 accessible=True",
+        "FIRST HUNT RANGE ",
+        "FIRST HUNT OBSTRUCTION Aim at an enemy in range",
+        "FIRST HUNT RECOVERY PASS enabled=False route=4 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-arrancar-on",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--arrancar-origin"
+      ],
+      [
+        "OPENING CAMERA PASS route=5 accessible=True",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT OBSTRUCTION Path blocked",
+        "FIRST HUNT RECOVERY PASS enabled=True route=5 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-hunt-arrancar-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--arrancar-origin",
+        "first-hunt-recovery",
+        "--legacy-first-hunt-cues"
+      ],
+      [
+        "OPENING CAMERA PASS route=5 accessible=True",
+        "FIRST HUNT RANGE ",
+        "FIRST HUNT OBSTRUCTION Aim at an enemy in range",
+        "FIRST HUNT RECOVERY PASS enabled=False route=5 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "opening-camera-rollback",
+      "first-hunt-recovery-test",
+      "first_hunt_recovery_check",
+      [
+        "--legacy-opening-camera-menu"
+      ],
+      [
+        "OPENING CAMERA PASS route=1 accessible=False",
+        "FIRST HUNT RANGE Out of reach",
+        "FIRST HUNT RECOVERY PASS enabled=True route=1 hp=",
+        " next=Echo coins="
+      ]
+    ],
+    [
+      "default-art-overview",
+      "art-overview-test",
+      "art_overview_check",
+      [],
+      [
+        "ART OVERVIEW LAYOUT 1280x720",
+        "ART OVERVIEW LAYOUT 820x620",
+        "ART OVERVIEW PASS \u00b7 live fifth hit, key 0, lock, restore, cooldown, archive, two layouts"
+      ]
+    ],
+    [
+      "legacy-art-overview",
+      "art-overview-test",
+      "art_overview_check",
+      [
+        "art-mastery-overview",
+        "--legacy-art-overview"
+      ],
+      [
+        "ART OVERVIEW OFF PASS"
+      ]
+    ],
+    [
+      "default-hotbar-pair",
+      "hotbar-pair-test",
+      "@hotbar_pair_guide_check",
+      [],
+      [
+        "RENDER05 HOTBAR PAIR ON PASS"
+      ]
+    ],
+    [
+      "legacy-hotbar-pair",
+      "hotbar-pair-test",
+      "@hotbar_pair_guide_check",
+      [
+        "hotbar-pair-guide",
+        "--legacy-hotbar-pair-guide"
+      ],
+      [
+        "RENDER05 HOTBAR PAIR OFF PASS"
+      ]
+    ],
+    [
+      "cross-reed-default",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "borrowed-second"
+      ],
+      [
+        "RPG13 PASS enabled=True full=False stop=False walk=False",
+        "native hotbar wave"
+      ]
+    ],
+    [
+      "cross-reed-legacy",
+      "reed-drum-test",
+      "reed_drum_check",
+      [
+        "reed-drum",
+        "borrowed-second",
+        "--legacy-first-hunt-cues",
+        "--legacy-art-overview",
+        "--legacy-hotbar-pair-guide",
+        "--legacy-opening-camera-menu"
+      ],
+      [
+        "RPG13 PASS enabled=True full=False stop=False walk=False",
+        "native hotbar wave"
+      ]
+    ]
+  ]
+}

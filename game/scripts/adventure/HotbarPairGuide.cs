@@ -6,7 +6,7 @@ namespace Adventure;
 
 internal static class HotbarPairGuide
 {
-    internal static readonly bool Enabled=OS.GetCmdlineUserArgs().Contains("hotbar-pair-guide");
+    internal static readonly bool Enabled=!OS.GetCmdlineUserArgs().Contains("--legacy-hotbar-pair-guide");
 }
 
 internal sealed partial class SkillBook

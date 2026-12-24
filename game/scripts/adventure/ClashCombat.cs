@@ -90,8 +90,10 @@ public partial class Expedition
                 }
                 foreach(int slot in new[]{1,4})
                     if(FieldCastCoreReady(caster,slot))
-                        choices.Add(Journey.KeyLabel(Array.IndexOf(hud.SkillIds,slot))+$" intercept · {slot*10} SP");
-                string defense=caster.HadoWarning!=null?"Sidestep or Shift dodge":"Shift to dodge";
+                        choices.Add(Journey.KeyLabel(Array.IndexOf(hud.SkillIds,slot))+
+                            (slot==1 && QuincyCrossfireReady(caster) ? " crossfire · 10 SP" : $" intercept · {slot*10} SP"));
+                string defense=OfferQuincyOrbit(caster) ? "Sidestep or A/D + Shift for crossfire" :
+                    caster.HadoWarning!=null?"Sidestep or Shift dodge":"Shift to dodge";
                 hud.CombatHint=IncomingName(caster)+"   ·   "+
                     (choices.Count>0?string.Join(" / ",choices)+" · ":"")+defense;
                 return;

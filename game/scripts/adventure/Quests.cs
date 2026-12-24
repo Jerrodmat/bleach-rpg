@@ -330,6 +330,13 @@ public partial class Expedition
             "Tap X as the marker enters each gold band. Shift + X strengthens a melee beat. Hold Shift to feed spirit into a beam. Esc concedes the clash. Wait seven seconds before challenging again.");
         Button(list,"Back",Journal);
     }
+    // Same stored preference and same existing toggle, reachable before the
+    // opening has granted other menus. Legacy rollback retains old placement.
+    void AddCameraMovementOption(VBoxContainer list){
+        Button(list,cinematic?"Camera movement    /    Cinematic":"Camera movement    /    Reduced",()=>{
+            cinematic=!cinematic;ClearCamera();SavePreferences();MainMenu();
+        });
+    }
     void MainMenu(){
         var list=Menu(wardrobe.Name,(j.OpeningActive?j.OpeningPlace:j.RealmName)+"   /   "+j.Race+"   /   Level "+j.Level);
         Button(list,"Resume",Close);
@@ -353,7 +360,10 @@ public partial class Expedition
             if(!Online)Button(list,"Load or create character",OpenJourneys);
             Button(list,"Save and quit",SaveAndQuit);
         }
-        if(j.OpeningActive)return;
+        if(j.OpeningActive){
+            if(!OS.GetCmdlineUserArgs().Contains("--legacy-opening-camera-menu"))AddCameraMovementOption(list);
+            return;
+        }
         Button(list,"Journal",Journal);
         if(!duel)Button(list,j.RealmName+" map   ·   Z",OpenTownMap);
         if(!duel&&!j.IsTestRun)Button(list,Online?"Party   ·   O":"Online co-op   ·   O",OpenOnline);
@@ -370,9 +380,7 @@ public partial class Expedition
             Button(list,"Kendo   ·   K    /    "+Kendo.Styles[swordStyle].Name,OpenKendo);
             Button(list,"Character creation   ·   C",OpenStudio);
         }
-        Button(list,cinematic?"Camera movement    /    Cinematic":"Camera movement    /    Reduced",()=>{
-            cinematic=!cinematic;ClearCamera();SavePreferences();MainMenu();
-        });
+        AddCameraMovementOption(list);
         if(duel)Button(list,"Quit game",()=>GetTree().Quit());
     }
     void Close(){

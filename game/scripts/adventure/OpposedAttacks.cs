@@ -22,6 +22,7 @@ public partial class Expedition
         f.CastUntil=0;
         f.RivalGroundCastAuthorized=false;
         f.OrdinaryCastAudioOwned=false;
+        if (f.Crossfire != CrossfireBeat.None) f.ForgetCrossfire();
         f.HadoWarning?.QueueFree();
         f.HadoWarning=null;
     }
@@ -171,6 +172,7 @@ public partial class Expedition
             ((ShaderMaterial)foe.HadoWarning!.MaterialOverride).SetShaderParameter("progress",
                 Mathf.Clamp(1-(foe.CastUntil-time)/1.55f,0,1));
             foe.A.Tag.Text=$"{IncomingName(foe)}   {Mathf.Max(0,foe.CastUntil-time):0.0} · {(InHado(foe,body.Position)?"SIDESTEP":"SAFE")}";
+            ObserveQuincyCrossfire(foe);
         }
         else foe.A.Tag.Text=$"{IncomingName(foe)}   {Mathf.Max(0,foe.CastUntil-time):0.0}";
         if(time<foe.CastUntil)return true;

@@ -109,6 +109,7 @@ public partial class Expedition
             if(Form==3 && !j.HollowEvolutionComplete)Button(main,"Evolution   ·   M   /   "+j.HollowQuestName,OpenMastery);
             AddPlatformJournal(main);
             AddEchoJournal(main);
+            AddBorrowedSecondJournal(main);
             if(!chapterReady)Button(main,"Story & chapter history",OpenStory);
             AddLocalStory(main);
             if(j.Cleared==3)Button(main,$"Contracts   ·   Lv {j.ContractTier}   /   F2",OpenContracts);

@@ -202,6 +202,7 @@ public partial class Expedition
             EndExchange(true);
         }
         if(!SpendStep())return;
+        BeginQuincyCrossfire();
         if(duel){player.CancelStrike();flow.Cancel();duelStepUntil=0;if(duelHits[0]?.Slot==0)duelHits[0]=null;return;}
         CancelBasic();
         foreach(var foe in foes){

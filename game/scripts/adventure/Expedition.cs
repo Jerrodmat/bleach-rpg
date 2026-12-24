@@ -583,7 +583,7 @@ public partial class Expedition : Node3D
         recovery=.18f;
         if(target==null){AbilityEffect(slot,body.Position,body.Position,range);return;}
         if(!Online&&(slot==1||beam)&&time>=clashReady&&
-            (target.CastUntil>time||ChoirCeroContest(target))){
+            (target.CastUntil>time||ChoirCeroContest(target))&&!TakeQuincyCrossfire(target,slot)){
             BeginContest(target,slot,false);
             return;
         }
@@ -716,6 +716,8 @@ public partial class Expedition : Node3D
             if(dealt>0&&f==target&&techniqueId==12)FormationContact(f,techniqueId,dealt,school);
             if(dealt>0&&f==target&&(techniqueId is 7 or 8 or 10)&&f!=practice&&f!=bladeShadow&&!Friendly(f))
                 ConfirmedCompanionBond(techniqueId,distance);
+            if (!Guest && !extra && slot==1 && f==target && dealt>0 && f.Crossfire==CrossfireBeat.Firing)
+                ConfirmQuincyCrossfire(f);
             if(!Guest && !extra && slot==0 && f==target && dealt>0)
             {
                 IndigoContact(f,flow.Countering,flow.Aerial);
@@ -741,6 +743,7 @@ public partial class Expedition : Node3D
                     DojoTrialContact(f,slot,extra,techniqueId,schoolBonus);
             }
             else f.Hp-=dealt;
+            if(!extra&&slot==1&&f==target&&dealt>0&&Form==5&&range==20&&cooldown[0]>0)OfferStingChase(f);
             if(f==target&&techniqueId==11){RecordKyokaSight(f,dealt);RecordAntithesisSight(f,dealt);}
             if(f.Hp<=0 && f.RimeFreezeMesh!=null)f.ClearRimeFreeze();
             // The host reports actual damage after scaling and phase transitions.
@@ -782,7 +785,8 @@ public partial class Expedition : Node3D
                 !flow.Aerial&&!flow.Countering&&(flow.Step is 1 or 2),
                 actualPaidCore:paidCoreCast&&!extra&&slot>0&&dealt>0&&f==target);
             if(!extra)StrikeEffect(f,target,slot);
-            if(!extra&&f==target)FullbringContact(f,slot,linked);
+            if(!extra&&f==target)FullbringContact(f,slot,linked,
+                dealt>0&&localBasicContact is {Step:3,Counter:false}&&flow.Confirmed&&!flow.Aerial);
             if(!f.IsRaid&&(!Online||f.Hp>0))ObserveHollow(f,slot);
             if(Guest)continue;
             if(f.IsRaid){RaidHit(f);continue;}
@@ -860,6 +864,8 @@ public partial class Expedition : Node3D
                 Notify("Getsuga Jūjishō · Twin pair · +15 SP, step ready");
             }
         }
+        if (!Online && !extra && slot==1 && target.Crossfire == CrossfireBeat.Firing)
+            target.ForgetCrossfire();
         // A collectible uses the move ID and release variant in place of core slot and combo step.
         if(reports is {Count:>0})RpcId(1,nameof(RequestPartyStrike),j.Realm,extra?techniqueId:slot,target.WorldId,
             extra?j.TechniqueVariant(techniqueId,release.Segunda):flow.Step,flow.Aerial,flow.Countering,Released,reports.ToArray(),linked,contractSerial);

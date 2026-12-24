@@ -49,6 +49,7 @@ public partial class Expedition
     void BuildRoosts()
     {
         ResetRoostLead();
+        ResetReedDrum();
         follower=null; // Previous world and its local companion retire together.
         for(int slot=0;slot<2;slot++){
             int index=2*j.Realm+slot;
@@ -92,6 +93,7 @@ public partial class Expedition
 
     string RoostPrompt()
     {
+        if(ReedHere)return ReedPrompt();
         if(NearbyRoost() is >=0 and var index)return "E Learn "+j.TechniqueName(5+index);
         if(RoostLeadPrompt() is {Length:>0} lead)return lead;
         return CompanionBondRoost()>=0?"E Companion bond · "+CompanionName(j.Companion):"";
@@ -100,6 +102,8 @@ public partial class Expedition
     bool InteractRoost()
     {
         int index=NearbyRoost();
+        bool studying=ReedHere;
+        if(studying&&HandleReedDrum(index))return true;
         if(index<0)return StartRoostLead()||TryOpenCompanionBond();
         bool first=!j.HasCompanion(j.Realm+1);
         if(!j.DiscoverRoost(index))return false;
@@ -115,11 +119,13 @@ public partial class Expedition
         Notify($"Learned {j.TechniqueName(5+index)}  [{j.KeyForArt(5+index)}]"+
             (first?"  ·  "+CompanionName(j.Companion)+" joined you":""));
         SaveJourney();
+        if(studying&&index==ReedDrumStudy.Roost)ReedDrumLearned();
         return true;
     }
 
     void TickRoosts(float dt)
     {
+        TickReedDrum(dt);
         for(int slot=0;slot<2;slot++){
             var spirit=roosts[slot].Bird;
             if(!spirit.Root.Visible||body.Position.DistanceSquaredTo(RoostSites[2*j.Realm+slot])>3600)continue;

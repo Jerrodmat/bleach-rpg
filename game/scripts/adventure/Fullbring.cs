@@ -44,7 +44,7 @@ public partial class Expedition
         Button(list,"Return",Close);
     }
 
-    void FullbringContact(Foe victim,int slot,bool linked)
+    void FullbringContact(Foe victim,int slot,bool linked,bool confirmedGroundFinisher)
     {
         if (duel || hud.ArtRoute != 4 || Form != 4 || victim == practice) return;
         int before = j.Attunement(j.Treasure);
@@ -62,8 +62,16 @@ public partial class Expedition
             Pulse(victim.A.Pos,1.2f,new Color("f5c278"));
         }
         if (effect.Rewind > 0)
+        {
+            int shortened=0;
             for (int i=0;i<cooldown.Length;i++)
+            {
+                float previous=cooldown[i];
                 cooldown[i] = Mathf.Max(0,cooldown[i]-effect.Rewind);
+                if(previous-cooldown[i]>.01f)shortened++;
+            }
+            WitnessBorrowedSecond(victim,confirmedGroundFinisher,slot,effect.Rewind,shortened);
+        }
         if (effect.Spirit > 0)
         {
             dash = 0;

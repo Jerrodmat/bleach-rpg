@@ -80,7 +80,7 @@ public partial class Expedition
             Need(panel is ArtsBook&&Find<Label>("ArtMasteryBinding").Text=="Not on hotbar   /   Rank 1 next",
                 "original suggested detail on entry");
             await Press(Key.C);
-            if(!OS.GetCmdlineUserArgs().Contains("art-mastery-overview"))
+            if(OS.GetCmdlineUserArgs().Contains("--legacy-art-overview"))
             {
                 Need(panel is ArtsBook&&!panel!.FindChildren("ArtCompare*","",true,false).Any()&&
                     Find<Label>("ArtMasteryKey2").Text.StartsWith("UNBOUND")&&unbound.SequenceEqual(File.ReadAllBytes(slot)),

@@ -32,6 +32,7 @@ public partial class Expedition
             Button(survey,j.SurveyActive?"Review Iori’s survey":"View Iori’s survey   /   J",QuincyQuest);
             survey.GetChild<Button>(-1).Name="SchriftSurveyButton";
         }
+        if(FoldedSkyEnabled)OfferFoldedSky(list);
         var grid=LedgerColumns(list,surface);grid.Name="SchriftGrid";
         foreach(var letter in new[]{Schrift.Anchor,Schrift.Horizon,Schrift.Tithe,Schrift.Echo})
         {
