@@ -75,6 +75,7 @@ public partial class Expedition
             if(hit)Hurt(damage,f);
             f.Delay=rest;
             f.MawRecovering=Mathf.IsEqualApprox(before,life)&&body.Position.IsEqualApprox(playerBefore)&&Engaged(f);
+            MawChoiceImpact(f,move,hit);
             a.Tag.Text=f.MawRecovering?"OPEN · STEP IN":FoeName(f);
             a.Pose(time,dt,false);
             return true;
@@ -101,6 +102,7 @@ public partial class Expedition
         f.Ring=false;
         f.Duration=f.Windup=MawBasinProgress.Tell;
         f.Warning=MawGround(f.MawMove,site,false);
+        MawChoiceWarning(f,f.MawMove);
         Vector3 n=Flat(body.Position-a.Pos);
         if(n.LengthSquared()>.01f)a.Root.Rotation=Vector3.Up*Facing(n);
         a.LocalMotion=Vector3.Zero;

@@ -261,5 +261,6 @@ internal sealed partial class ReleaseRegalia
         }
         Pose(rig.LeftSleeve,rig.LeftPalm,actor.Rig.LeftArmPivot,-1);
         Pose(rig.RightSleeve,rig.RightPalm,actor.Rig.RightArmPivot,1);
+        ApplyBenihimeRestructureActing(rig,k);
     }
 }

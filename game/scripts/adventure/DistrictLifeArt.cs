@@ -68,6 +68,7 @@ public partial class Expedition
         var flame=new MeshInstance3D{Position=Vector3.Up*1.15f,Mesh=new SphereMesh{Radius=.15f,Height=.5f,Material=Glow(tint)}};
         rescueLight.AddChild(flame);
         BuildTransmissionCache();
+        BuildMawChoice();
         rescueLight.AddChild(new CpuParticles3D{Position=Vector3.Up*.85f,Amount=36,Lifetime=2.1f,
             EmissionShape=CpuParticles3D.EmissionShapeEnum.Sphere,EmissionSphereRadius=.36f,
             Direction=Vector3.Up,Gravity=Vector3.Up*.16f,Spread=35,InitialVelocityMin=.2f,InitialVelocityMax=.8f,
@@ -80,6 +81,7 @@ public partial class Expedition
         TickTravelers(dt);
         TickOrreryCalibration(dt);
         TickTransmission(dt);
+        RefreshMawRemembrance();
         void Tend(Actor person,FieldSite place,float phase,float aisle=0)
         {
             var home=Center(place)+Vector3.Back*aisle;

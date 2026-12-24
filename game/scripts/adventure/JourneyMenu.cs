@@ -172,6 +172,11 @@ public partial class Expedition
                 Button(exploration,"Last transmission · "+(j.LastTransmission==TransmissionStage.Offered?"Mio":LastTransmissionBook.Open(j.LastTransmission)?"Supply cache":"Track next step"),TrackTransmission);
                 exploration.GetChild<Button>(-1).Name="JourneyLastTransmission";
             }
+            if(MawChoiceLocal)
+            {
+                Button(exploration,"Scout's two fears · "+(j.MawRemembrance!=MawChoice.None?"Remember at Moonwell":"Track next step"),TrackMawChoice);
+                exploration.GetChild<Button>(-1).Name="JourneyMawChoice";
+            }
             Button(exploration,"Realm map   /   Z",OpenTownMap);
         }
         Button(list,"Resume   ·   J",Close);

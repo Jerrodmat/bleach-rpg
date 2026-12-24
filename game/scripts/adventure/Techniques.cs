@@ -341,7 +341,10 @@ public partial class Expedition
         }
         // An accepted wound exchange already allocated exactly this
         // effective recovery at the real primary contact. Never heal twice.
+        float beforeArtHeal=life;
         if(antithesis?.Budget.Applied!=true)life=Mathf.Min(MaxLife,life+art.Heal);
+        if(life>beforeArtHeal&&BenihimeRestructureActingActive(id,school))
+            player.RegaliaFx?.CueBenihimeRestructureHeal(life-beforeArtHeal);
         energy=Mathf.Min(100,energy+art.Spirit);
         ward=Mathf.Max(ward,art.Ward);
         // Only at the real live opener's ward assignment (practice and failed

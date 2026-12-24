@@ -50,6 +50,7 @@ public partial class Expedition : Node3D
         CompanionBondBook.Enabled=OS.GetCmdlineUserArgs().Contains("companion-bonds");
         LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
         MasteredRivalBook.Enabled=OS.GetCmdlineUserArgs().Contains("mastered-rivals");
+        MawChoiceBook.Enabled=OS.GetCmdlineUserArgs().Contains("maw-choices");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -679,6 +680,8 @@ public partial class Expedition : Node3D
                 eastContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f));
                 orchidContacts?.Add((f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
                 if(f!=bladeShadow)rimeContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f));
+                if(f==target&&f!=bladeShadow&&BenihimeRestructureActingActive(techniqueId,school))
+                    player.RegaliaFx?.CueBenihimeRestructureHit(f.A.Pos+Vector3.Up*(f.Heavyweight?2.1f:1.36f));
                 if(f!=bladeShadow)wolfContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
             }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
@@ -765,7 +768,7 @@ public partial class Expedition : Node3D
                 reward=j.Opening==OpeningStep.Ambush ? j.FinishAmbush(drain!) : j.SoloKillReward();
                 continue;
             }
-            if(f.FieldGuard)CheckCalm();
+            if(f.FieldGuard){CheckCalm();MawChoiceDeath(f);}
             if(FactionKill(f,slot,ref reward))continue;
             if(f.Boss){
                 f.ClearArt();
@@ -1026,7 +1029,7 @@ public partial class Expedition : Node3D
         UpdateFocusLockMark();
         hud.Race=Form==3&&!duel?j.HollowTitle:j.Race;hud.Level=j.Level;
         hud.Zone=duel?j.RealmName:DistrictLabel(body.Position);
-        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();TransmissionHud();}
+        if(!j.OpeningActive&&!inDojo){FieldHud();QuietRoadFieldHud();SkylineRelayFieldHud();RoostLeadFieldHud();TransmissionHud();MawChoiceHud();}
         hud.MasteryLabel=duel||!j.Awakened?"":MasteryName;
         hud.PressureHint=j.OpeningActive?"":ReiatsuHint();
         hud.ReleaseLabel=duel||!j.ReleaseUnlocked?"":Released && player.RegaliaFx is {} fx

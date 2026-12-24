@@ -136,6 +136,7 @@ internal sealed partial class ReleaseRegalia
         ClearAlmightyEyes();
         ClearRoyalMantle();
         benihime=null;
+        ClearBenihimeRestructureActing();
         ClearShinsoCue();
         RestoreRimeStature();
         rimeFlowers.Clear();
@@ -151,6 +152,7 @@ internal sealed partial class ReleaseRegalia
     {
         if(ending)return;
         ending=true;
+        ClearBenihimeRestructureActing();
         ClearDemiAnatomy();
         RestoreRimeStature();
         elapsed=0;
