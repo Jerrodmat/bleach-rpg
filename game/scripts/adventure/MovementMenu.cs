@@ -10,7 +10,7 @@ public partial class Expedition
         if (duel) return;
         Close();
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        var menu = new MovementMenu();
+        var menu = new MovementMenu { TwinAvailable = TwinAllowed };
         panel = menu;
         menus.AddChild(menu);
         bool Fighting() => RaidActive || WarActive || (practice==null && CommittedToCombat) ||
@@ -18,10 +18,12 @@ public partial class Expedition
         menu.Open(j, Fighting(), Online, Close, (draft, run) =>
         {
             // Party play can continue while the menu is open.
+            if (run==3 && !TwinAllowed) return;
             if (duel || Fighting() || (run!=0 && Online) || (run==2&&j.Realm!=0) || !j.EquipMovement(draft)) return;
             Close();
             Progress($"{j.Mobility.Title}   ·   {j.Mobility.TravelSpeed:0.#} m/s travel   ·   Chain limit {j.Mobility.Steps}");
-            if (run!=0) StartCourse(run==2);
+            if (run==3) StartTwinCurrent();
+            else if (run!=0) StartCourse(run==2);
         });
     }
 }
@@ -43,6 +45,7 @@ public partial class MovementMenu : Control
     readonly Control sheet = new() { Size = new(1160,704) };
     readonly Button[] minus = new Button[3], plus = new Button[3], styles = new Button[5];
     Button refund = null!, apply = null!, course = null!, rail = null!;
+    internal bool TwinAvailable { get; init; }
     Journey journey = null!;
     MovementBuild draft;
     bool fighting, online;
@@ -76,6 +79,12 @@ public partial class MovementMenu : Control
         course = Btn("Start course",904,534,216,Run);
         rail = Btn("Rail circuit",904,582,216,RunRail);
         rail.TooltipText="Karakura only · Same movement XP, original best time unchanged. Board and ride the real moving train before its gold gate.";
+        if (Expedition.TwinCurrentEnabled)
+        {
+            var twin = Btn("Twin current",500,628,198,()=>{ if (TwinAvailable && !course.Disabled) save(draft,3); });
+            twin.Disabled = !TwinAvailable || fighting || online || !journey.Awakened;
+            twin.TooltipText = "Equip and run solo in Karakura outside combat. Take two high and two low rings in any order. Same XP, no best time.";
+        }
         refund = Btn("Refund all",38,628,148,()=>UpdateDraft(new(0,0,0,draft.Style)));
         Btn("Esc    Cancel",714,628,174,close);
         apply = Btn("Enter    Equip",904,628,216,Confirm);
@@ -244,6 +253,10 @@ public partial class MovementMenu : Control
         string hint = !journey.Awakened ? "Complete Nao’s drills and hunt to awaken." :
             fighting ? "You can preview changes during combat. Equip after the fight." :
             "Refunds are free. Both combat builds share these choices.";
-        Text(hint,207,655,16,Muted,492);
+        if (Expedition.TwinCurrentEnabled && journey.Awakened && !fighting)
+            Text(TwinAvailable ? "2 high + 2 low · Solo circuit" : "Solo in Karakura outside combat",207,655,15,Muted,278);
+        else if (Expedition.TwinCurrentEnabled)
+            Text(fighting ? "Equip after combat" : "Finish Nao’s drills and hunt",207,655,15,Muted,278);
+        else Text(hint,207,655,16,Muted,492);
     }
 }

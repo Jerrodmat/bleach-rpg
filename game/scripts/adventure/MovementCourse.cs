@@ -51,12 +51,14 @@ public partial class Expedition
         courseGate.Position = route[checkpoint];
         Vector3 heading = checkpoint==0||RailGate ? Vector3.Back : route[checkpoint]-route[checkpoint-1];
         courseGate.Rotation = new(Mathf.Pi*.5f,Facing(heading),0);
+        if (twin != null) PositionTwinFork(twin,courseGate);
         courseGate.ResetPhysicsInterpolation();
     }
 
     void StopCourse()
     {
         if (IsInstanceValid(courseGate)) courseGate!.QueueFree();
+        twin = null;
         courseGate = null;railCircuit=false;railRide.Reset();
     }
 
@@ -64,30 +66,48 @@ public partial class Expedition
     {
         if(courseGate==null)return;
         if(Online||WarActive||RaidActive){StopCourse();return;}
+        if(twin != null && !TickTwin(twin,before,dt))return;
         if(RailGate&&!railRide.Step(RidePoint(before),RidePoint(body.Position),
             !Flying&&!AirWalking&&world.RailFloor(body),FloorMotion.Z,dt))return;
         // Sweep a point at chest height so a full-speed dash cannot skip a gate.
         var from=before+Vector3.Up;
         var to=body.Position+Vector3.Up;
         if(from==to)return;
-        var closest = Geometry3D.GetClosestPointToSegment(courseGate.Position,from,to);
-        if (closest.DistanceSquaredTo(courseGate.Position)>16) return;
+        var crossed = courseGate.Position;
+        bool fork = twin != null && TwinFork;
+        bool choice = fork && twin is { Both: true };
+        // A long downward step may sweep both disjoint rings. Test the
+        // nearer level first so the first contact always wins.
+        bool upperFirst = choice && from.Y > crossed.Y + TwinRise*.5f;
+        if (upperFirst) crossed += Vector3.Up * TwinRise;
+        if (Geometry3D.GetClosestPointToSegment(crossed,from,to).DistanceSquaredTo(crossed)>16)
+        {
+            if (!choice) return;
+            crossed = upperFirst ? courseGate.Position : courseGate.Position + Vector3.Up * TwinRise;
+            if (Geometry3D.GetClosestPointToSegment(crossed,from,to).DistanceSquaredTo(crossed)>16) return;
+        }
+        if (fork && twin != null)
+        {
+            if (crossed.Y > Course[checkpoint].Y) twin.High++;
+            else twin.Low++;
+        }
         if (checkpoint==0) startedRun=time;
         audio.Play(AnimeSfxKind.KidoChime,1+.08f*checkpoint,-7);
-        Pulse(courseGate.Position,2,SpiritTone,.26f);
+        Pulse(crossed,2,SpiritTone,.26f);
         if (++checkpoint < ActiveCourse.Length) { PositionGate(); return; }
-        bool wasRail=railCircuit;
+        bool wasRail=railCircuit, wasTwin=twin!=null;
+        if (twin!=null && (!twin.Balanced || time<=startedRun)) { StopCourse(); return; }
         StopCourse();
         float elapsed=time-startedRun;
         // The regular best record compares only the original authored course.
-        // The alternate rail path uses the same existing XP payout and clock.
-        bool best=!wasRail&&j.RecordCircuit(Mathf.RoundToInt(elapsed*1000));
+        // Each alternate path uses the same existing XP payout and clock.
+        bool best=!wasTwin&&!wasRail&&j.RecordCircuit(Mathf.RoundToInt(elapsed*1000));
         int xp=elapsed<=CourseTime?30:15;
         int prior=j.MovementScore;
         MovementReward(xp);
         SaveJourney();
         string reward=j.MovementScore>prior?$"   ·   +{j.MovementScore-prior} movement":"";
-        Notify($"{(wasRail?"Rail circuit complete":best?"Personal best":"Circuit complete")}   ·   {elapsed:0.00} s    /    {CourseTime} s"+reward);
+        Notify($"{(wasTwin?"Twin current complete":wasRail?"Rail circuit complete":best?"Personal best":"Circuit complete")}   ·   {elapsed:0.00} s    /    {CourseTime} s"+reward);
     }
 
     void CourseHud()
@@ -105,7 +125,7 @@ public partial class Expedition
         bool waiting=checkpoint==0;
         float elapsed=waiting?0:time-startedRun;
         string name=waiting?"Start ring":$"Gate {checkpoint} / {timedGates}";
-        string title=railCircuit?"Rail circuit":"Movement circuit";
+        string title=twin!=null?"Twin current":railCircuit?"Rail circuit":"Movement circuit";
         string heading=waiting?title:$"{title} · {elapsed:0.0} s";
         string reward=waiting?$"{CourseTime}s target: up to 30 movement XP · later 15":
             elapsed<=CourseTime?$"{Mathf.Max(0,CourseTime-elapsed):0.0}s left for up to 30 XP · later 15":
@@ -113,7 +133,12 @@ public partial class Expedition
         if(RailGate)tip=$"Board the moving train before the ring. Stay grounded on its roof · {railRide.Distance:0}/{RailRideProgress.Needed:0} m carried";
         string instruction=(waiting?"Cross the start ring to begin the clock.":$"Next {name}")+
             $"\nGate height {goal.Y:0} m · {tip}\n{reward}\nZ Map · Backspace Cancel";
-        if(!railCircuit&&j.BestCircuitMs>0)instruction+=$"\nBest here · {j.BestCircuitMs/1000f:0.00} s";
+        if(twin!=null)
+        {
+            string counts=TwinFork?$"High {twin.High}/2 · Low {twin.Low}/2":$"{goal.Y:0} m";
+            instruction=$"{name} · {counts}\n{TwinDirections(twin,tip)}\n{reward}\nZ Map · Backspace Cancel";
+        }
+        if(twin==null&&!railCircuit&&j.BestCircuitMs>0)instruction+=$"\nBest here · {j.BestCircuitMs/1000f:0.00} s";
         trackedMapGoal=goal;trackedMapName=name;
         hud.Stakes=hud.Reward=hud.PendingReleaseQuest="";
         hud.Track(new(heading,instruction,Done:checkpoint>0?checkpoint-1:0,Total:timedGates),BearingTo(goal));
