@@ -95,11 +95,11 @@ public sealed partial class Journey
     internal DisciplineArt? SetTechnique(BattleSet set)=>set.TechniqueKey==null?null:
         Array.Find(Disciplines,d=>d.Name==set.TechniqueKey);
 
-    bool ValidBattleSet(BattleSet? set)
+    bool ValidBattleSet(BattleSet? set,bool requireAvailableFolio=true)
     {
         if(set==null || !CanManageBattleSets || set.Route!=Route ||
             !set.Focus.Valid(Focus) || !ValidPlan(set.Training) ||
-            !HasTalent(set.Talent) || !ValidOriginGear(set.OriginGear) || set.Trophy is <0 or >3 ||
+            !(HasTalent(set.Talent)||!requireAvailableFolio&&TrainingFolioBook.IsFolio(set.Talent)&&OwnsTrainingFolio(set.Talent)) || !ValidOriginGear(set.OriginGear) || set.Trophy is <0 or >3 ||
             set.Trophy!=0 && TrophyRank(set.Trophy-1)==0 ||
             set.Bar is not {Length:BarSize})return false;
         if(set.SchoolKey!=null && (SetSchool(set) is not {} school || !CanStudy(school)))return false;
@@ -178,6 +178,9 @@ public sealed partial class Journey
         if(BattleSets is not {Length:BattleSetCount})
             BattleSets=new BattleSet?[BattleSetCount];
         for(int i=0;i<BattleSets.Length;i++)
-            if(!ValidBattleSet(BattleSets[i]))BattleSets[i]=null;
+            // An owned audition-only folio is a valid recorded selection
+            // even while its feature is disabled. Keep the receipt/preset;
+            // normal availability and equip still require the feature.
+            if(!ValidBattleSet(BattleSets[i],requireAvailableFolio:false))BattleSets[i]=null;
     }
 }

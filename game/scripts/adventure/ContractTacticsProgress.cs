@@ -25,9 +25,11 @@ internal readonly record struct ContractAttack(
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    internal static float Height(int kind) => kind is 10 or 11 ? .8f : 2.25f;
+
     public bool Contains(int kind, float side, float forward, float height, bool broken)
     {
-        if (MathF.Abs(height) > (kind is 10 or 11 ? .8f : 2.25f)) return false;
+        if (MathF.Abs(height) > Height(kind)) return false;
         if (Lane) return MathF.Abs(side) <= Width && MathF.Abs(forward) <= Depth;
         // A shattered spire opens a 60 degree wedge centred on the attacker.
         if (kind == 11 && CrownGap(side,forward,height,broken)) return false;

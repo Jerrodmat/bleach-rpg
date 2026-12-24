@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Adventure;
 
 // Explicit save values. Only one optional talent can be active beside the racial and V perks.
-internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10, StillThread=11, WindThread=12 }
+internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10, StillThread=11, WindThread=12, CounterBreath=13, FarRhythm=14, SkyCadence=15 }
 internal sealed record Passive(string Name,string Source,string Effect,Func<Journey,bool> Learned)
 {
     internal static readonly Passive[] Book =
@@ -21,7 +21,10 @@ internal sealed record Passive(string Name,string Source,string Effect,Func<Jour
         new("Familiar","Find a spirit roost","With a companion equipped, landing a roost technique restores 8 SP.",j=>j.HasCompanion(1)||j.HasCompanion(2)||j.HasCompanion(3)),
         new("Calling","Complete your race mastery goal in the story","A release technique restores 12 SP.",j=>j.StoryMastery),
         new("Still Thread","Suzu · Indigo forms","A confirmed counter grants a 1.5 s ward.",j=>j.IndigoThread(IndigoLesson.Still)),
-        new("Wind Thread","Suzu · Indigo forms","An aerial combo finisher restores 6 SP.",j=>j.IndigoThread(IndigoLesson.Wind))
+        new("Wind Thread","Suzu · Indigo forms","An aerial combo finisher restores 6 SP.",j=>j.IndigoThread(IndigoLesson.Wind)),
+        new("Counter Breath","Nao · Training folio · 55 coins","A confirmed basic counter restores 10 SP.",j=>j.HasTrainingFolio(Talent.CounterBreath)),
+        new("Far Rhythm","Nao · Training folio · 55 coins","Land a damaging core art from at least 10 m to restore 10 SP.",j=>j.HasTrainingFolio(Talent.FarRhythm)),
+        new("Sky Cadence","Nao · Training folio · 55 coins","A non-counter aerial basic finisher cuts 2 s from your first core art cooldown.",j=>j.HasTrainingFolio(Talent.SkyCadence))
     ];
 }
 
@@ -105,6 +108,9 @@ internal sealed class PassiveTracker
             Talent.Calling when hit.Slot==12 => new(Spirit:12),
             Talent.StillThread when hit.Basic && hit.Counter => new(Ward:1.5f),
             Talent.WindThread when hit.Air && hit.Finish && !hit.Counter => new(Spirit:6),
+            Talent.CounterBreath when hit.Basic&&hit.Counter => new(Spirit:10),
+            Talent.FarRhythm when (hit.Slot is 1 or 2 or 4) && float.IsFinite(hit.Range)&&hit.Range>=10 => new(Spirit:10),
+            Talent.SkyCadence when hit.Air&&hit.Finish&&!hit.Counter => new(Slot:1,Seconds:2),
             _ => default
         };
         if(perk!=default)ready=now+Delay;

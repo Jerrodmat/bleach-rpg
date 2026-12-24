@@ -373,7 +373,9 @@ public partial class Expedition
             return;
         }
         if(TickCantorRetreat(f,aggro,dt))return;
-        if (f.ContractGuardian && !f.Exposed && PursueInAir(f,sensed,aggro,dt,3)) return;
+        bool narrowHover=CrownHoverTarget(f,sensed,aggro);
+        if (f.ContractGuardian && !f.Exposed && PursueInAir(f,sensed,aggro,dt,3,
+            narrowHover?ContractAttack.Height(f.ContractKind):0)) return;
         f.Delay -= dt;
         if (f.Exposed) { a.Pose(time, dt, false); return; }
         // The shield brute plants after its committed slam. Hold the existing
@@ -388,7 +390,9 @@ public partial class Expedition
         var gap = delta.Length();
         var forward = delta.Normalized();
         if (gap > .05f) a.Root.Rotation = Vector3.Up * Facing(forward);
-        if (aggro && gap <= f.Pattern.Reach && Mathf.Abs(sensed.Y - a.Pos.Y) < 2.25f &&
+        float dz=Mathf.Abs(sensed.Y-a.Pos.Y);
+        bool heightReady=narrowHover?dz<=ContractAttack.Height(f.ContractKind):dz<2.25f;
+        if (aggro && gap <= f.Pattern.Reach && heightReady &&
             f.Delay <= 0 && CanPaintContract(f))
         {
             StartContractAttack(f, sensed, false);

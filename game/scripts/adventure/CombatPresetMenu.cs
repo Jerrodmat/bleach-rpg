@@ -101,7 +101,9 @@ public partial class Expedition
                 int slot=i;
                 var saved=j.SavedBattleSet(slot);
                 var group=Card($"INSCRIPTION {slot+1:00}","89dfd4",$"BattleSetCard{slot+1}",saved);
-                if(saved==null||!j.BattleSetAvailable(slot))
+                if(saved!=null&&!TrainingFolioBook.Enabled&&TrainingFolioBook.IsFolio(saved.Talent)&&j.OwnsTrainingFolio(saved.Talent))
+                    Line(group,"Recorded · Training folio audition disabled. This saved kit is retained; re-enable the feature to equip it.",15,"becfe0");
+                else if(saved==null||!j.BattleSetAvailable(slot))
                     Line(group,"Unrecorded   ·   Save your currently equipped kit here.",15,"becfe0");
                 else
                 {

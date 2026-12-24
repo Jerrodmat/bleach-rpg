@@ -127,6 +127,7 @@ public partial class Expedition
             }
             Button(combat,"Skills & hotbar   /   F1",OpenSkills);
             Button(combat,"Training & builds   /   B",OpenTraining);
+            if(TrainingFolioBook.Enabled&&j.Awakened)Button(combat,$"Training folios   ·   {j.TrainingFolioCount}/3 learned",TrackTrainingFolios);
         }
         Button(combat,"My path   ·   "+Journey.ArsenalTitle(j.Route)+" & focus   /   G",()=>OpenPath());
         if(j.CanManageBattleSets)Button(combat,$"Battle sets   ·   {Enumerable.Range(0,Journey.BattleSetCount).Count(j.BattleSetAvailable)}/{Journey.BattleSetCount} recorded",OpenBattleSets);

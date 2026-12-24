@@ -34,9 +34,11 @@ internal sealed partial class SkillBook
         sheet.AddChild(library);
         library.AddChild(new ColorRect{Color=Ink,Size=sheet.Size});
         library.AddChild(new ColorRect{Color=tint,Size=new(1120,3)});
-        int count=tab switch { 0=>j.Schools.Length+1,1=>j.Disciplines.Length,_=>Passive.Book.Length };
+        int count=tab switch { 0=>j.Schools.Length+1,1=>j.Disciplines.Length,_=>TrainingFolioBook.Enabled?Passive.Book.Length:TrainingFolioBook.FirstIndex };
         int active=tab switch { 0=>j.SchoolIndex+1,1=>j.DisciplineIndex,_=>(int)j.ActiveTalent };
         int pick=preview??(tab==0 && active==0 ? 1 : Math.Max(0,active));
+        pick=Math.Clamp(pick,0,count-1);
+        bool folio=tab==2&&TrainingFolioBook.IsFolio((Talent)pick);
         bool discovered=tab==1 && discoveries?.Review(j,pick)==true;
         var courier=tab==2?CourierMemory.For((Talent)pick):null;
         var courierAction=courier==null?CourierMemoryAction.None:j.CourierRoute(courier.Perk);
@@ -173,12 +175,19 @@ internal sealed partial class SkillBook
                     courier.Hint(courierAction),607,378,475,73,17,tint).Name="CourierMemoryHint";
                 Copy($"One passive at a time. Qualifying live hit · {PassiveTracker.Delay} s cooldown.",607,464,474,77,16,Muted);
             }
+            else if(folio)
+            {
+                Copy(j.OwnsTrainingFolio((Talent)pick)?"Purchased permanently. Equip in this existing single passive slot.":
+                    "Visit Nao at the crossing (E → Training folios). Awakened level 4+ and 55 coins. No remote purchase.",607,378,475,73,17,tint).Name="TrainingFolioHint";
+                Copy($"One passive at a time. Confirmed live hit · existing {PassiveTracker.Delay} s shared cooldown.",607,464,474,77,16,Muted);
+            }
             else
                 Copy($"One passive at a time. Triggers once every {PassiveTracker.Delay} seconds against live enemies. Story choices are unique to this origin.",607,410,474,104,17,Muted);
         }
         var status=Copy(trackCourier?"Track this memory · Q follows the green pin · E at the marked destination.":
             busy()?"Leave combat and end release to make changes.":
             !Available(pick) && !j.Awakened?"Awaken first to start unlocking these choices.":
+            folio&&!Available(pick)?"J · Training folios tracks Nao. E at the crossing to buy; then equip here.":
             tab==0&&!Available(pick)?"G · Pin this school. J shows every requirement and the next action.":
             tab==0?"Changing schools replaces your opener and release technique. Both keep their hotbar keys.":
             "Changes are saved for this origin.",34,621,1048,36,16,Muted);

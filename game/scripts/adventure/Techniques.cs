@@ -102,6 +102,7 @@ public partial class Expedition
     // Optional native fixture observer; erased, including call sites, in
     // normal builds that do not compile IndigoFormsCheck.
     partial void ObserveIndigoPerkForQa(Journey.ArtPerk perk,bool before);
+    partial void ObserveTrainingFolioContactForQa(ReleaseHit hit,Journey.ArtPerk perk,bool before);
 
     void AbilityContact(int id,Foe target,bool linked,float distance)
     {
@@ -110,10 +111,12 @@ public partial class Expedition
         if(id is not (11 or 12))sequence.Contact(target,hit.Counter,id is 1 or 2 or 4);
         PlayContact(id,hit);
         var perk=passive.Trigger(j,time,hit,true);
+        ObserveTrainingFolioContactForQa(hit,perk,true);
         if(perk==default)return;
         ObserveIndigoPerkForQa(perk,true);
         GrantPerk(perk);
         ObserveIndigoPerkForQa(perk,false);
+        ObserveTrainingFolioContactForQa(hit,perk,false);
         hud.TrainingHint=$"{Passive.Book[(int)j.ActiveTalent].Name}  ·  {perk.Describe(j.Route)}";
         trainingHintUntil=time+1.8f;
     }

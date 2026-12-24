@@ -251,6 +251,7 @@ public partial class Expedition
         if(j.Awakened)Button(list,Journey.TrialName(j.Route)+"   ·   "+(j.ReleaseUnlocked?"Release":"Field trial"),()=>OriginJournal(Guide));
         if(j.Awakened)Button(list,MasteryName+"   ·   M",OpenMastery);
         if(j.Awakened)Button(list,"District   ·   I",OpenDistrict);
+        if(TrainingFolioBook.Enabled&&j.Awakened&&!j.OpeningActive)Button(list,"Training folios · Learn a combat passive",OpenTrainingFolios);
         if(!j.IsTestRun)Button(list,j.Route==0?"Choose your journey":"Switch journeys",OpenJourneys);
         if(!j.InTraining)Button(list,practice==null?"Practice combos   ·   Summon a training Hollow":"End combo practice",Practice);
         if(j.Coins>=10&&!duel)Button(list,"Restore health and spirit   ·   10 coins",()=>{Close();j.Rest();life=MaxLife;energy=100;Progress("Refreshed");});

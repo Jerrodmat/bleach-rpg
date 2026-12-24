@@ -2,8 +2,6 @@ using Godot;
 using System;
 using System.IO;
 using System.Linq;
-using System.Collections.Generic;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 namespace Adventure;
 
@@ -37,53 +35,18 @@ public partial class Expedition
             AddChild(audio);AddChild(body);AddChild(camera);hud.Hide();AddChild(hud);AddChild(menus);
             body.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D{Radius=.34f,Height=1.86f},Position=Vector3.Up*.93f});
             hud.Cooldowns=cooldown;SetupNetwork();
-            bool victoryBaseline=OS.GetCmdlineUserArgs().Contains("guardian-victory-baseline");
-            var pool=audio.GetChildren().OfType<AudioStreamPlayer>().ToArray();
-            Need(pool.Length==8,"Existing actual audio pool unchanged");
-            string[] hashes=[
-                "5c1d4219209248039aafb3def4b9bc85bfa8f2875da8ae2e992d96131fe5baee",
-                "b7cd74f151111189dfdd1ab0c6c372a9885e1fbb41ed0824bc445daf20981e3a",
-                "bbd440d4a2d947a8d354a44a071bbba651f208993d81e709e7bd0fd5e4b49319"
-            ];
-            string Hash(AudioStreamWav clip)=>Convert.ToHexString(SHA256.HashData(clip.Data)).ToLowerInvariant();
-            AudioStreamPlayer[] VictoryVoices()=>pool.Where(p=>p.Stream is AudioStreamWav wav&&
-                hashes.Contains(Hash(wav))).ToArray();
-            void ClearAudio(){foreach(var p in pool){p.Stop();p.Stream=null;}}
-            var cueIds=new Dictionary<int,ulong>();
-            int victoryCount=0;
-            void VerifyVictory(int realm,bool firstClear)
-            {
-                var actual=VictoryVoices();
-                if(victoryBaseline||!firstClear)
-                {
-                    Need(actual.Length==0,"No first-clear motif on old source or actual denied/rewardless/rematch contact");
-                    return;
-                }
-                Need(actual.Length==1&&actual[0].Playing&&actual[0].Stream is AudioStreamWav clip&&
-                    Hash(clip)==hashes[realm]&&clip.MixRate==44100&&!clip.Stereo&&clip.Format==AudioStreamWav.FormatEnum.Format16Bits&&
-                    clip.LoopMode==AudioStreamWav.LoopModeEnum.Disabled&&clip.Data.Length==63504&&
-                    Mathf.IsEqualApprox(actual[0].PitchScale,1)&&Mathf.IsEqualApprox(actual[0].VolumeDb,-11),
-                    $"Actual first guardian clear owns exactly one prewarmed realm motif: realm={realm}, count={actual.Length}, gain={string.Join(",",actual.Select(p=>p.VolumeDb))}");
-                ulong id=actual[0].Stream!.GetInstanceId();
-                if(cueIds.TryGetValue(realm,out ulong prior))Need(prior==id,"Actual first-clear motif prewarm rebuilt");
-                else cueIds[realm]=id;
-                victoryCount++;
-            }
-            int cases=0,rematches=0;
+            int cases=0;
             for(int realm=0;realm<3;realm++)
             {
                 string file=ProjectSettings.GlobalizePath("user://guardian-last-breath-"+realm+".json");
-                string rematchFile=ProjectSettings.GlobalizePath("user://guardian-last-breath-rematch-"+realm+".json");
-                void Seed(string path,int cleared)=>File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(new{
-                    Route=1,Awakened=true,Level=8,Training=3,OriginStep=3,Realm=realm,Cleared=cleared,
+                File.WriteAllText(file,System.Text.Json.JsonSerializer.Serialize(new{
+                    Route=1,Awakened=true,Level=8,Training=3,OriginStep=3,Realm=realm,Cleared=realm,
                     Examined=Enumerable.Range(0,3).Select(i=>i<=realm).ToArray(),
                     Progress=Enumerable.Range(0,3).Select(i=>i<=realm?4:0).ToArray()
                 }));
-                Seed(file,realm);Seed(rematchFile,realm+1);
-                Journey Fresh(bool rematch=false)
+                Journey Fresh()
                 {
-                    var q=Journey.Load(rematch?rematchFile:file);
-                    Need(q.Realm==realm&&q.Cleared==realm+(rematch?1:0)&&q.BossReady&&!q.OpeningActive,"Actual unlocked solo guardian or actual rematch");
+                    var q=Journey.Load(file);Need(q.Realm==realm&&q.BossReady&&!q.OpeningActive,"Actual unlocked solo guardian");
                     q.StartTestRun();return q;
                 }
                 j=Fresh();wardrobe=Wardrobe.Starter(1);Build();await Frames(4);
@@ -94,12 +57,12 @@ public partial class Expedition
                     .FirstOrDefault(d=>ClearTownPath(home,home+d*2.5f));
                 Need(dir!=Vector3.Zero,"Actual clear lane");
 
-                async Task<LastBreathAuthority> Run(bool enabled,bool reduced,bool rematch=false)
+                async Task<LastBreathAuthority> Run(bool enabled,bool reduced)
                 {
                     guardianLastBreathEnabled=enabled;cinematic=!reduced;duel=false;
                     var prior=Guardian;
                     if(prior!=null){ClearWarning(prior);foes.Remove(prior);prior.A.Root.QueueFree();}
-                    j=Fresh(rematch);wardrobe=Wardrobe.Starter(1);ResetFlow();Refit();Spawn(home,true);
+                    j=Fresh();wardrobe=Wardrobe.Starter(1);ResetFlow();Refit();Spawn(home,true);
                     var f=Guardian??throw new InvalidOperationException("Real fresh guardian");
                     await Frames();
                     body.Position=home+dir*2.5f;body.Velocity=Vector3.Zero;body.ResetPhysicsInterpolation();
@@ -112,24 +75,19 @@ public partial class Expedition
                     Need(marks.Length==(realm==1?8:3),"Actual authored ornament count");
                     Need(!GuardianLastBreathEligible(f)&&Art().Length==0,"Living target cannot arm optional death");
                     int originalHp=f.Hp;
-                    ClearAudio();ApplyDamage(1,f,9999,.01f);
+                    ApplyDamage(1,f,9999,.01f);
                     Need(f.Hp==originalHp&&Art().Length==0&&foes.Contains(f),"Actual missed range cannot arm");
-                    VerifyVictory(realm,false);
-                    ClearAudio();ApplyDamage(1,f,1,8);
+                    ApplyDamage(1,f,1,8);
                     Need(f.Hp>0&&Art().Length==0&&foes.Contains(f),"Actual nonlethal cannot arm");
-                    VerifyVictory(realm,false);
                     // Fixture deliberately begins the final accepted contact
                     // at 1 HP after the real signature gate. Not a whole boss
                     // encounter or a fabricated reward/kill callback.
                     f.ClearArt();f.Hp=1;focus=f;
                     int beforeClear=j.Cleared,beforeCoins=j.Coins;
-                    ClearAudio();ApplyDamage(1,f,9999,8);
+                    ApplyDamage(1,f,9999,8);
                     Need(f.Hp<=0&&!foes.Contains(f)&&Guardian==null&&focus==null&&
-                        f.Warning==null&&!f.A.Tag.Visible&&j.Cleared==beforeClear+(rematch?0:1)&&j.Coins>beforeCoins,
+                        f.Warning==null&&!f.A.Tag.Visible&&j.Cleared==beforeClear+1&&j.Coins>beforeCoins,
                         "Actual lethal callback must synchronously retire and reward once");
-                    VerifyVictory(realm,!rematch);
-                    GD.Print($"GUARDIAN VICTORY realm={realm} rematch={rematch} visual={enabled&&!reduced} old={victoryBaseline} found={VictoryVoices().Length} clear={beforeClear}->{j.Cleared} " +
-                        $"other={string.Join(",",pool.Where(p=>p.Stream is AudioStreamWav wav&&!hashes.Contains(Hash(wav))).Select(p=>$"{Hash((AudioStreamWav)p.Stream!)}:{p.PitchScale}:{p.VolumeDb}"))}");
                     var outcome=new LastBreathAuthority(f.Hp,life,energy,j.Cleared,j.Xp,j.Level,j.Coins,j.Kills,time,
                         recovery,dash,ward,body.Position,corpse.Position,hud.Message,f.Warning!=null,focus!=null,
                         !foes.Contains(f),f.A.Tag.Visible);
@@ -153,9 +111,8 @@ public partial class Expedition
                     }
                     // A second attempted hit on the already removed body
                     // must not create another death effect or reward.
-                    ClearAudio();ApplyDamage(1,f,9999,8);
+                    ApplyDamage(1,f,9999,8);
                     Need(j.Cleared==outcome.Cleared&&j.Coins==outcome.Coins&&Art().Length==(on?1:0),"No repeat kill reward/art");
-                    VerifyVictory(realm,false);
                     await Wait(.29);
                     if(on)
                     {
@@ -176,7 +133,6 @@ public partial class Expedition
                 var on=await Run(true,false);
                 var reduced=await Run(true,true);
                 Need(off==on&&off==reduced,"Exact paired synchronous kill authority "+realm+" "+off+" / "+on+" / "+reduced);
-                await Run(false,false,true);rematches++;
                 GD.Print($"LAST BREATH PASS realm={realm} same reward={on.Coins} cleared={on.Cleared} xp={on.Xp} actual target removed");
             }
             // Lifecycle on actual crossing owner removal before tween expiry:
@@ -191,18 +147,12 @@ public partial class Expedition
                 .FirstOrDefault(d=>ClearTownPath(doomed.Home,doomed.Home+d*2.5f));
             Need(lane!=Vector3.Zero,"Actual crossing clear lane");
             body.Position=doomed.Home+lane*2.5f;body.ResetPhysicsInterpolation();
-            doomed.Hp=1;focus=doomed;int crossingClear=j.Cleared;
-            ClearAudio();ApplyDamage(1,doomed,9999,8);
-            Need(Art().Length==1&&!foes.Contains(doomed)&&j.Cleared==crossingClear+1,"Actual crossing during last-breath art");
-            VerifyVictory(2,true);
+            doomed.Hp=1;focus=doomed;ApplyDamage(1,doomed,9999,8);
+            Need(Art().Length==1&&!foes.Contains(doomed),"Actual crossing during last-breath art");
             var priorWorld=world;var priorArt=Art().Single();var priorCorpse=doomed.A.Root;
             Build();await Frames(4);
             Need(!GodotObject.IsInstanceValid(priorWorld)&&!GodotObject.IsInstanceValid(priorArt)&&
                 !GodotObject.IsInstanceValid(priorCorpse)&&Art().Length==0,"Actual crossing owner frees pending entire presentation");
-            Need(cases==12&&rematches==3&&(victoryBaseline?victoryCount==0&&cueIds.Count==0:victoryCount==10&&cueIds.Count==3),
-                "All earned clears, actual rematch reward controls, and three realm prewarms");
-            ClearAudio();
-            GD.Print($"GUARDIAN VICTORY {(victoryBaseline?"OLD SILENT":"NATIVE EXACT")} positive={victoryCount} materials={cueIds.Count} rematches={rematches}");
             GD.Print($"GUARDIAN LAST BREATH CHECK COMPLETE literal={literal} {cases} actual paired cases plus actual early world cleanup");
             GetTree().Quit();
         }

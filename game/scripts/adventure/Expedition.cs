@@ -45,6 +45,7 @@ public partial class Expedition : Node3D
     static float Facing(Vector3 v)=>Mathf.Atan2(-v.X,-v.Z);
     static readonly Color ember=new("ff6443"), cyan=new("55eae6");
     public override void _Ready(){
+        TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -764,14 +765,7 @@ public partial class Expedition : Node3D
                 }
             }
             else j.RecordBountyKill(j.Realm);
-            int beforeClear=j.Cleared;
             string outcome=j.SoloKillReward(f.Boss);
-            // A genuine first-clear reward is authoritative; neither a
-            // cast, an unearned death, visual flag nor a rematch owns this.
-            if(f.Boss&&f.WorldId==7&&f.ContractKind<0&&!f.IsRaid&&f.Hp<=0&&!foes.Contains(f)&&
-                !Guest&&!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
-                !duel&&!inDojo&&!j.OpeningActive&&!j.IsDraftRehearsal&&j.Cleared==beforeClear+1)
-                audio.PlayGuardianFirstClear(j.Realm);
             if(outcome.Length>0)reward=reward.Length>0?reward+" · "+outcome:outcome;
         }
         // Exactly one existing finale cue, in the same synchronous cast.

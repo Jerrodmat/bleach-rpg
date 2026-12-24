@@ -95,7 +95,7 @@ public partial class Expedition
 
     // Consume the tick only while closing a large gap. In reach, hand control
     // back to the encounter's own attacks, recoveries and footwork.
-    bool PursueInAir(Foe f, Vector3 target, bool aggro, float dt, float spacing)
+    bool PursueInAir(Foe f, Vector3 target, bool aggro, float dt, float spacing,float narrowVerticalBand=0)
     {
         if (!f.Heavyweight || f.Windup>0 || f.CastUntil>0) return false;
         var a = f.A;
@@ -104,7 +104,12 @@ public partial class Expedition
         if (!aggro) target = f.Home;
         target.Y = Mathf.Clamp(target.Y,f.Home.Y,TraversalCeiling);
         BossMotion(f,Vector3.Zero);
-        if (!AerialProgress.Pursue(f.Heavyweight,start.Y-f.Home.Y,target.Y-f.Home.Y))
+        // An explicitly narrow-band attack may need to line up with a
+        // sustained hover beneath the usual jump-ignore threshold. The
+        // existing swept movement and all ordinary callers remain intact.
+        bool narrow=narrowVerticalBand>0 && aggro;
+        if (!AerialProgress.Pursue(f.Heavyweight,start.Y-f.Home.Y,target.Y-f.Home.Y) &&
+            !(narrow&&target.Y-f.Home.Y>narrowVerticalBand))
         {
             if (start.Y!=f.Home.Y) a.Pos=new(start.X,f.Home.Y,start.Z);
             return false;
@@ -114,7 +119,8 @@ public partial class Expedition
         var flat = Flat(delta);
         float gap = flat.Length();
         if (gap>.01f) a.Root.Rotation = Vector3.Up*Facing(flat);
-        bool closing = !aggro || Mathf.Abs(delta.Y)>1.4f || gap>spacing+4;
+        float verticalTolerance=narrow?Mathf.Max(.05f,narrowVerticalBand-.15f):1.4f;
+        bool closing = !aggro || Mathf.Abs(delta.Y)>verticalTolerance || gap>spacing+4;
         var offset = Vector3.Up*delta.Y;
         if (closing && gap>.01f)
             offset += flat.Normalized()*Mathf.Max(0,gap-(aggro?spacing:0));
