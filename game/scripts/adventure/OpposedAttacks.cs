@@ -20,6 +20,7 @@ public partial class Expedition
     static void ClearEnemyCast(Foe f)
     {
         f.CastUntil=0;
+        f.RivalGroundCastAuthorized=false;
         f.OrdinaryCastAudioOwned=false;
         f.HadoWarning?.QueueFree();
         f.HadoWarning=null;
@@ -151,6 +152,7 @@ public partial class Expedition
             if(hado && Mathf.Abs(delta.Y)>EnemyProgress.HadoHeight)return false;
             foe.CastUntil=time+1.55f;
             foe.NextCast=time+9;
+            foe.RivalGroundCastAuthorized=hado&&RivalGroundOwner(foe);
             Pulse(foe.A.Pos,1.3f,ember,.45f);
             if(hado)MarkHado(foe,delta);
             foe.OrdinaryCastAudioOwned=FieldCastAudioEligible(foe);
@@ -173,6 +175,7 @@ public partial class Expedition
         var end=lane?foe.HadoOrigin+foe.HadoAxis*foe.HadoReach:body.Position;
         bool hit=!lane || InHado(foe,body.Position)&&ClearTownPath(start,body.Position);
         bool ordinaryCastAudio=foe.OrdinaryCastAudioOwned&&FieldCastAudioEligible(foe);
+        bool groundAdvance=foe.RivalGroundCastAuthorized;
         ClearEnemyCast(foe);
         foe.A.Swing=.34f;
         foe.Delay=1.3f;
@@ -184,7 +187,11 @@ public partial class Expedition
         if(ordinaryCastAudio)audio.PlayOrdinaryCast(lane,true);
         float before=life;var playerBefore=body.Position;
         if(hit)Hurt(IncomingDamage(foe),foe);
-        if(rival)RiftRivalMiss(foe,before,playerBefore);
+        if(rival)
+        {
+            RiftRivalMiss(foe,before,playerBefore);
+            if(groundAdvance)ArmRivalGroundAdvance(foe);
+        }
         return true;
     }
 

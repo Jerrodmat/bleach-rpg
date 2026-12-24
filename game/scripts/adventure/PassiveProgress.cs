@@ -91,9 +91,11 @@ internal sealed class PassiveTracker
 {
     internal const float Delay=5;
     float ready;
-    internal Journey.ArtPerk Trigger(Journey j,float now,ReleaseHit hit,bool live)
+    internal Journey.ArtPerk Trigger(Journey j,float now,ReleaseHit hit,bool live,bool allowBond=false,BondContact bond=default)
     {
         if(!live || !float.IsFinite(now) || now<ready)return default;
+        int activeBond=allowBond?j.ActiveCompanionBond:0;
+        if(bond.Confirmed&&activeBond==0)return default; // never double-proc legacy
         Journey.ArtPerk perk=j.ActiveTalent switch
         {
             Talent.Resolve when hit.Ground && hit.Finish => new(Spirit:6),
@@ -104,6 +106,7 @@ internal sealed class PassiveTracker
             Talent.Crane when hit.Slot==11 => new(Slot:2,Seconds:1),
             Talent.Seal when hit.Slot==12 => new(Heal:(j.BaseHp*4+50)/100),
             Talent.Feather when hit.Slot>=5 && !hit.Guarded && hit.Range>=8 => new(Step:true),
+            Talent.Companion when activeBond!=0 => CompanionBondBook.Benefit(j,activeBond,hit,bond),
             Talent.Companion when hit.Slot is >=5 and <=10 && j.Companion!=0 => new(Spirit:8),
             Talent.Calling when hit.Slot==12 => new(Spirit:12),
             Talent.StillThread when hit.Basic && hit.Counter => new(Ward:1.5f),

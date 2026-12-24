@@ -90,12 +90,17 @@ public partial class Expedition
         return -1;
     }
 
-    string RoostPrompt()=>NearbyRoost() is >=0 and var index?"E Learn "+j.TechniqueName(5+index):RoostLeadPrompt();
+    string RoostPrompt()
+    {
+        if(NearbyRoost() is >=0 and var index)return "E Learn "+j.TechniqueName(5+index);
+        if(RoostLeadPrompt() is {Length:>0} lead)return lead;
+        return CompanionBondRoost()>=0?"E Companion bond · "+CompanionName(j.Companion):"";
+    }
 
     bool InteractRoost()
     {
         int index=NearbyRoost();
-        if(index<0)return StartRoostLead();
+        if(index<0)return StartRoostLead()||TryOpenCompanionBond();
         bool first=!j.HasCompanion(j.Realm+1);
         if(!j.DiscoverRoost(index))return false;
         // Normally the existing proximity check clears the pin first. If E

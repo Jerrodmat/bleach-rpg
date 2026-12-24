@@ -127,6 +127,11 @@ public partial class Expedition
             }
             Button(combat,"Skills & hotbar   /   F1",OpenSkills);
             Button(combat,"Training & builds   /   B",OpenTraining);
+            if(CompanionBondBook.Enabled&&j.Companion!=0)
+            {
+                Button(combat,$"Track companion bond · {j.CompanionRoosts(j.Companion)}/2 roosts",TrackCompanionBond);
+                combat.GetChild<Button>(-1).Name="JourneyCompanionBond";
+            }
             if(TrainingFolioBook.Enabled&&j.Awakened)Button(combat,$"Training folios   ·   {j.TrainingFolioCount}/3 learned",TrackTrainingFolios);
         }
         Button(combat,"My path   ·   "+Journey.ArsenalTitle(j.Route)+" & focus   /   G",()=>OpenPath());

@@ -47,6 +47,7 @@ public partial class Expedition : Node3D
     public override void _Ready(){
         FormationCitationBook.Enabled=OS.GetCmdlineUserArgs().Contains("formation-citations");
         TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
+        CompanionBondBook.Enabled=OS.GetCmdlineUserArgs().Contains("companion-bonds");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
         if(!inDojo)j=new Journey();
@@ -675,6 +676,8 @@ public partial class Expedition : Node3D
             }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
             if(dealt>0&&f==target&&techniqueId==12)FormationContact(f,techniqueId,dealt,school);
+            if(dealt>0&&f==target&&(techniqueId is 7 or 8 or 10)&&f!=practice&&f!=bladeShadow&&!Friendly(f))
+                ConfirmedCompanionBond(techniqueId,distance);
             if(!Guest && !extra && slot==0 && f==target && dealt>0)
             {
                 IndigoContact(f,flow.Countering,flow.Aerial);
@@ -900,6 +903,7 @@ public partial class Expedition : Node3D
         InsideRaid(body.Position) ? f.IsRaid : !f.IsRaid && InHuntRange(f,body.Position,DetectionRadius(f))
         && body.Position.DistanceTo(mentorPos) > 4;
     void TickFoe(Foe f,float dt){
+        CancelInvalidRivalGroundAdvance(f);
         if(f.Hp<=0 && f.RimeFreezeMesh!=null)f.ClearRimeFreeze();
         if(f.Sting!=null&&(!Released||time>=f.StingUntil||f.Hp<=0))f.ClearSting();
         if(f.ContractKind>=0){if(f.Hp>0)TickContractFoe(f,dt);return;}
@@ -958,6 +962,7 @@ public partial class Expedition : Node3D
         // The hypnosis changes idle pursuit only, after all actual
         // detection, special encounter and ranged-cast checks.
         if(!retreat&&aggro&&KyokaFalseBearing(f,out var reflection))sensed=reflection;
+        if(!retreat&&TickRivalGroundAdvance(f,sensed,aggro,dt))return;
         if(TickEnemy(f,sensed,aggro||retreat,dt,retreat))return;
         float reach=f.Boss?5:2.7f;
         bool move=false;

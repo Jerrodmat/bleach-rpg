@@ -167,13 +167,23 @@ internal sealed partial class SkillBook
         else
         {
             var perk=Passive.Book[pick];
+            bool familiar=CompanionBondBook.Enabled&&(Talent)pick==Talent.Companion;
             Copy(perk.Source,607,186,475,58,18,tint);
-            Copy(perk.Effect,607,263,475,courier==null?123:103,20,Paper).Name="PassiveEffect";
+            Copy(familiar?CompanionBondBook.Effect(j.SelectedCompanionBond):perk.Effect,
+                607,263,475,courier==null?123:103,20,Paper).Name="PassiveEffect";
             if(courier!=null)
             {
                 Copy(courierAction==CourierMemoryAction.None&&j.Errands[courier.Realm]!=3?"No available memory route.":
                     courier.Hint(courierAction),607,378,475,73,17,tint).Name="CourierMemoryHint";
                 Copy($"One passive at a time. Qualifying live hit · {PassiveTracker.Delay} s cooldown.",607,464,474,77,16,Muted);
+            }
+            else if(familiar)
+            {
+                string note=j.Companion==0?"Choose a found companion on the F1 hotbar page.":
+                    $"{petName(j.Companion)} · {j.CompanionRoosts(j.Companion)}/2 roosts. "+
+                    "Both discoveries grant a choice at either local roost. J tracks it.";
+                Copy(note,607,378,475,73,16,tint).Name="CompanionBondHint";
+                Copy($"One Familiar slot · {PassiveTracker.Delay}s shared cooldown. Bonds: confirmed solo hostile hits; classic +8 SP otherwise.",607,464,474,77,16,Muted);
             }
             else if(folio)
             {

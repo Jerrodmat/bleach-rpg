@@ -110,13 +110,16 @@ public partial class Expedition
         var hit=new ReleaseHit(id,flow.Step,id==0?flow.Aerial:InFlight,id==0 && flow.Countering,linked,distance,ward>0);
         if(id is not (11 or 12))sequence.Contact(target,hit.Counter,id is 1 or 2 or 4);
         PlayContact(id,hit);
-        var perk=passive.Trigger(j,time,hit,true);
+        var perk=passive.Trigger(j,time,hit,true,allowBond:CompanionBondSolo);
+        bool classicFamiliar=j.ActiveTalent==Talent.Companion&&(!CompanionBondSolo||j.ActiveCompanionBond==0);
+        if(classicFamiliar)ObserveCompanionBondForQa(hit,perk,true);
         ObserveTrainingFolioContactForQa(hit,perk,true);
         if(perk==default)return;
         ObserveIndigoPerkForQa(perk,true);
         GrantPerk(perk);
         ObserveIndigoPerkForQa(perk,false);
         ObserveTrainingFolioContactForQa(hit,perk,false);
+        if(classicFamiliar)ObserveCompanionBondForQa(hit,perk,false);
         hud.TrainingHint=$"{Passive.Book[(int)j.ActiveTalent].Name}  ·  {perk.Describe(j.Route)}";
         trainingHintUntil=time+1.8f;
     }

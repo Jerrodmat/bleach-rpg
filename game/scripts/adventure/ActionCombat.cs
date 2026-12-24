@@ -318,6 +318,7 @@ public partial class Expedition
         CancelMawPattern(f);
         CancelSaltJackalCharge(f);
         CancelCantorRetreat(f);
+        ClearRivalGroundAdvance(f);
         f.LancerActualThreat=false;
         f.A.CancelFlankClaw();
         f.Windup=0;f.Warning?.QueueFree();f.Warning=null;

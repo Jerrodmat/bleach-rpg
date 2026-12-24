@@ -80,6 +80,7 @@ public partial class Expedition
             MawSpent=MawRecovering=false;
             RivalPhaseSeen=RivalOpening=RivalAirApproach=false;
             RivalCrescentParryUntil=0;
+            ClearRivalGroundAdvance(this);
         }
     }
 
