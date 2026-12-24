@@ -113,12 +113,13 @@ public partial class Expedition
                     string msg=j.Travel(dest);
                     if(j.Realm==dest)
                     {
-                        Build();Progress(msg);audio.PlayRealmGate(r==2||dest==2);Guide();
+                        Build();Progress(msg);audio.PlayRealmGate(r==2||dest==2);Guide();ReturnRoutesAfterCrossing();
                     }
                     else Notify(msg);
                 });
             }
             OfferPassage(list);
+            OfferReturnRoutesGate(list);
             OfferChroniclePaths(list,-1);
             Button(list,"Leave",Close);
         }else if(Near(boardPos)){

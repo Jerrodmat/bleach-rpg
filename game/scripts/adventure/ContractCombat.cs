@@ -50,6 +50,7 @@ public partial class Expedition
                 (next == null || f.Windup < next.Windup) && InsideAttack(f)) next = f;
         var ward=foes.Find(WritWardInWarning);
         if(LancerCrossHint(next) is {} crossed)return crossed;
+        if((next==null||next.ContractKind==6)&&MagistrateWritHint() is {} writ)return writ;
         if (next == null)
         {
             if(ward!=null)return $"Warrant threatened · Bait the seal away or interrupt · {ward.Windup:0.0}s";
@@ -128,7 +129,7 @@ public partial class Expedition
         return dealt;
     }
 
-    void ContractHit(Foe f, int slot, bool heavy, Vector3 origin,bool actualGroundLight=false)
+    void ContractHit(Foe f, int slot, bool heavy, Vector3 origin,bool actualGroundLight=false,bool actualPaidCore=false)
     {
         if (Guest || f.Hp <= 0) return;
         switch (f.ContractKind)
@@ -146,8 +147,10 @@ public partial class Expedition
                 break;
             case 6:
                 if (slot > 0) { f.LastCastAt = time; f.LastCaster = origin; }
+                if(actualPaidCore)MagistrateWritPaid(f,origin);
                 if (f.Windup > 0 && slot == 0 && heavy)
                 {
+                    f.ClearMagistrateWrit(); // true old finisher retains exact existing exposure
                     ClearWarning(f);
                     ExposeContractFoe(f, 1.5f);
                 }
@@ -213,6 +216,7 @@ public partial class Expedition
         f.Ring = false;
         BeginSaltJackalCharge(f,second);
         PaintContract(f);
+        MagistrateWritCommitted(f);
         WitnessLancerCommitment(f);
         syncWorldAt = 0;
     }
@@ -295,6 +299,7 @@ public partial class Expedition
         bool struck=Hits(body.Position);
         float hpBefore=life;
         if (struck) LauncherHit(f,damage,launcher);
+        MagistrateWritResolved(f,from,struck,hpBefore);
         if(crossedExit&&!struck&&boundLancer!=null&&life>=hpBefore)
             ResolveLancerBind(f,boundLancer);
         if(soloBurrow && !contractRetry && f.Hp>0 && foes.Contains(f))
@@ -321,6 +326,7 @@ public partial class Expedition
     void TickContractFoe(Foe f, float dt)
     {
         if (f.Hp <= 0) return;
+        TickMagistrateWrit(f);
         f.TetherMuted = time < f.TetherUntil;
         if(f.ContractKind==1)RefreshChimeLink(f);
         f.Exposed = time < f.ExposedUntil;
@@ -372,6 +378,7 @@ public partial class Expedition
             a.Pose(time,dt,false);
             return;
         }
+        if(TickMagistrateWritRest(f,dt))return;
         if(TickCantorRetreat(f,aggro,dt))return;
         bool narrowHover=CrownHoverTarget(f,sensed,aggro);
         if (f.ContractGuardian && !f.Exposed && PursueInAir(f,sensed,aggro,dt,3,

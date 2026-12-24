@@ -23,6 +23,7 @@ The previous v124 preview remains available. The new opt-in test track adds:
 - **Combat:** Hollow Hymn raid counterplay; Tollkeeper Countercurrent; Twin Rivers release draw; coordinated Dune Pack pressure; and the mastery-gated Mirror Relay. The latter also needs `mastered-rivals`.
 - **RPG:** earned oath roles, Karakura's Backward Arrow, Hueco's Aquifer, live art mastery and keybinding hints, and first-hunt guidance responding to actual out-of-reach and obstructed attacks.
 - **Presentation:** Flood Shark release, travel look-ahead camera, road-pattern filtering and clearer defense readout.
+- **Recovered after exact fixture repair:** protected aerial counters, the Seal Magistrate paid-origin route, cross-realm return itinerary and live hotbar pairing.
 
 See [v125 component validation scope](tests/SchoolArena/v125-scope.md) for exact command-line arguments, fixture reconstruction, and known exclusions. The normal launch retains existing behavior. These are optional adventure features, not new humanoid models.
 

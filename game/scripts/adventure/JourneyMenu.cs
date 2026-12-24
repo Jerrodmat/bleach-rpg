@@ -157,6 +157,7 @@ public partial class Expedition
             var exploration=LedgerCard(kit,"THREE REALMS","f4c574",Motif.Wing,"RealmProgressCard");
             Copy(exploration,$"Story guardians   {j.Cleared}/3",18,"fff4df");
             LedgerRealmTrail(exploration);
+            ReturnRoutesJournal(exploration);
             if(j.ChronicleOpen)
             {
                 Copy(exploration,$"Spirit Chronicle   ·   {j.ChronicleTotal}/9   /   {j.ChronicleCount(j.Realm)}/3 here",15,"d8e4ee");

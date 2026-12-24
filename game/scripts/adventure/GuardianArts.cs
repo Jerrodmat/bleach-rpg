@@ -20,6 +20,7 @@ public partial class Expedition
         public void ClearArt()
         {
             ResetTactics();
+            ClearMagistrateWrit(reset:true);
             ClearSignature();
             Echo?.QueueFree();
             Echo=null;

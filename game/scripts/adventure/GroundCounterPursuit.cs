@@ -19,6 +19,9 @@ public partial class Expedition
 
     bool GroundCounterPursuitReady=>groundPrecisionPursuit&&CanPursue&&
         pursuitTarget==counterTarget&&perfectUntil>time&&flow.CounterUntil>time;
-    bool GroundCounterOutsideReach()=>GroundCounterPursuitReady&&
-        pursuitTarget!.A.Pos.DistanceTo(body.Position)>AttackBeat.Counter(Form).Range;
+    // Attack checks this before Strike for all three LMB paths (edge, buffer, hold).
+    // Keep the ground rule intact and reuse its existing pursuit reminder.
+    bool GroundCounterOutsideReach()=>
+        (GroundCounterPursuitReady&&pursuitTarget!.A.Pos.DistanceTo(body.Position)>AttackBeat.Counter(Form).Range)||
+        AerialCounterOutsideReach();
 }

@@ -30,6 +30,7 @@ internal sealed partial class SkillBook
     {
         library?.Hide();
         library?.QueueFree();
+        if(pairGuide!=null)pairGuide.Hide();
         library=new Control { Size=sheet.Size };
         sheet.AddChild(library);
         library.AddChild(new ColorRect{Color=Ink,Size=sheet.Size});

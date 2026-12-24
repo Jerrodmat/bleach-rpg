@@ -54,6 +54,7 @@ public partial class Expedition
             actor.Root.ResetPhysicsInterpolation();
             walkers.Add(new(person,actor));
         }
+        BuildReturnRoutesRuiBoard();
     }
 
     void TickResidents(float dt)
@@ -155,6 +156,7 @@ public partial class Expedition
         string title=person.Name+"   /   "+person.Work;
         var list=Menu(title,$"“{greeting}”\n\n{RoadNews()}");
         OfferNameResident(list,road);
+        OfferReturnRoutesResident(list,road);
         OfferArrowResident(list,road);
         Button(list,j.HeardResident(road)?"Hear the story again":"Listen to "+person.Name,()=>{
             string result=j.HearResident(road);

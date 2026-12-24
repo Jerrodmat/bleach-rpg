@@ -52,6 +52,7 @@ public partial class Expedition : Node3D
         LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
         MasteredRivalBook.Enabled=OS.GetCmdlineUserArgs().Contains("mastered-rivals");
         MawChoiceBook.Enabled=OS.GetCmdlineUserArgs().Contains("maw-choices");
+        ReturnRoutesBook.Enabled=OS.GetCmdlineUserArgs().Contains("return-routes");
         WatchLanternBook.Enabled=OS.GetCmdlineUserArgs().Contains("watch-lantern");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
@@ -588,11 +589,11 @@ public partial class Expedition : Node3D
         }
         if(slot==1&&Form!=4&&!Piercing(slot))Beam(body.Position,target.A.Pos);
         player.Root.Rotation=new(0,Facing(target.A.Pos-body.Position),0);
-        ApplyDamage(slot,target,power,range,link);
+        ApplyDamage(slot,target,power,range,link,paidCoreCast:true);
     }
     void ApplyDamage(int slot,Foe target,int power,float range,bool linked=false,float remaining=1,int techniqueId=0,int schoolBonus=0,
         AntithesisAttempt? antithesis=null,bool deferRimeHoldAudio=false,PendingHit? localBasicContact=null,
-        bool deferWolfPackAudio=false,bool deferShinsoAcceptedAxis=false){
+        bool deferWolfPackAudio=false,bool deferShinsoAcceptedAxis=false,bool paidCoreCast=false){
         bool extra=techniqueId!=0;
         bool localBasicSoundPlayed=false;
         if(!extra && slot>0)AbilityEffect(slot,body.Position,target.A.Pos,slot==1||Piercing(slot)?0:range);
@@ -778,7 +779,8 @@ public partial class Expedition : Node3D
             if(!extra&&f==target&&slot==0&&dealt>0)BreakBruteHinge(f);
             if(f.ContractKind>=0&&!Guest)ContractHit(f,slot,slot is 2 or 4||slot==0&&flow.Step==3,body.Position,
                 !extra&&slot==0&&dealt>0&&f==target&&f==lastHit&&flow.Confirmed&&
-                !flow.Aerial&&!flow.Countering&&(flow.Step is 1 or 2));
+                !flow.Aerial&&!flow.Countering&&(flow.Step is 1 or 2),
+                actualPaidCore:paidCoreCast&&!extra&&slot>0&&dealt>0&&f==target);
             if(!extra)StrikeEffect(f,target,slot);
             if(!extra&&f==target)FullbringContact(f,slot,linked);
             if(!f.IsRaid&&(!Online||f.Hp>0))ObserveHollow(f,slot);

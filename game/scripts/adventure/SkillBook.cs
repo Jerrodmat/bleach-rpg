@@ -122,6 +122,7 @@ internal sealed partial class SkillBook : Control
         message=Copy("",34,578,1052,32,17,Gold);message.Name="SelectedSkillMessage";
         companion=Add("",34,617,355,39,NextSpirit);
         Copy("Select a skill, then press 1–0 or click a slot to swap.",414,617,482,39,16,Muted);
+        if(HotbarPairGuide.Enabled)BuildPairGuide();
         Refresh();
         bool schoolRequest=MasterReleaseGuide.Enabled && (selectedCore is 11 or 12) && j.LearnedSkill(selectedCore.Value);
         Select((selectedCore is >=1 and <=4) || schoolRequest ? selectedCore.GetValueOrDefault() : j.ReleaseUnlocked?12:j.Awakened?11:1);
@@ -198,6 +199,7 @@ internal sealed partial class SkillBook : Control
         for(int i=0;i<slots.Length;i++)Highlight(slots[i],i==n,Gold);
         for(int i=1;i<choices.Length;i++)Highlight(choices[i],i==id,tint);
         ReviewCore(id);
+        if(pairGuide!=null)RefreshPairGuide();
     }
     internal void TrackCoreDiscoveries(CoreArtDiscoveries state,bool inspectNew)
     {
