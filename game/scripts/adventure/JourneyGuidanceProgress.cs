@@ -23,6 +23,31 @@ public sealed partial class Journey
         _ => ""
     };
 
+    // Solo twin Shikai rejects ordinary Bankai. Respect the live form first:
+    // joining a party retains a saved twin preference but starts the original.
+    internal string FieldReleasePath(ReleaseState clock,bool solo)
+    {
+        if(!solo || !TwinZangetsuSelected)return ReleasePath;
+        if(clock.ReforgedBankai)return "Reforged Bankai active · Tensa Zangetsu";
+        if(clock.Active && !clock.TrueTwin)return ReleasePath;
+        if(!(clock.Active ? clock.DemiPath : DemiHollowSelected))
+            return "Twin Shikai has no second V. After combat and release, use G → Zanpakutō → Zangetsu. Switch to Demi, then to Original for ordinary Bankai.";
+        if(clock.CanInvokeReforgedBankai(this))return "V · Invoke Reforged Bankai before Shikai ends.";
+        if(clock.DemiPrimed && !clock.DemiActive)return "V · Awaken Demi-Hollow now. The Shikai timer keeps running.";
+        string opener=KeyForArt(11),finale=KeyForArt(12);
+        string? core=null;
+        foreach(int id in new[]{1,2,4})
+            if(LearnedSkill(id) && KeyForArt(id)!="Equip via F1"){core=KeyForArt(id);break;}
+        if(opener=="Equip via F1" || finale=="Equip via F1" || core==null)
+        {
+            string missing=opener=="Equip via F1"?"the opener":finale=="Equip via F1"?"the finale":"a damaging core art";
+            return $"After combat and release, bind {missing} in F1 before trying the Demi pair.";
+        }
+        if(!clock.DemiActive)
+            return (clock.Active?"":clock.Charge>=100?"V · Start Shikai. ":"Charge with live hits, then V. ")+"Perfect parry or dodge, then LMB counter the same foe. Press V for Demi-Hollow.";
+        return $"Land {opener} opener → {core} core art → {finale} finale on live foes in under 5 s. Press V for Reforged Bankai before Shikai ends.";
+    }
+
     // Presentation only: show the next commission when accepting it is possible.
     // No claim, quest start, credit or save is performed here.
     internal string PendingReleaseQuest => OpeningActive ? "" : Route switch

@@ -69,6 +69,7 @@ public partial class Expedition
         }
 
         if(WindwardSurveyHudHere())return;
+        if(quietInk!=null&&QuietImprintHud())return;
 
         var step = Guest && invader != null
             ? new StoryGuide("The east rift", $"Defeat {FoeName(invader)}   ·   {hostRiftTime} s", StoryTarget.Invader)

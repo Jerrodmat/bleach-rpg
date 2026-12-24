@@ -797,6 +797,9 @@ public partial class Expedition : Node3D
             }
             else if(braceletBind!=null&&braceletBind.Pulled==f&&dealt>0&&f.Hp>0)
                 braceletBind.Landed=true;
+            if(instinctPair!=null&&!extra&&dealt>0&&f==target&&
+                (slot==0?localBasicContact!=null&&flow.Confirmed&&f==lastHit:paidCoreCast))
+                NoteInstinct(f,slot);
             if(!f.IsRaid&&(!Online||f.Hp>0))ObserveHollow(f,slot);
             if(Guest)continue;
             if(f.IsRaid){RaidHit(f);continue;}

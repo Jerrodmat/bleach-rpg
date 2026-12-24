@@ -157,6 +157,7 @@ public partial class Expedition
             var quest=LocalMemory;var perk=quest.Reward;
             var list=Menu(Courier+"  /  Lost in transit",step==3?"I delivered it just in time. Thank you.":
                 $"I dropped a {Relic} on the east road. It’s the only thing a wandering soul remembers from home. Can you find it?   ·   50 XP  /  25 coins");
+            if(quietImprintEnabled)OfferQuietImprint(list,step);
             var reward=LedgerText(list,(step==3?"MEMORY RETURNED":"OPTIONAL PASSIVE REWARD")+"   /   "+perk.Name,18,"f4c574");
             reward.Name="CourierPassiveReward";
             LedgerText(list,perk.Effect+"\n"+(j.Awakened?"One passive slot · Equip explicitly in F1 Schools & perks / Passives.":

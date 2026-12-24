@@ -86,7 +86,8 @@ public partial class Expedition
                 release.RimeComplete?"Daiguren · Complete Bankai":
                 release.RimeCompletionPath?$"Daiguren · {release.RimeFlowers} flowers":ReleaseVisual.Label(CurrentVisual.At(ReleaseAge))):j.ReleaseTitle)}    ·    "+(Released ? "Active" : release.Charge>=100 ? "Ready" :
                 $"Charge with live hits   {release.Charge}%"),15,"9de9da");
-        if(j.ReleasePath.Length>0)Copy(next,j.ReleasePath,15,"f4d49f");
+        var releasePath=j.FieldReleasePath(release,!Online&&!OnlineBusy&&!inDojo&&!duel);
+        if(releasePath.Length>0)Copy(next,releasePath,15,"f4d49f");
 
         if(j.OpeningActive)
         {

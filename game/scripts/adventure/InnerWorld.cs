@@ -32,7 +32,7 @@ public partial class Expedition
             }
             RefreshSkills();
             SaveJourney();
-        });
+        }, j.TwinZangetsuSelected && !Online && !OnlineBusy && !inDojo ? j.FieldReleasePath(release,true) : null);
     }
 
     void ApplySpiritBond(int slot)
@@ -90,8 +90,10 @@ internal sealed partial class InnerWorld : Control
         return bar;
     }
 
-    public void Open(Journey state,Look look,int style,ProceduralAnimeAudio audio,Action back,Action persist)
+    string? soloPath;
+    public void Open(Journey state,Look look,int style,ProceduralAnimeAudio audio,Action back,Action persist,string? twinPath=null)
     {
+        soloPath=twinPath;
         journey=state;
         sound=audio;
         save=persist;
@@ -163,6 +165,11 @@ internal sealed partial class InnerWorld : Control
             dialogue.Text="“Shino’s bell went silent, yet you heard me. Now I will strike five times. Guard each blow and I’ll entrust my whole name to you.”";
             action.Text="Begin Bankai trial";
             preview.Text="The unstruck bell   /   Five guards in one exchange";
+        }
+        else if(journey.BankaiUnlocked && soloPath!=null)
+        {
+            dialogue.Text=soloPath;
+            preview.Text="Bankai earned   ·   Solo Zangetsu path   /   J for live steps";
         }
         else if(journey.BankaiUnlocked)
         {

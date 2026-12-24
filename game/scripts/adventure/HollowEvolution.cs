@@ -40,7 +40,14 @@ public partial class Expedition
         // Learn receives this message, causing the entire action to be saved once.
     }
 
-    string HollowReleaseHelp => j.OriginComplete ? j.ReleasePreview(j.HollowStage) : "Release trial   /   " + j.OriginHint;
+    string HollowReleaseHelp => CurrentHollowReleaseLine(j);
+
+    internal static string CurrentHollowReleaseLine(Journey hero)
+    {
+        if (!hero.OriginComplete) return "Release trial   /   " + hero.OriginHint;
+        if (hero.ActiveSchool is not {} school) return hero.ReleasePreview(hero.HollowStage);
+        return $"V   /   {school.Name} replaces the form perk   ·   {hero.ReleaseStat}   ·   {hero.TechniqueName(12)}   ·   {school.Style.Cue}";
+    }
 
     bool HollowMasteryBusy()=>Released || foes.Exists(f=>f!=practice&&f.Hp>0&&Engaged(f));
 
@@ -135,6 +142,7 @@ public partial class Expedition
         LedgerText(current,"This is only the Hollow-specific multiplier, not total hit damage. Stats, release and target still matter; school techniques do not gain this multiplier.",14,"b9c9dc");
         LedgerProgress(current,"HollowMutationSlots",j.EquippedMutations,j.MutationSlots,new Color("f4c574"));
 
+        if(LastInstinctRequested)InstinctRow(list);
         var grid=LedgerColumns(list,surface);grid.Name="HollowMutationGrid";
         foreach(var mutation in Enum.GetValues<HollowMutation>())
         {
@@ -178,6 +186,7 @@ public partial class Expedition
     bool SmallHollow => !duel && Form == 3 && j.HollowEvolutionStage == 0;
     void ApplyHollowForm()
     {
+        instinctPair=null;
         bool oldMenosV4=player.MenosV4Concealed;
         // Restore exact original owner visibility before any mutation refit,
         // transition, or missing-art fallback. Preserve default queue behavior.

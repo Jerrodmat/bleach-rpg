@@ -50,6 +50,7 @@ public partial class Expedition
         var target = focus == null ? Vector3.Zero : Flat(focus.A.Pos - stepOrigin);
         stepYaw = Form != 0 && target.Length() >= .75f ? Facing(target) : yaw;
         footwork.Begin(Form, duel, MovementInput(), target.Length(), TravelStep ? j.Mobility.StepRange : 0);
+        if(quietInk!=null)ReadQuietPad();
         BeginStepInk(WorldMotion(footwork.Heading, stepYaw));
         BeginKineticStepWake();
         if (!duel && Form!=0 && j.Movement.Footwork==3 && !footwork.Feinting){
