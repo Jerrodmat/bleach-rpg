@@ -18,6 +18,7 @@ public partial class WorldArt
             RiverSurfaceHeight,Mathf.Clamp(at.Z,-end,end));
     }
     ShaderMaterial? water;
+    readonly bool riverPromenadeEnabled=RiverPromenadeArt.Enabled;
     void RiverBanks()
     {
         float edge=Limit+4;
@@ -68,13 +69,17 @@ public partial class WorldArt
         Box(RiverX,-.31f,z,52,.62f,16,"787d84",true);
         string paint=key.Y%2==0?"b04136":"477883";
         bool sculpt=key.Y==0&&RiverBridgeArt.Enabled;
+        bool promenade=riverPromenadeEnabled&&Math.Abs(key.Y)<=1;
         foreach(int sign in new[]{-1,1}){
             float x=RiverX+sign*22;
-            Piece(0,new Vector3(x,-1.7f,z)-new Basis(Vector3.Back,sign*Mathf.Atan(3.4f/8)).Y*.1f,
-                new(8.7f,.2f,128),"a49f8f",new Basis(Vector3.Back,sign*Mathf.Atan(3.4f/8)));
-            for(int i=0;i<8;i++)
-                Box(RiverX+sign*(18.5f+i),-3.4f+(i+.5f)*.425f,z,.086f,.08f,128,"d0cdb9");
-            Box(RiverX+sign*30,.013f,z,4,.025f,128,"c2b89e");
+            if(!promenade)
+            {
+                Piece(0,new Vector3(x,-1.7f,z)-new Basis(Vector3.Back,sign*Mathf.Atan(3.4f/8)).Y*.1f,
+                    new(8.7f,.2f,128),"a49f8f",new Basis(Vector3.Back,sign*Mathf.Atan(3.4f/8)));
+                for(int i=0;i<8;i++)
+                    Box(RiverX+sign*(18.5f+i),-3.4f+(i+.5f)*.425f,z,.086f,.08f,128,"d0cdb9");
+                Box(RiverX+sign*30,.013f,z,4,.025f,128,"c2b89e");
+            }
             Box(RiverX+sign*28,.03f,z,.14f,.065f,128,"e1d8bb");
             if(sculpt)Collider(new(RiverX+sign*12,-2,z),new(1.6f,3.3f,14));
             else Box(RiverX+sign*12,-2,z,1.6f,3.3f,14,"606473",true);
@@ -112,5 +117,6 @@ public partial class WorldArt
             }
         }
         if(sculpt)RiverBridgeArt.Mount(_solid,new Vector3(RiverX,0,z));
+        if(promenade)RiverPromenadeArt.Mount(_solid,new Vector3(RiverX,0,z));
     }
 }

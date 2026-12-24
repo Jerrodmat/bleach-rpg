@@ -17,6 +17,29 @@ public partial class WorldArt
         }
         """}};
     CpuParticles3D rainDrops=null!;
+    int authoredRainAmount;
+
+    // Only the own atmospheric rain instance. No traversal wake, warning,
+    // combat VFX, petal field, weather clock, shelter ray or gameplay change.
+    // Godot clears old particles when resizing; allow that refresh only at
+    // an explicit tier selection or creation of a new world owner.
+    internal void ApplyRainParticleQuality(GameGraphicsQuality.Tier tier)
+    {
+        if(region!=0||!GodotObject.IsInstanceValid(rainDrops)||authoredRainAmount<=0)return;
+        int amount=tier switch
+        {
+            GameGraphicsQuality.Tier.Balanced=>Math.Min(authoredRainAmount,1250),
+            GameGraphicsQuality.Tier.Low=>Math.Min(authoredRainAmount,760),
+            _=>authoredRainAmount
+        };
+        if(rainDrops.Amount==amount)return;
+        bool emitting=rainDrops.Emitting,visible=rainDrops.Visible;
+        rainDrops.Amount=amount;
+        // Native resize may clear existing particles. Never restart or force
+        // an emission cycle: the original weather/roof state owns that gate.
+        if(rainDrops.Emitting!=emitting)rainDrops.Emitting=emitting;
+        if(rainDrops.Visible!=visible)rainDrops.Visible=visible;
+    }
     int lastShelterTick=-1;
     bool covered;
     readonly List<OmniLight3D> lampPool=[];
@@ -135,6 +158,7 @@ public partial class WorldArt
             }}
         };
         AddChild(rainDrops);
+        authoredRainAmount=rainDrops.Amount;
         // A bounded number of nearby pools of light, independent of block count.
         for(int i=0;i<10;i++){
             var lamp=new OmniLight3D{OmniRange=10,OmniAttenuation=1.5f,LightColor=new("ffcb8a"),

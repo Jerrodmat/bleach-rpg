@@ -83,6 +83,7 @@ public partial class Expedition : Node3D
         crossingBell=null;
         practice=null;finishDrills=false;reticle=null;foes.Clear();
         world=new WorldArt(); AddChild(world);world.Build(duel?0:j.Realm,duel);
+        ApplyRainGraphicsQuality();
         foreach(var member in companions.Values) member.Model?.RefreshFieldLight();
         townPin=null;
         worldActors=new Node3D();world.AddChild(worldActors);

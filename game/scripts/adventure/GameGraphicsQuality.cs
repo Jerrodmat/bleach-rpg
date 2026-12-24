@@ -6,6 +6,15 @@ namespace Adventure;
 internal sealed class GameGraphicsQuality
 {
     internal const string Switch="--graphics-quality-menu";
+    internal const string RainSwitch="--graphics-rain-budget";
+    internal static bool RainRequested(IEnumerable<string> args)
+    {
+        var tokens=args.ToArray();
+        var rain=tokens.Where(a=>a.StartsWith(RainSwitch,StringComparison.Ordinal)).ToArray();
+        return rain.Length==1&&rain[0]==RainSwitch&&Requested(tokens);
+    }
+    // Session opt-in. No per-tick argument parsing or quality auto-tuning.
+    internal static readonly bool RainBudgetEnabled=RainRequested(OS.GetCmdlineUserArgs());
     internal enum Tier { Quality,Balanced,Low }
     internal readonly record struct State(float Scale,Viewport.Scaling3DModeEnum Mode,Viewport.Msaa Msaa,int PositionalAtlas)
     {
@@ -78,6 +87,12 @@ public partial class Expedition
     bool GraphicsQualityMenuAvailable()=>!inDojo&&IsInsideTree()&&GetViewport()==GetTree().Root&&
         !GetTree().Root.UseXR&&GameGraphicsQuality.Requested(OS.GetCmdlineUserArgs());
 
+    void ApplyRainGraphicsQuality()
+    {
+        if(!GameGraphicsQuality.RainBudgetEnabled||graphicsQuality==null||!GodotObject.IsInstanceValid(world))return;
+        world.ApplyRainParticleQuality(graphicsQuality.Selection);
+    }
+
     void OpenGraphicsQuality()
     {
         if(!GraphicsQualityMenuAvailable())return;
@@ -85,13 +100,15 @@ public partial class Expedition
         var choice=graphicsQuality;
         var list=Menu("Graphics quality  /  Preview",
             "Current: "+choice.Selection+" · "+GameGraphicsQuality.Description(choice.Current)+
-            "\n\nBalanced and Low reduce 3D rendering work. UI text stays full resolution. Combat, movement, camera and attack effects are unchanged.\n\nChanges are for this session only and also apply when entering Mirror Lake.");
+            "\n\nBalanced and Low reduce 3D rendering work. UI text stays full resolution. Combat, movement, camera and attack effects are unchanged."+
+            (GameGraphicsQuality.RainBudgetEnabled?" Background rain also becomes lighter at lower quality; changing tiers briefly refreshes the rain.":"")+
+            "\n\nChanges are for this session only and also apply when entering Mirror Lake.");
         void Option(GameGraphicsQuality.Tier tier)
         {
             var title=tier==GameGraphicsQuality.Tier.Quality?"Quality (original settings)":tier.ToString();
             var selected=choice.Selection==tier?" · Selected":"";
             Button(list,title+"   /   "+GameGraphicsQuality.Description(choice.Target(tier))+selected,
-                ()=>{choice.Apply(tier);OpenGraphicsQuality();});
+                ()=>{choice.Apply(tier);ApplyRainGraphicsQuality();OpenGraphicsQuality();});
         }
         Option(GameGraphicsQuality.Tier.Quality);
         Option(GameGraphicsQuality.Tier.Balanced);
