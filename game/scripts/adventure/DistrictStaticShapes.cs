@@ -64,6 +64,9 @@ public partial class WorldArt
         // re-entry safely uses independent allocations. Real realm changes
         // construct a fresh WorldArt and capture the flag on Build.
         districtStaticShapeCache=false;
+        districtPrimitives.Clear();
+        streamedPrimitiveScope=false;
+        districtPrimitiveCache=false;
         DistrictStaticExitForQa();
     }
     partial void DistrictStaticExitForQa();

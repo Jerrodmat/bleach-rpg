@@ -29,6 +29,7 @@ public partial class WorldArt
         try
         {
             BeginDistrictStaticBoxes(block);
+            streamedPrimitiveScope=true;
             PaintBlock(key);
             Flush();
             DistrictStaticBlockBuiltForQa(block);
@@ -44,6 +45,7 @@ public partial class WorldArt
         finally
         {
             activeDistrictStaticSizes=null;
+            streamedPrimitiveScope=false;
             _solid = core;
         }
     }

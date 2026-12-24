@@ -29,6 +29,21 @@ public partial class WorldArt : Node3D
     internal static bool DistrictBoxCacheRequested=OS.GetCmdlineUserArgs().Contains("--karakura-district-box-cache");
     private bool districtBoxCache;
     private BoxMesh? districtWallBox;
+    // Opt-in streamed primitive deduplication. MultiMesh, transforms, colors,
+    // AABBs and the physics owner are still independent for every block.
+    internal static bool DistrictPrimitiveCacheRequested=OS.GetCmdlineUserArgs().Contains("--district-primitive-cache");
+    private bool districtPrimitiveCache, streamedPrimitiveScope;
+    private readonly Dictionary<(int Kind,bool HasWater,bool HasTownGround),PrimitiveMesh> districtPrimitives=[];
+    private PrimitiveMesh StreamedDistrictPrimitive(int kind)
+    {
+        if(!districtPrimitiveCache||!streamedPrimitiveScope)return MakeDistrictPrimitive(kind);
+        // Same world/region, stable shader/material owners. The two nullable
+        // branches that influence MakeDistrictPrimitive belong in the key.
+        var key=(kind,water!=null,townGround!=null);
+        if(!districtPrimitives.TryGetValue(key,out var mesh))
+            districtPrimitives.Add(key,mesh=MakeDistrictPrimitive(kind));
+        return mesh;
+    }
     private bool dyeWatchWeave;
     private Basis _district = Basis.Identity;
     private StaticBody3D _solid = null!;
@@ -49,6 +64,9 @@ public partial class WorldArt : Node3D
         coreSpatialBoxes=town&&CoreSpatialBoxesRequested;
         districtBoxCache=town&&DistrictBoxCacheRequested;
         districtWallBox=null;
+        districtPrimitiveCache=!duel&&DistrictPrimitiveCacheRequested;
+        streamedPrimitiveScope=false;
+        districtPrimitives.Clear();
         districtStaticShapeCache=!duel&&DistrictStaticShapeCacheRequested;
         dyeWatchWeave=realm==1&&!duel&&DyeWharfArt.Enabled;
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
@@ -581,7 +599,7 @@ public partial class WorldArt : Node3D
             if(source.Count==0) continue;
             PrimitiveMesh shape=districtBoxCache&&k==0&&townGround!=null
                 ? (districtWallBox??=new BoxMesh{Material=WallFinish()})
-                : MakeDistrictPrimitive(k);
+                : StreamedDistrictPrimitive(k);
             bool coreBoxes=coreArchitecture&&k==0;
             if(coreBoxes&&coreSpatialBoxes)
             {
