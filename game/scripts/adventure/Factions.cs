@@ -124,6 +124,7 @@ public partial class Expedition
         LedgerText(aid,awareness+"   ·   Red zones attack everyone.",15,"d8e4ee");
         LedgerText(aid,"Allied patrols within 24 m help and block 30% of damage within 4 m. Outrank them for 36 m and 50%. In solo ordinary hunts, Ctrl+Tab selects an ally; Ctrl+E calls it before the first hit. A direct hit provokes them.",15,"d8e4ee");
         Button(list,"Faction oaths   ·   Solo mastery trials",OpenFactionOaths);
+        if(FormationCitationBook.Enabled)Button(list,$"Formation citations   ·   {j.FormationCitationCount}/2 earned",OpenFormationCitations);
         Button(list,"West watch   ·   Territory",OpenWar);
         Button(list,"Return",Close);
     }
@@ -217,6 +218,7 @@ public partial class Expedition
 
     bool FactionKill(Foe enemy, int slot, ref string reward)
     {
+        FormationDefeat(enemy,ref reward);
         if (enemy.InvasionRole != RiftPhase.Quiet)
         {
             string result = j.DefeatInvader(enemy.InvasionRole,slot);

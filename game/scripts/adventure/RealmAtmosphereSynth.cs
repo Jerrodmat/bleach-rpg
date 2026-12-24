@@ -17,7 +17,7 @@ internal static class RealmAtmosphereSynth
     internal static AudioStreamWav Stream(Bed bed)
     {
         if(!Cached.TryGetValue(bed,out var pcm))
-            Cached[bed]=pcm=RenderBed(bed);
+            Cached[bed]=pcm=RealmAtmosphereBank.TryRead(bed)??RenderBed(bed);
         return new AudioStreamWav{
             Format=AudioStreamWav.FormatEnum.Format16Bits,Stereo=true,MixRate=Rate,Data=pcm,
             LoopMode=AudioStreamWav.LoopModeEnum.Forward,LoopBegin=0,LoopEnd=Frames

@@ -107,7 +107,7 @@ internal static partial class HollowInkCarapace
 
     static Vector3 Mir(int side,float x,float y,float z)=>new(side*x,y,z);
 
-    public static void Fit(Node3D torso,Node3D mask,int stage,Color bone,Color spirit,int mutationCount,bool talons)
+    public static void Fit(Node3D torso,Node3D mask,int stage,Color bone,Color spirit,int mutationCount,bool talons,Actor? actor=null)
     {
         using var chest=new Sculpt();using var face=new Sculpt();
         Color shade=new("17141f"), darkBone=bone.Darkened(.41f), ivory=bone.Lerp(new Color("e9e3d6"),.32f);
@@ -207,6 +207,7 @@ internal static partial class HollowInkCarapace
         }
         chest.Finish(torso,"HollowStageCarapace");
         face.Finish(mask,"HollowStageMask");
-        if(stage==3)FitMenosSignature(torso,mask,bone);
+        if(stage==3 && (!MenosV4Enabled || actor==null || !TryFitMenosV4(torso,mask,actor)))
+            FitMenosSignature(torso,mask,bone);
     }
 }

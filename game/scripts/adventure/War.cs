@@ -40,6 +40,7 @@ public partial class Expedition
         if (!WarActive && WarLock.Length==0)
             Button(list,(j.WestOwner==j.Allegiance?"Reinforce":"Capture")+" for "+j.FactionName,StartWar);
         if (WarActive && !Guest) Button(list,"Stand down",()=>{Close(); EndWar(false);});
+        if(FormationCitationBook.Enabled&&j.Awakened&&!WarActive)Button(list,"Formation citation · Fight beside your banner",OpenFormationCitations);
         if (j.Awakened && !WarActive) Button(list,"Factions   ·   T",OpenFactions);
         Button(list,"Return to the field",Close);
     }

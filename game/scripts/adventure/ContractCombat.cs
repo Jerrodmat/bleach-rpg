@@ -392,12 +392,15 @@ public partial class Expedition
         if (gap > .05f) a.Root.Rotation = Vector3.Up * Facing(forward);
         float dz=Mathf.Abs(sensed.Y-a.Pos.Y);
         bool heightReady=narrowHover?dz<=ContractAttack.Height(f.ContractKind):dz<2.25f;
-        if (aggro && gap <= f.Pattern.Reach && heightReady &&
-            f.Delay <= 0 && CanPaintContract(f))
+        if (aggro && gap <= f.Pattern.Reach && heightReady && f.Delay <= 0)
         {
-            StartContractAttack(f, sensed, false);
-            a.Pose(time, dt, false);
-            return;
+            if(CanPaintContract(f))
+            {
+                StartContractAttack(f, sensed, false);
+                a.Pose(time, dt, false);
+                return;
+            }
+            if(TickSkitterFlank(f,sensed,gap,forward,dt))return;
         }
         float stride = f.ContractKind is 0 or 8 ? 4.7f : 3.4f;
         // Once wounded, a champion can run down a backpedalling marksman.

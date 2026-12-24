@@ -197,7 +197,9 @@ internal sealed partial class Actor
             Part(upper,glow,clasp,new(0,.47f,.212f)).Scale=Vector3.One*.6f;
         }
 
+        var menosHairBefore=MenosV4Before(head);
         HairStyle(look?.Hair??0,hair,sheen,cloth,gold);
+        MenosV4RememberNew(head,menosHairBefore);
 
         var boot=Shape(new(.025f,.097f,.104f),new(-.21f,.086f,.084f,.032f),
             new(-.27f,.078f,.10f),new(-.35f,.105f,.18f,-.071f),new(-.4f,.112f,.184f,-.07f),new(-.405f,0,0));

@@ -139,6 +139,7 @@ public partial class Expedition
     void ResetFlow(){
         ResetIndigoWitness();
         ResetPrecisionBountyWitness();
+        ResetFormationCitation();
         ResetSkylineFlight();
         EndExchange(true);
         ResetAbilities();
@@ -220,6 +221,7 @@ public partial class Expedition
         DefendCue(source?.A.Pos,dodge>0);
         precision=label;perfectUntil=time+1.15f;flow.RewardTiming(time);
         PrecisionBountyDefense(source,label);
+        FormationDefense(source,label);
         energy=Mathf.Min(100,energy+22);recovery=0;
         // A precision evade already owns its origin's movement cue. Reward
         // that non-contact timing with a short pitched spirit chime, not

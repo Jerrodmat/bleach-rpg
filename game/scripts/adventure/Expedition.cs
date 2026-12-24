@@ -45,6 +45,7 @@ public partial class Expedition : Node3D
     static float Facing(Vector3 v)=>Mathf.Atan2(-v.X,-v.Z);
     static readonly Color ember=new("ff6443"), cyan=new("55eae6");
     public override void _Ready(){
+        FormationCitationBook.Enabled=OS.GetCmdlineUserArgs().Contains("formation-citations");
         TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
         if(!inDojo||!j.IsDraftRehearsal)ReadPreferences();
         QaCapture.Attach(this);
@@ -131,6 +132,7 @@ public partial class Expedition : Node3D
         ClearKyokaHypnosis();
         ClearAntithesis();
         EndRegalia();
+        player?.RestoreMenosV4Concealment();
         player?.Root.QueueFree();
         player=new Actor(body,Form,"",look:CurrentLook){SwordStyle=swordStyle};
         ApplyHollowForm();
@@ -431,6 +433,7 @@ public partial class Expedition : Node3D
                     if(Guest&&f!=practice)TickReplica(f,dt);
                     else TickFoe(f,dt);
                 }
+                TickFormationCitation();
                 TickQuietRoad();
                 if(Online){TickParty(dt);TickCoop(dt);}
                 if(finishDrills)FinishLessons();
@@ -670,6 +673,7 @@ public partial class Expedition : Node3D
                 if(f!=bladeShadow)wolfContacts?.Add(new(f.WorldId,f.A.Pos,f.Heavyweight?2.1f:1.36f,f==target));
             }
             if(dealt>0 && schoolBonus>0 && f==target && f!=practice && !Friendly(f))landedPair=true;
+            if(dealt>0&&f==target&&techniqueId==12)FormationContact(f,techniqueId,dealt,school);
             if(!Guest && !extra && slot==0 && f==target && dealt>0)
             {
                 IndigoContact(f,flow.Countering,flow.Aerial);
@@ -1043,6 +1047,7 @@ public partial class Expedition : Node3D
             j.Available>0?$"B   Builds   ·   {j.Available} focus available":"B   Training & builds";
         if(duel){DuelHud();return;}
         if(!j.OpeningActive&&!inDojo)UpdateStoryObjective();
+        if(FormationStatus() is {Length:>0} formationHint)hud.Objective+="\n"+formationHint;
         var f=Participating ? exchange!.Enemy : focus??pending?.Target??Closest(Form==2?18:11);
         hud.CombatHint=LaunchHint(f) is {} launch ? launch : perfectUntil>time&&flow.CounterUntil>time?
             (CanPursue && pursuitTarget!.Heavyweight ? "W + Shift  Pursue   /   LMB  Counter" : precision+"   ·   LMB  Counter"):

@@ -87,6 +87,7 @@ public partial class Expedition
         ClearWarning(ally);
         ally.Duty.Assign(1,j.PatrolIdentity.Rank,time);
         ally.Assailant=threat.WorldId;
+        FormationRally(ally,threat);
         // Return immediately to enemy attack selection. Tab still explicitly
         // locks a target; neither this command nor a passive ally fires an art.
         focus=allyFocus=null;reticle?.Hide();

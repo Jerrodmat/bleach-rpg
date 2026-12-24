@@ -255,6 +255,8 @@ internal sealed partial class Actor
                 }
                 break;
             case 3:
+            {
+                var menosAccessoryBefore=MenosV4Before(head);
                 Part(head,glow,gem,new(0,.106f,-.325f)).Scale=new(.47f,.77f,.34f);
                 foreach(int s in new[]{-1,1}){
                     Part(head,trim,fang,new(.131f*s,-.057f,-.291f),new(-24,0,-s*22)).Scale=new(.36f*s,.69f,.29f);
@@ -275,7 +277,9 @@ internal sealed partial class Actor
                         Part(head,dark,gem,new(s*.033f,-.157f,-.332f),new(0,0,-s*52)).Scale=new(.49f,.71f,.34f);
                     }
                 }
+                MenosV4RememberNew(head,menosAccessoryBefore);
                 break;
+            }
         }
     }
 }

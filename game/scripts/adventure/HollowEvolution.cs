@@ -178,8 +178,20 @@ public partial class Expedition
     bool SmallHollow => !duel && Form == 3 && j.HollowEvolutionStage == 0;
     void ApplyHollowForm()
     {
-        if (IsInstanceValid(hollowCrest)) hollowCrest!.QueueFree();
-        if (IsInstanceValid(hollowMask)) hollowMask!.QueueFree();
+        bool oldMenosV4=player.MenosV4Concealed;
+        // Restore exact original owner visibility before any mutation refit,
+        // transition, or missing-art fallback. Preserve default queue behavior.
+        player.RestoreMenosV4Concealment();
+        if (IsInstanceValid(hollowCrest))
+        {
+            hollowCrest!.QueueFree();
+            if(oldMenosV4)hollowCrest.GetParent()?.RemoveChild(hollowCrest);
+        }
+        if (IsInstanceValid(hollowMask))
+        {
+            hollowMask!.QueueFree();
+            if(oldMenosV4)hollowMask.GetParent()?.RemoveChild(hollowMask);
+        }
         hollowCrest = hollowMask = null;
         player.Root.Scale = Vector3.One;
         player.SetMenosBaseSilhouette(!duel && Form==3 && j.HollowEvolutionStage==3);
@@ -193,6 +205,6 @@ public partial class Expedition
         player.Rig.UpperBodyPivot.GetNode<Node3D>("head_pivot").AddChild(hollowMask);
         HollowInkCarapace.Fit(hollowCrest, hollowMask, stage,
             new Color(Look.Bone[CurrentLook.Skin]), SpiritTone,
-            j.EquippedMutations, j.HasMutation(HollowMutation.Talons));
+            j.EquippedMutations, j.HasMutation(HollowMutation.Talons),player);
     }
 }

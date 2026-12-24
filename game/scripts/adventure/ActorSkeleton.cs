@@ -109,9 +109,11 @@ internal sealed partial class Actor
             var paint=(ShaderMaterial)locks.MaterialOverride.Duplicate();
             paint.SetShaderParameter("weighted_hair",true);
             locks.MaterialOverride=paint;
+            var menosNapeBefore=MenosV4Before(bones);
             BindSurface(locks,fringe,p=>p.Y>-.10f
                 ?new(skullJoint,nape,Ramp(-p.Y,-.165f,.10f))
                 :new(nape,tips,Ramp(-p.Y,.10f,.50f)),true,(skullJoint,nape,tips));
+            MenosV4RememberNewNape(bones,menosNapeBefore);
         }
     }
 

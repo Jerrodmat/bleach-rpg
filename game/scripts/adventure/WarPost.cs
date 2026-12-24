@@ -69,6 +69,7 @@ public partial class Expedition
         pennant.MaterialOverride=WarActive?watchEnemy:j.WestOwner==Banner.Lantern?watchGold:watchHome;
         watchName.Text=WarActive?"Dusk patrol":j.WestBanner+(wait>0?
             $"   ·   {wait} s":"   ·   Supplies");
+        if(FormationCitationBook.Enabled&&!WarActive&&j.FormationCitation(j.WestOwner)!=null)watchName.Text+="   ·   Citation";
         watchName.Modulate=WarActive?ember:cyan;
         for (int i=0;i<2;i++)
         {
