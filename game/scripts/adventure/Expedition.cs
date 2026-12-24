@@ -392,6 +392,14 @@ public partial class Expedition : Node3D
             player.InAir=!actualFloor&&!AirWalking&&!WallRunning;
             player.VerticalSpeed=body.Velocity.Y;
             player.LocalMotion=Flat(body.GetRealVelocity()-FloorMotion).Rotated(Vector3.Up,-player.Root.Rotation.Y);
+            if(player.AerialStepActingArmed)
+            {
+                if(!AerialStepActingContext)player.ClearAerialStepActing();
+                // Reuse the existing pre-collision horizontal request.
+                // A spent movement curve can reach near zero before the
+                // authoritative dodge window ends, without hitting a wall.
+                else player.ObserveAerialStepRequest(dodge>0&&Flat(v).LengthSquared()>=.25f);
+            }
             if(!duel&&!Participating)player.ObserveGroundedTouchdown(wasAirborne,actualFloor,guard);
             float priorGroundStride=player.GroundAudioStride;
             player.Pose(time,dt,player.LocalMotion.LengthSquared()>.03f,guard);

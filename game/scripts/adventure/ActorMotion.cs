@@ -69,10 +69,12 @@ internal sealed partial class Actor
         defense=action;defenseAge=0;
         precisionPlantActive=false;
         BeginGroundEvadeGesture(action);
+        if(action!=Defense.Evade)ClearAerialStepActing();
     }
 
     public bool AirStrike {get;private set;}
     public void BeginStrike(int step,bool aerial=false,bool counter=false){
+        ClearAerialStepActing();
         ClearCloseHitPose();
         CaptureSwordAirCarry(aerial,counter);
         CapturePrecisionPlant(active:counter&&!aerial,counter:true);
@@ -214,6 +216,9 @@ internal sealed partial class Actor
             var trailing=new Vector3(.115f*side,sole+leadBend,.06f+side*lead*.105f);
             floating=floating.Lerp(trailing,glide*(1-mix));
         }
+        // The original floating stance overrides rush feet once air
+        // settles. Apply the paid airborne gesture on that same IK target.
+        if(aerialStepWeight>0)ShapeAerialStepLeg(index,sole,ref floating,ref airToe);
         foot=foot.Lerp(floating,air);
         float touchdownPlant=ShapeGroundedTouchdown(index,sole,ref foot);
         // Keep the support sole on the floor when the full stride would
@@ -303,6 +308,7 @@ internal sealed partial class Actor
         defenseAge+=dt;
         if(defenseAge>=.29f)defense=Defense.None;
         UpdateGroundEvadeGesture(dt);
+        UpdateAerialStepActing(dt,guarding);
         if(Swing==0&&Dashing)attackAge=2;
         Swing=Mathf.Max(0,Swing-dt);
         if(Swing<=0){TwinCrossCue=false;wolfPresentationAim=null;ClearGinjoNamedPose();ClearForniNamedPose();}
@@ -423,6 +429,14 @@ internal sealed partial class Actor
         float bank=flinch.Z+stance.Lean*rest+Mathf.Lerp(.095f*arc+.23f*turn*wind-.055f*walk,key.Spine.Z*rad,mix);
         if(activeTravelStyle==2)bank+=.37f*turn*styleWeight;
         bank-=.18f*groundEvadeDirection.X*groundEvadeWeight;
+        if(aerialStepWeight>0)
+        {
+            // Sideways air steps lean along real travel, backwards steps
+            // lift out of the generic forward dash tuck. No root tilt,
+            // pose keys, contact clock or weapon socket overrides.
+            bank-=.24f*aerialStepBearing.X*aerialStepWeight*air;
+            pitch+=.30f*(.55f+Mathf.Max(0,aerialStepBearing.Z))*aerialStepWeight*air;
+        }
         bank-=.16f*recoil*closeHitLocal.X;
         float chestTurn=bodyYaw+(gait.Twist*walk+.12f*block)*(1-mix);
         height-=.112f*groundGather;

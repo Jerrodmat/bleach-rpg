@@ -104,8 +104,12 @@ public partial class Expedition
         var trail=RealmVisits.For(j.Realm);
         int next=j.RealmVisitStep(j.Realm);
         if (next>=trail.Length) return;
-        var diff=Flat(trail[next].Point-body.Position).Rotated(Vector3.Up,-yaw);
+        var goal=trail[next].Point;
+        var gate=PaleCourtGateApproach(goal);
+        var diff=Flat((gate?.Point??goal)-body.Position).Rotated(Vector3.Up,-yaw);
         hud.Signals.Add(new(new Vector2(diff.X,diff.Z),VisitColour,true));
+        if(gate is {} approach&&(townPin==null||townPin.Value.Point==goal))
+            hud.PaleCourtGateHint=approach.Hint;
     }
 
     int NearVisit()

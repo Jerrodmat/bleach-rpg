@@ -8,6 +8,7 @@ public partial class Expedition
     void Sense()
     {
         hud.WatchSightlineHint="";
+        hud.PaleCourtGateHint="";
         hud.Sensing=!duel && !inDojo && panel==null && Input.IsKeyPressed(Key.Q);
         if(!hud.Sensing) return;
         hud.Signals.Clear();
@@ -61,7 +62,7 @@ public partial class AdventureHud
     public readonly record struct SignalPoint(Vector2 Offset,Color Tint,bool Strong);
     public readonly List<SignalPoint> Signals=[];
     public bool Sensing;
-    public string NearestRoost="",WatchSightlineHint="";
+    public string NearestRoost="",WatchSightlineHint="",PaleCourtGateHint="";
 
     void DrawSense()
     {
@@ -89,6 +90,10 @@ public partial class AdventureHud
         if(WatchSightlineHint.Length>0){
             Ribbon(-105,138,210,24,20);
             Text(WatchSightlineHint,-102,155,13,new("ffe0a0"),204,HorizontalAlignment.Center,true);
+        }
+        else if(PaleCourtGateHint.Length>0){
+            Ribbon(-105,138,210,24,20);
+            Text(PaleCourtGateHint,-102,155,13,new("8fe8ff"),204,HorizontalAlignment.Center,true);
         }
         else if(NearestRoost.Length>0){
             Ribbon(-93,138,186,24,20);

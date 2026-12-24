@@ -10,14 +10,15 @@ public partial class Expedition
     readonly record struct Destination(string Name,Vector3 Point,int NameRoad=-1,
         int NameRealm=-1,NameTrailStage NameStage=NameTrailStage.Offered);
     Destination? townPin;
-    readonly record struct PinApproach(Vector3 Point,string Hint);
+    readonly record struct PinApproach(Vector3 Point,string Hint,string Caption="Via stairs");
 
-    // Only route the two existing roof quests via the physical west staircase.
+    // Route only the known, physically verified approaches for existing goals.
     // The selected destination remains the quest itself, not a temporary pin.
     // No pathfinding, movement, quest credit or teleport is performed here.
     PinApproach MapApproach(Destination selected)
     {
         var goal=selected.Point;
+        if(PaleCourtGateApproach(goal) is {} gate)return gate;
         var p=body.Position;
         if(j.Realm!=0 || Flying || AirWalking ||
             (!goal.IsEqualApprox(SchoolChime) && (j.Route!=2 || !goal.IsEqualApprox(EchoSite))))
@@ -336,7 +337,7 @@ public partial class Expedition
             sheet.DrawLine(here+dir*9,here+dir*21,mint,3,true);
             Text(playerPos==here?"●   You":"●   You are beyond this map",28,612,16,mint);
             if(mapObjective==null&&roostPin<0)Text(townPin is {} current?"Tracking   /   "+current.Name+
-                (MapApproach(current).Hint.Length>0?"   ·   Via stairs":""):"No waypoint selected",329,612,16,paper);
+                (MapApproach(current) is {Hint.Length:>0} footerApproach?"   ·   "+footerApproach.Caption:""):"No waypoint selected",329,612,16,paper);
         }
         sheet.Draw+=Paint;
         // Reserve independent title/context, action/status and destination

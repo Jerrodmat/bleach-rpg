@@ -21,6 +21,7 @@ public partial class Expedition
     void ResetMovement()
     {
         ResetTraversal();
+        player?.ClearAerialStepActing();
         DropBufferedCombatStep();
         ClearKineticStepWake();
         if (wake!=null) wake.Emitting=false;
@@ -113,8 +114,18 @@ public partial class Expedition
             trackStep = true;
         }
         dash = stepRecovery;
+        // Only this successful paid combat Shift can arm local aerial
+        // acting. No ordinary travel, vertical step, pursuit or NPC dash.
+        if(Actor.AerialStepActingEnabled)
+            player.ArmAerialStepActing(AerialStepActingContext&&
+                !body.IsOnFloor()&&verticalStep==0&&!HeightStep&&
+                footwork.Heading.Y<=.001f&&MovementInput().Y<=.001f);
         return true;
     }
+
+    bool AerialStepActingContext=>Form!=0&&life>0&&panel==null&&!duel&&!Guest&&!OnlineBusy&&
+        !inDojo&&dojo==null&&!j.OpeningActive&&practice==null&&!Participating&&clash==null&&
+        !AirWalking&&!WallRunning&&MovementCombat;
 
     Vector3 MoveAdventure(Vector3 motion,Vector3 dir,float dt)
     {
