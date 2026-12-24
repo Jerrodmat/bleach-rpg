@@ -48,6 +48,7 @@ public partial class Expedition
             }
             range = AerialProgress.PursuitRange(j.Movement.Footwork);
         }
+        else if (TakeHymnReturn(out end,out range)) chasing = false; // Height step only, no pursuit XP.
         else if (focus is { Hp: >0 } target && Mathf.Abs(target.A.Pos.Y - stepOrigin.Y) > 1)
             end = target.A.Pos;
         else return;

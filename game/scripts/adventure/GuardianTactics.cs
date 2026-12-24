@@ -24,6 +24,7 @@ public partial class Expedition
             Tracking = false;
             ParriedUntil=0;
             BurstUntil = NextBurst = 0;
+            if (CountercurrentSpent) EndCountercurrent(reset: true);
             if (!Mind.Reset()) return;
             A.VerticalSpeed = 0;
             A.FastTravel = false;
@@ -96,6 +97,7 @@ public partial class Expedition
             TickGuardianStrike(f,dt);
             return true;
         }
+        CheckCountercurrent(f);
         actor.Dashing = false;
         if(f.ChoirBreathUntil>time&&ChoirReturnOwner(f))
         {
@@ -159,7 +161,7 @@ public partial class Expedition
         // Pause completely during the punish window. Afterwards the archer
         // backs off, the swordsman circles and the Hollow chases its prey.
         Vector3 velocity = Vector3.Zero;
-        if (!exposed && f.Windup <= 0)
+        if (!exposed && f.Windup <= 0 && f.Countercurrent != BowBeat.Breach)
         {
             float preferred = j.Realm switch { 0 => 9, 1 => 2.6f, _ => 2 };
             float approach = Mathf.Clamp((gap-preferred)*2,-3,actor.Flying ? 10 : j.Realm==2 ? 6 : 4.6f);
@@ -170,6 +172,8 @@ public partial class Expedition
         }
         actor.LocalMotion = velocity.Rotated(Vector3.Up,-actor.Root.Rotation.Y);
         if (f.Windup<=0) actor.Tag.Text = f.ParriedUntil>time ? "STAGGERED" : exposed ? "EXPOSED" : j.BossName;
+        if (f.Countercurrent == BowBeat.Breach)
+            actor.Tag.Text = exposed ? "BOW BREACHED · EXPOSED" : "BOW BREACHED";
         actor.Pose(time,dt,velocity.LengthSquared()>.01f);
         return true;
     }
@@ -177,6 +181,8 @@ public partial class Expedition
     void CommitGuardianStrike(Foe f, Vector3 forward, float gap, bool dive)
     {
         ClearTollVolleyReangle(f);
+        bool offered = OfferCountercurrentRain(f, gap, dive);
+        f.Mind.CountercurrentRead = offered;
         // The health gate is authoritative: TickSignature finishes the
         // entire shield/stagger phrase before ordinary tactics can resume.
         // Never apply this solo Warden response to the legacy party AI.
@@ -219,6 +225,7 @@ public partial class Expedition
         else if(!attack.GuardPressure || !audio.PlayGuardPressureTell(attack.Move switch
             { GuardianMove.Rain=>0,GuardianMove.Binding=>1,GuardianMove.Tremor=>2,_=>-1 }))
             audio.Play(AnimeSfxKind.KidoChime,j.Realm==2 ? .68f : 1.22f,-8);
+        CountercurrentCommitted(f, attack, gap, offered);
     }
 
     bool TollCloseSolo(Foe f)=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
@@ -249,6 +256,7 @@ public partial class Expedition
     void TickGuardianStrike(Foe f, float dt)
     {
         var attack = f.AttackPlan;
+        CheckCountercurrent(f);
         float lead = GuardianPresentationProgress.ReleaseLead(j.Realm);
         if (f.Windup > lead && f.Windup-dt <= lead) f.A.BeginStrike(attack.Melee ? 3 : 1);
         f.Windup = Mathf.Max(0,f.Windup-dt);
@@ -268,6 +276,7 @@ public partial class Expedition
             next.Y=AerialProgress.DiveHeight(f.Takeoff.Y,f.Aim.Y,t);
             if (!ClearPhysicalMovementSegment(start,next))
             {
+                if (f.Countercurrent == BowBeat.Fall) f.EndCountercurrent();
                 ClearWarning(f);
                 f.Delay=.65f;
                 BossMotion(f,Vector3.Zero);
@@ -326,6 +335,7 @@ public partial class Expedition
         if(j.Realm==2)
             f.Mind.ObserveChoirLeap(!Online && f.SignatureUntil==0 && f.Hp<=SignatureProgress.Gate(f.Max),
                 avoided && !inMark && visible);
+        CountercurrentImpact(f, inMark, visible, avoided);
         if (!avoided && guard && attack.GuardPressure)
         {
             energy = Mathf.Max(0,energy-35);

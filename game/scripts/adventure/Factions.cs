@@ -90,6 +90,14 @@ public partial class Expedition
             var button=card.GetChild<Button>(-1);
             button.Name="FactionPledge"+key;button.Disabled=selected||locked!=null;
             button.TooltipText=locked??(selected?"This faction is active.":"Renown stays earned; current patrol kills reset if switching.");
+            if(OathRole.Enabled)
+            {
+                var role=side==Banner.Home?OathRole.Home:OathRole.Lantern;
+                var passive=Passive.Book[(int)role.Id];
+                string state=j.ActiveTalent==role.Id?"Equipped":role.Earned(j)?"Available":"Requirements";
+                Button(card,$"{passive.Name}   ·   {state}   /   F1",()=>OpenSkills(false,selectedPassive:role.Id));
+                card.GetChild<Button>(-1).Name="OathRole"+key;
+            }
         }
         Offer(Banner.Home,j.HomeFaction,"basic","f4c574",Motif.Fang);
         Offer(Banner.Lantern,"Lantern Pact","art","89dfd4",Motif.Star);

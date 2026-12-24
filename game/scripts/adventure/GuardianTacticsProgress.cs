@@ -77,6 +77,7 @@ internal struct GuardianMind
     bool choirLeapEscaped,tollRepulseParried,wardenSideEscaped,wardenMidrangeFlashCut;
     public bool ChoirGroundAnswer { get; private set; }
     public bool TollCloseAnswer { get; private set; }
+    internal bool CountercurrentRead;
 
     // Only a live, grounded post-Lattice midrange lane can teach this
     // counter-pattern. The impact resolver owns the geometric observation.
@@ -159,6 +160,11 @@ internal struct GuardianMind
         TollCloseAnswer=allowTollCloseAnswer&&realm==0&&tollRepulseParried&&gap<3.5f&&
             !answer&&!pressure&&!dive&&!released;
         tollRepulseParried=false;
+        // Consume the witnessed cut-in once, on an actual commitment.
+        // Never invert a priority Volley, close burst, dive or guard answer.
+        bool rain = CountercurrentRead && realm == 0 && gap is >= 4.5f and <= 10f &&
+            Last == GuardianMove.Arrow && !answer && !pressure && !released && !dive;
+        CountercurrentRead = false;
         bool wardenMidrange=allowWardenCrossAnswer&&realm==1&&postSignature&&gap>=3.6f&&gap<6f;
         bool wardenCrossAnswer=wardenMidrange&&wardenSideEscaped&&!answer&&!pressure&&!dive;
         wardenSideEscaped=false; // any real next commitment consumes the observation
@@ -183,6 +189,7 @@ internal struct GuardianMind
             _ => throw new ArgumentOutOfRangeException(nameof(realm))
         };
         wardenMidrangeFlashCut=wardenMidrange&&Last==GuardianMove.FlashCut;
+        if (rain && Last == GuardianMove.Volley) Last = GuardianMove.Rain;
         return GuardianAttack.For(Last.Value);
     }
 }

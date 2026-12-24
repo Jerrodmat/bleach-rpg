@@ -19,6 +19,7 @@ public partial class Expedition
     void CycleMasteredRival()
     {
         if(!inDojo||!dojoMasteredRival)return;
+        mirrorRelay?.Leave();
         dojoRival=MasteredRivalBook.Next(dojoRival);
         dojoDuel=true;
         ResetDojo();
@@ -62,6 +63,7 @@ public partial class Expedition
             dojoPracticeLabel=practiceLabel,dojoMasteredRival=masteredRival,
             swordStyle=guest.IsDraftRehearsal?swordStyle:0,cinematic=guest.IsDraftRehearsal?cinematic:true};
         room.AddChild(dojo);
+        if(masteredRival&&CanMountMirrorRelay(guest))dojo.mirrorRelay=new();
         var rehearsal=dojo;
         dojoWarmup=guest.IsDraftRehearsal?null:QaReleaseWarmup.TryStart(this,frame,room,rehearsal,rehearsal.worldActors,rehearsal.camera,
             guest.ActiveSchool?.Name,()=>{
@@ -102,6 +104,7 @@ public partial class Expedition
                     if(k.Pressed)LeaveRehearsal();
                     return;
                 case Key.R: if(k.Pressed)dojo.ResetDojo();return;
+                case Key.J: if(k.Pressed)dojo.NextMirrorRelay();return;
                 case Key.H: if(k.Pressed)dojo.CycleDojoTrial();return;
                 // T is the field faction key, but this isolated input
                 // router already consumes it before any field action.
@@ -109,6 +112,8 @@ public partial class Expedition
                 case Key.F:
                     if(k.Pressed)
                     {
+                        if(dojo.mirrorRelay is {Passed:true})return;
+                        dojo.mirrorRelay?.ClearWindow();
                         dojo.dojoDuel=!dojo.dojoDuel;
                         ClearWarning(dojo.foes[0]);
                         dojo.foes[0].Delay=.25f;
@@ -157,6 +162,7 @@ public partial class Expedition
         yaw=0; pitch=.14f; zoom=6;
         dojoDamage=dojoCombos=0;
         dojoTrial.Reset();
+        if(mirrorRelay is {Active:true})ResetMirrorRelay();
         dojoCelebration=0;
         body.Position=new(0,0,4);
         body.Velocity=Vector3.Zero;
@@ -201,6 +207,7 @@ public partial class Expedition
             f.A.LocalMotion=Vector3.Zero;
             f.A.Pose(time,dt,false);
         }
+        if(mirrorRelay is {Active:true})ObserveMirrorSweep(f);
     }
 
     void DojoSuccess(School s)
@@ -246,6 +253,7 @@ public partial class Expedition
             hud.Track(new("Mirror lesson · "+dojoTrial.Name,DojoTrialInstruction(pair),Done:dojoTrial.Step,Total:DojoTrialProgress.Goal),
                 $"{gap:0.0} m   ·   No saves");
         hud.IdentityLine=$"V    →    {start}    →    {end}    ·    +{s.Bonus}% finale";
+        if(mirrorRelay!=null)MirrorRelayHud();
     }
 }
 

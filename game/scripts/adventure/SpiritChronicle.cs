@@ -23,6 +23,7 @@ public partial class Expedition
 
     void BuildChronicle()
     {
+        ResetAquifer();
         chronicleMarkers.Clear();chronicleScan=-1;chronicleSeconds=0;
         if(!ChronicleReady)return;
         var pale=new StandardMaterial3D{AlbedoColor=new Color("293344"),Roughness=.86f};
@@ -61,6 +62,7 @@ public partial class Expedition
 
     string ChroniclePrompt()
     {
+        if(AquiferPrompt() is {Length:>0} spring)return spring;
         if(NearChronicle() is not {} site)return "";
         int stage=j.ChronicleStage(site.Id);
         if(!ChronicleQuiet)return "Chronicle · Leave combat to listen";
@@ -73,6 +75,7 @@ public partial class Expedition
 
     void TickChronicle(float dt)
     {
+        TickAquifer(dt);
         if(!ChronicleReady)
         {
             foreach(var m in chronicleMarkers)m.Root.Hide();
@@ -115,6 +118,7 @@ public partial class Expedition
 
     void InteractChronicle()
     {
+        if(InteractAquifer())return;
         if(NearChronicle() is not {} site||!ChronicleQuiet)return;
         int stage=j.ChronicleStage(site.Id);
         if(stage==1){Notify("Hold Q here to hear the memory");return;}
@@ -153,6 +157,7 @@ public partial class Expedition
                     OpenChronicleSite(site);
                 });
             }
+        if(stage==3&&site.Id==8)OfferAquifer(list,true);
         if(stage==3)OfferChroniclePaths(list,site.Id);
         Button(list,"Open outer atlas",OpenChronicle);
         Button(list,"Return to field",Close);
@@ -161,6 +166,7 @@ public partial class Expedition
     bool ChronicleRefuge(Vector3 at)
     {
         if(!ChronicleReady)return false;
+        if(AquiferRefuge(at))return true;
         foreach(var site in SpiritChronicle.For(j.Realm))
             if(j.ChronicleStage(site.Id)==3&&at.DistanceSquaredTo(ChroniclePoint(site,2))<=4.5f*4.5f)
                 return ChronicleQuiet;
@@ -225,6 +231,7 @@ public partial class Expedition
             Button(list,$"{i+1}  ·  {site.Name}   /   {ChronicleStatus(stage)}",()=>
                 SetTownPin(site.Name+" · "+ChronicleStatus(stage),ChroniclePoint(site,stage)));
         }
+        OfferAquifer(list,false);
         Button(list,"Clear pin",()=>{townPin=null;Close();Notify("Map pin cleared");});
         Button(list,"Central map   ·   Z",OpenTownMap);
         Button(list,"Return to field",Close);

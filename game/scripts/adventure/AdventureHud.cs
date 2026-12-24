@@ -147,6 +147,7 @@ public partial class AdventureHud : CanvasLayer
         _canvas.Scale = Vector2.One * scale;
         _width = viewport.X / scale;
         _height = viewport.Y / scale;
+        SyncDefenseReadout();
         _canvas.QueueRedraw();
     }
 
@@ -228,7 +229,8 @@ public partial class AdventureHud : CanvasLayer
         if (CombatHint.Length > 0 && !Directing)
         {
             bottom -= 35;
-            Notice(CombatHint, bottom, Gold, 17);
+            if (defenseReadout?.Visible != true)
+                Notice(CombatHint, bottom, Gold, 17);
         }
         if (Prompt.Length > 0) DrawPrompt(bottom -= 44);
         if (Message.Length > 0 && !Directing)

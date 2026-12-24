@@ -28,7 +28,9 @@ public sealed class IndigoLessonTests
         Assert.Equal(10,(int)Talent.Calling);
         Assert.Equal(11,(int)Talent.StillThread);
         Assert.Equal(12,(int)Talent.WindThread);
-        Assert.Equal(13,TrainingFolioBook.FirstIndex);Assert.Equal(16,Passive.Book.Length);
+        Assert.Equal(13,TrainingFolioBook.FirstIndex);Assert.Equal(15,(int)Talent.SkyCadence);
+        Assert.Equal(16,(int)Talent.Vanguard);Assert.Equal(17,(int)Talent.Lampkeeper);
+        Assert.Equal(18,Passive.Book.Length);
         Assert.True(j.IndigoAvailable&&j.CanManageBattleSets);
         Assert.Equal(IndigoLesson.None,j.IndigoStudy);
         Assert.False(j.HasTalent(Talent.StillThread));Assert.False(j.EquipTalent(Talent.WindThread));

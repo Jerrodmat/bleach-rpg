@@ -41,6 +41,7 @@ public partial class Expedition
     void BuildResidents()
     {
         walkers.Clear();
+        BuildArrowInk();
         for(int road=0;road<3;road++){
             var person=Neighborhood[j.Realm*3+road];
             var actor=new Actor(worldActors,person.Form,person.Name,look:person.Look);
@@ -92,6 +93,7 @@ public partial class Expedition
             a.Pose(WorldTime+road,walker.PoseAge,p.Direction!=0,alarm>.6f);
             walker.PoseAge=0;
         }
+        TickArrow(dt);
     }
 
     int NearbyResident()
@@ -153,6 +155,7 @@ public partial class Expedition
         string title=person.Name+"   /   "+person.Work;
         var list=Menu(title,$"“{greeting}”\n\n{RoadNews()}");
         OfferNameResident(list,road);
+        OfferArrowResident(list,road);
         Button(list,j.HeardResident(road)?"Hear the story again":"Listen to "+person.Name,()=>{
             string result=j.HearResident(road);
             if(result.Length>0)Progress(result);
@@ -160,6 +163,7 @@ public partial class Expedition
                 j.LocalVoices==3?"All three voices heard   ·   "+j.RealmName:
                 $"Local voices   {j.LocalVoices}/3   ·   Hear all three for 15 XP and 8 coins.\nFind the walkers on the south, east and west roads.";
             var reply=Menu(title,$"“{person.Line}”\n\n{status}");
+            OfferArrowResident(reply,road);
             Button(reply,"Ask about the missing bell",()=>{
                 var memory=Menu(title,"“"+j.StreetMemory+"”");
                 Button(memory,"Leave",Close);

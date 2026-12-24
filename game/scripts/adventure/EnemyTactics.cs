@@ -110,10 +110,13 @@ public partial class Expedition
         if(recovering)forward=-actor.Root.Basis.Z.Normalized();
         var side=forward.Cross(Vector3.Up);
         bool giveSpace=MawPairReserved(foe);
+        bool pack=!retreat&&DunePackMember(foe),circling=false;
         float separate=0;
         foreach(var other in foes)
         {
             if(other==foe || other.Hp<=0 || other==practice)continue;
+            if(pack&&(other.HunterLunge||other.HunterRestUntil>time)&&DunePackMember(other)&&DuneHunterSpace(other))
+                circling=giveSpace=true;
             var offset=actor.Pos-other.A.Pos;
             var warningOffset=actor.Pos-(other.HunterLunge?other.HunterLanding:other.A.Pos);
             if(other.Windup>0 && EnemyProgress.Overlap(EnemyRadius(foe),Radius(other),
@@ -164,7 +167,7 @@ public partial class Expedition
         actor.LocalMotion=motion.Rotated(Vector3.Up,-actor.Root.Rotation.Y);
         bool moving=motion.LengthSquared()>.01f;
         actor.Tag.Text=lesson && (order.Strike || recovering) ? SentryCue(foe.SentryRest,moving) :
-            order.Strike?"DODGE":FoeName(foe);
+            order.Strike?"DODGE":circling&&gap<4.2f?"CIRCLING":FoeName(foe);
         if(foe.SentryRest==SentryRecovery.Kneel)
             actor.Kneel(time,dt,EnemyProgress.SentryRest-foe.Delay);
         else actor.Pose(time,dt,moving,lesson && order.Strike);

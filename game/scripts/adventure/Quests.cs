@@ -61,6 +61,7 @@ public partial class Expedition
         if(Near(courierPos))return "E Speak with "+Courier;
         if(memory.Visible&&Near(memoryPos))return "E Recover the "+Relic;
         if(AtPlatform)return PlatformPrompt;
+        if(ArrowInteraction)return ArrowPrompt();
         if(NearOriginEcho)return CanReadHere ? "E "+j.PersonalEcho!.Title : "E Clear the nearby threat first";
         string light=EventPrompt();
         if(light.Length>0)return light;
@@ -168,6 +169,7 @@ public partial class Expedition
             Button(list,"Leave",Close);
         }else if(memory.Visible&&Near(memoryPos)){memory.Hide();j.Errands[r]=2;Progress("Return to "+Courier);if(PartyJoined)ShareDiscovery(true);}
         else if(AtPlatform)OpenPlatform();
+        else if(ArrowInteraction)InspectArrow();
         else if(NearOriginEcho)InspectOriginEcho();
         else if(EventPrompt().Length>0)InteractEvent();
         else if(InteractRoost())return;

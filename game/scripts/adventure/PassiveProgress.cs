@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Adventure;
 
 // Explicit save values. Only one optional talent can be active beside the racial and V perks.
-internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10, StillThread=11, WindThread=12, CounterBreath=13, FarRhythm=14, SkyCadence=15 }
+internal enum Talent { None=0, Resolve=1, Mercy=2, Edge=3, Archive=4, Patrol=5, Crane=6, Seal=7, Feather=8, Companion=9, Calling=10, StillThread=11, WindThread=12, CounterBreath=13, FarRhythm=14, SkyCadence=15, Vanguard=16, Lampkeeper=17 }
 internal sealed record Passive(string Name,string Source,string Effect,Func<Journey,bool> Learned)
 {
     internal static readonly Passive[] Book =
@@ -24,7 +24,9 @@ internal sealed record Passive(string Name,string Source,string Effect,Func<Jour
         new("Wind Thread","Suzu · Indigo forms","An aerial combo finisher restores 6 SP.",j=>j.IndigoThread(IndigoLesson.Wind)),
         new("Counter Breath","Nao · Training folio · 55 coins","A confirmed basic counter restores 10 SP.",j=>j.HasTrainingFolio(Talent.CounterBreath)),
         new("Far Rhythm","Nao · Training folio · 55 coins","Land a damaging core art from at least 10 m to restore 10 SP.",j=>j.HasTrainingFolio(Talent.FarRhythm)),
-        new("Sky Cadence","Nao · Training folio · 55 coins","A non-counter aerial basic finisher cuts 2 s from your first core art cooldown.",j=>j.HasTrainingFolio(Talent.SkyCadence))
+        new("Sky Cadence","Nao · Training folio · 55 coins","A non-counter aerial basic finisher cuts 2 s from your first core art cooldown.",j=>j.HasTrainingFolio(Talent.SkyCadence)),
+        new("Vanguard","Home oath · Master your second core art","Link your second core art to shorten your ultimate cooldown.",OathRole.Home.Available),
+        new("Lampkeeper","Lantern oath · Master your first core art","Land a warded first art from 8 m or farther to shorten your ward cooldown.",OathRole.Lantern.Available)
     ];
 }
 
@@ -91,13 +93,17 @@ internal sealed class PassiveTracker
 {
     internal const float Delay=5;
     float ready;
-    internal Journey.ArtPerk Trigger(Journey j,float now,ReleaseHit hit,bool live,bool allowBond=false,BondContact bond=default)
+    internal Journey.ArtPerk Trigger(Journey j,float now,ReleaseHit hit,bool live,bool allowBond=false,BondContact bond=default,
+        OathRoleContact? role=null)
     {
         if(!live || !float.IsFinite(now) || now<ready)return default;
         int activeBond=allowBond?j.ActiveCompanionBond:0;
         if(bond.Confirmed&&activeBond==0)return default; // never double-proc legacy
-        Journey.ArtPerk perk=j.ActiveTalent switch
+        var talent=j.ActiveTalent;
+        if(role.HasValue&&(bond.Confirmed||OathRole.For(talent)==null))return default;
+        Journey.ArtPerk perk=talent switch
         {
+            Talent.Vanguard or Talent.Lampkeeper when role is {} contact=>OathRole.For(talent)!.Benefit(j,hit,contact),
             Talent.Resolve when hit.Ground && hit.Finish => new(Spirit:6),
             Talent.Mercy when hit.Basic && hit.Counter => new(Heal:(j.BaseHp*3+50)/100),
             Talent.Edge when hit.Linked && hit.Slot is 1 or 2 or 4 => new(Step:true),

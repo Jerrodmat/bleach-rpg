@@ -44,12 +44,14 @@ public partial class Expedition
             string name=id switch{11=>school?.Starter.Name??"Opener",12=>school?.Finale.Name??"Release art",_=>technique?.Name??"Race technique"};
             return (index<0?"—":Journey.KeyLabel(index))+" "+name;
         }));
+        string role=OathRole.Enabled&&OathRole.For(set.Talent) is {} oath ?
+            "\n"+oath.KitGuide(j,set.Bar):"";
         return $"{school?.Title??"Origin path"}   ·   {school?.Stat.ToString()??"Origin scaling"}\n"+
             $"{technique?.Name??"No race technique"}   /   {Passive.Book[(int)set.Talent].Name}\n"+
             $"{trophy.Name}{(trophy.Id>0?" · "+trophy.Effect:"")}   /   {plan.Signature}\n"+
             $"Ground +{stats.Bonus(Discipline.Zanjutsu)}%   ·   Air +{stats.Bonus(Discipline.Hoho)}%   ·   Counter +{stats.Bonus(Discipline.Hakuda)}%   ·   Art +{stats.Bonus(Discipline.Arts)}%\n"+
             $"HP {j.BaseHp+stats.Health}   ·   Dodge {stats.DodgeCost} SP"+
-            (j.CombatLevel<j.Level?$"   ·   Synced Lv {j.CombatLevel}":"")+"\n"+skillKeys;
+            (j.CombatLevel<j.Level?$"   ·   Synced Lv {j.CombatLevel}":"")+"\n"+skillKeys+role;
     }
 
     string SharedMasteryCaption()=>j.Route switch
@@ -103,6 +105,8 @@ public partial class Expedition
                 var group=Card($"INSCRIPTION {slot+1:00}","89dfd4",$"BattleSetCard{slot+1}",saved);
                 if(saved!=null&&!TrainingFolioBook.Enabled&&TrainingFolioBook.IsFolio(saved.Talent)&&j.OwnsTrainingFolio(saved.Talent))
                     Line(group,"Recorded · Training folio audition disabled. This saved kit is retained; re-enable the feature to equip it.",15,"becfe0");
+                else if(saved!=null&&!OathRole.Enabled&&OathRole.For(saved.Talent)?.Earned(j)==true)
+                    Line(group,"Recorded · Oath roles disabled. Enable them to equip this saved kit.",15,"becfe0");
                 else if(saved==null||!j.BattleSetAvailable(slot))
                     Line(group,"Unrecorded   ·   Save your currently equipped kit here.",15,"becfe0");
                 else

@@ -8,7 +8,7 @@ public partial class Expedition
     // A voluntary Name Trail resident pin also retains the exact scene it
     // was requested for; a different pin naturally replaces it.
     readonly record struct Destination(string Name,Vector3 Point,int NameRoad=-1,
-        int NameRealm=-1,NameTrailStage NameStage=NameTrailStage.Offered);
+        int NameRealm=-1,NameTrailStage NameStage=NameTrailStage.Offered,int ArrowRoad=-1);
     Destination? townPin;
     readonly record struct PinApproach(Vector3 Point,string Hint,string Caption="Via stairs");
 
@@ -85,6 +85,7 @@ public partial class Expedition
 
     void CheckTownPin()
     {
+        if(WaitForArrowResident())return;
         RefreshNameResidentPin();
         if(townPin is not {} target)return;
         if(target.NameRoad>=0)

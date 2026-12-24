@@ -16,6 +16,16 @@ Follow the diamond and distance in the upper right. Move with **WASD**, turn wit
 
 During the [ambush](docs/path-drain.png), the Hollow tries to drain the relic. You have 4.5 seconds to interrupt with **2** against the hunter or **1** against the sentry. A combo finisher or counter works against either. Break the drain and win for 15 extra coins. If it finishes, the Hollow heals and the fight continues. Win and enter the crossing to start chapter two.
 
+### Optional v125 adventure playtest
+
+The previous v124 preview remains available. The new opt-in test track adds:
+
+- **Combat:** Hollow Hymn raid counterplay; Tollkeeper Countercurrent; Twin Rivers release draw; coordinated Dune Pack pressure; and the mastery-gated Mirror Relay. The latter also needs `mastered-rivals`.
+- **RPG:** earned oath roles, Karakura's Backward Arrow, Hueco's Aquifer, live art mastery and keybinding hints, and first-hunt guidance responding to actual out-of-reach and obstructed attacks.
+- **Presentation:** Flood Shark release, travel look-ahead camera, road-pattern filtering and clearer defense readout.
+
+See [v125 component validation scope](tests/SchoolArena/v125-scope.md) for exact command-line arguments, fixture reconstruction, and known exclusions. The normal launch retains existing behavior. These are optional adventure features, not new humanoid models.
+
 ### Optional v124 playtest features
 
 The original route remains available by launching normally. To try the new adventure features together, pass these user arguments to Godot or to the standalone Windows executable (after the `--` separator):

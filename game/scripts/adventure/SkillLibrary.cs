@@ -34,16 +34,20 @@ internal sealed partial class SkillBook
         sheet.AddChild(library);
         library.AddChild(new ColorRect{Color=Ink,Size=sheet.Size});
         library.AddChild(new ColorRect{Color=tint,Size=new(1120,3)});
-        int count=tab switch { 0=>j.Schools.Length+1,1=>j.Disciplines.Length,_=>TrainingFolioBook.Enabled?Passive.Book.Length:TrainingFolioBook.FirstIndex };
+        int[]? passives=tab==2?OathRole.VisiblePassives():null;
+        int IdAt(int index)=>passives?[index]??index;
+        int count=tab switch { 0=>j.Schools.Length+1,1=>j.Disciplines.Length,_=>passives!.Length };
         int active=tab switch { 0=>j.SchoolIndex+1,1=>j.DisciplineIndex,_=>(int)j.ActiveTalent };
         int pick=preview??(tab==0 && active==0 ? 1 : Math.Max(0,active));
-        pick=Math.Clamp(pick,0,count-1);
+        int position=passives==null?Math.Clamp(pick,0,count-1):Math.Max(0,Array.IndexOf(passives,pick));
+        pick=IdAt(position);
+        var role=tab==2?OathRole.For((Talent)pick):null;
         bool folio=tab==2&&TrainingFolioBook.IsFolio((Talent)pick);
         bool discovered=tab==1 && discoveries?.Review(j,pick)==true;
         var courier=tab==2?CourierMemory.For((Talent)pick):null;
         var courierAction=courier==null?CourierMemoryAction.None:j.CourierRoute(courier.Perk);
         bool trackCourier=courier!=null&&CourierMemory.CanTrack(courierAction);
-        int page=pick/PerPage;
+        int page=position/PerPage;
         int pages=(count+PerPage-1)/PerPage;
         bool Available(int i)=>tab switch
         {
@@ -78,7 +82,7 @@ internal sealed partial class SkillBook
             $"     /     {count} CHOICES",34,100,510,26,14,Gold);
         for(int i=page*PerPage;i<Math.Min(count,(page+1)*PerPage);i++)
         {
-            int n=i;
+            int n=IdAt(i);
             bool open=Available(n);
             var b=Add("",34+268*(i%2),142+67*((i%PerPage)/2),257,58,()=>Library(tab,n));
             if(tab==2)b.Name="PassiveOption"+n;
@@ -104,9 +108,9 @@ internal sealed partial class SkillBook
         }
         if(pages>1)
         {
-            Add("‹   Previous",34,564,152,44,()=>Library(tab,((page+pages-1)%pages)*PerPage));
+            Add("‹   Previous",34,564,152,44,()=>Library(tab,IdAt(((page+pages-1)%pages)*PerPage)));
             Copy($"Page  {page+1}  /  {pages}",243,564,154,44,16,Muted);
-            Add("Next   ›",407,564,152,44,()=>Library(tab,((page+1)%pages)*PerPage));
+            Add("Next   ›",407,564,152,44,()=>Library(tab,IdAt(((page+1)%pages)*PerPage)));
         }
         var border=new ColorRect{Color=Edge,Position=new(580,102),Size=new(1,503)};
         library.AddChild(border);
@@ -168,14 +172,19 @@ internal sealed partial class SkillBook
         {
             var perk=Passive.Book[pick];
             bool familiar=CompanionBondBook.Enabled&&(Talent)pick==Talent.Companion;
-            Copy(perk.Source,607,186,475,58,18,tint);
-            Copy(familiar?CompanionBondBook.Effect(j.SelectedCompanionBond):perk.Effect,
-                607,263,475,courier==null?123:103,20,Paper).Name="PassiveEffect";
+            Copy(role?.Progress(j)??perk.Source,607,186,475,58,18,tint);
+            Copy(familiar?CompanionBondBook.Effect(j.SelectedCompanionBond):role?.Effect(j)??perk.Effect,
+                607,263,475,courier==null&&role==null?123:103,20,Paper).Name="PassiveEffect";
             if(courier!=null)
             {
                 Copy(courierAction==CourierMemoryAction.None&&j.Errands[courier.Realm]!=3?"No available memory route.":
                     courier.Hint(courierAction),607,378,475,73,17,tint).Name="CourierMemoryHint";
                 Copy($"One passive at a time. Qualifying live hit · {PassiveTracker.Delay} s cooldown.",607,464,474,77,16,Muted);
+            }
+            else if(role!=null)
+            {
+                Copy(role.Guide(j),607,378,475,73,17,tint).Name="OathRoleGuide";
+                Copy($"Solo only · One passive · {PassiveTracker.Delay} s cooldown. Keep it after switching factions. Every two renown add 0.5 s to the cut.",607,464,474,83,16,Muted);
             }
             else if(familiar)
             {

@@ -49,6 +49,7 @@ public partial class Expedition
             string wave=raidView.Phase==RaidPhase.Echo?$"Echo {raidView.Echo+1}/{(raidView.Second?2:1)}":"Wave";
             action=wave+"   ·   "+action;
         }
+        if(hymnRefrain!=null)action=HymnRefrainHint(action);
         return $"{action}   /   {Mathf.Max(0,raidView.Until-WorldTime):0.0} s";
     }
 
@@ -110,6 +111,7 @@ public partial class Expedition
     void SetRaidView(RaidView view)
     {
         if(view==raidView)return;
+        if(hymnRefrain!=null)CommitHymnRefrain(view);
         if(raid.Dread)
         {
             if(DreadImpactDue(raidView,view))
@@ -186,6 +188,7 @@ public partial class Expedition
         }
         raidCrown.Rotation=Vector3.Up*WorldTime;
         DrawHymnRoutePreview();
+        if(hymnRefrain!=null)DrawHymnRefrain();
         if(raidWave.Visible)
             wavePaint.SetShaderParameter("progress",Mathf.Clamp(1-(raidView.Until-WorldTime)/
                 (raid.Responsive&&raidView.Echo==1?RaidProgress.ReplyWarning:RaidProgress.Warning),0,1));

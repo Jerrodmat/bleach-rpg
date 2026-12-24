@@ -83,6 +83,7 @@ public partial class Expedition
         lockRise=lockPitch=lockDistance=0;
         warningCameraWeight=0;
         combatArm.Reset();
+        travelLook=Vector2.Zero;
         speedLines?.Hide();
     }
 

@@ -381,7 +381,7 @@ internal sealed partial class Actor
         float groundGather=(RegaliaFx?.Gather??0)*rest;
         float hoverGather=(RegaliaFx?.Gather??0)*hoverRelease;
         float gather=groundGather+hoverGather, spread=(RegaliaFx?.Spread??0)*(rest+hoverRelease);
-        var performance=ReleasePerformance(RegaliaFx,gather,spread);
+        var performance=ReleasePerformance(RegaliaFx,gather,spread)??TwinRiversDraw(moving,guarding,mix);
         var stageSpine=performance?.Spine(gather,spread)??Vector3.Zero;
         float bodyYaw=Mathf.Lerp(arc,key.Spine.Y*rad,mix)+stance.Yaw*rest+stageSpine.Y;
         float run=wind*(1-rush)*(1-air)*(1-mix);

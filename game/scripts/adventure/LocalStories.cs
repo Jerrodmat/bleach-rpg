@@ -9,6 +9,7 @@ public partial class Expedition
     {
         if (j.OpeningActive || duel || !j.Awakened) return;
         int realm=j.Realm;
+        AddArrowStory(journal);
         var trail=RealmVisits.For(realm);
         Destination Stop(int i) => new(trail[i].Name,trail[i].Point);
         void Offer(string title,string lead,Destination place)

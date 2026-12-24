@@ -46,6 +46,7 @@ public partial class Expedition : Node3D
     static readonly Color ember=new("ff6443"), cyan=new("55eae6");
     public override void _Ready(){
         FormationCitationBook.Enabled=OS.GetCmdlineUserArgs().Contains("formation-citations");
+        OathRole.Enabled=OS.GetCmdlineUserArgs().Contains("oath-roles");
         TrainingFolioBook.Enabled=OS.GetCmdlineUserArgs().Contains("training-folios");
         CompanionBondBook.Enabled=OS.GetCmdlineUserArgs().Contains("companion-bonds");
         LastTransmissionBook.Enabled=OS.GetCmdlineUserArgs().Contains("last-transmission");
@@ -466,6 +467,7 @@ public partial class Expedition : Node3D
         PlaceCombatCamera(aim,end,panel!=null&&!duel?0:dt);
         if(camera.Position.DistanceTo(aim)>.01f){
             camera.LookAt(aim);
+            FrameTravelLookAhead(aim,dt);
             camera.RotateObjectLocal(Vector3.Back,lens.Z);
         }
         if(!duel&&!inDojo){world.UpdateBroadcastStreetfront(camera.GlobalPosition);world.UpdateWorld01Block(camera.GlobalPosition);}
@@ -525,7 +527,10 @@ public partial class Expedition : Node3D
         if(!duel&&aerial&&focus==null&&lastHit is {Hp:>0} lifted&&lifted.A.InAir&&lifted.A.Pos.DistanceTo(body.Position)<=range)target=lifted;
         if(!duel&&counter&&counterTarget is {Hp:>0} source&&source.A.Pos.DistanceTo(body.Position)<=range)target=source;
         if(!duel&&(slot<=1||beam)&&(target==null||target.A.Pos.DistanceTo(body.Position)>range||!ClearTownPath(body.Position,target.A.Pos))){
-            if(slot==1||beam){Notify("Aim at an enemy in range");return;}
+            // The old rejection still owns combat. The opening recovery
+            // only explains why this exact input did not find a contact.
+            bool explained=ExplainFirstHuntMiss(slot,range);
+            if(slot==1||beam){if(!explained)Notify("Aim at an enemy in range");return;}
             target=null;
         }
         if(slot>0){
@@ -599,6 +604,7 @@ public partial class Expedition : Node3D
         power=stats.Damage(power,j.AttackStat(discipline,Released,release.Segunda));
         if(!extra)power=HollowPower(power,slot);
         bool live=false, awakenedAtStart=j.Awakened;
+        string roleHint="";
         bool landedPair=false, legacyPrimary=false, twinPrimary=false, actualRimeHold=false;
         string reward="";
         float distance=target.A.Pos.DistanceTo(body.Position);
@@ -677,6 +683,8 @@ public partial class Expedition : Node3D
                 audio.PlayAcceptedBasicContact(Form,contact.Step,PanteraBasicClaw,contact.Counter);
                 localBasicSoundPlayed=true;
             }
+            if(OathRole.Enabled&&!extra&&f==target&&dealt>0&&slot is 1 or 2)
+                roleHint=ApplyOathRole(f,slot,dealt,linked,distance,wardedAtContact);
             if(dealt>0&&!Guest&&OnWatch(f)&&j.PatrolIdentity.Attitude(f.WorldId)<0)Provoke(f,1);
             if(cero && dealt>0 && (f==target || !ceroPrimary && f.A.Pos.DistanceSquaredTo(ceroOrigin)<ceroDistance))
             {
@@ -886,6 +894,7 @@ public partial class Expedition : Node3D
             if(cooldown[slot-1]<previous)technique="Arts   ·   Half cooldown";
         }
         if(live)TrainingContact(target,discipline,linked,ref technique);
+        if(roleHint.Length>0&&trainingHintUntil<=time+1.8f)technique=roleHint;
         Learn(discipline,!live,reward,technique);
         if(live&&awakenedAtStart&&slot>0)CreditArt(slot);
     }

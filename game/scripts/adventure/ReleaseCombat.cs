@@ -92,6 +92,8 @@ public partial class Expedition
             ?player.RegaliaFx?.CaptureZankaHeat():null;
         ShowRegalia();
         if(zankaHeat is {} heat)player.RegaliaFx?.BeginZankaHeatCondensation(heat);
+        if(ReleaseRegalia.FloodSharkRevealEnabled && Form==5 && j.ActiveSchool?.Name=="Flood Shark" &&
+            AllowFloodSharkReveal())player.RegaliaFx?.BeginFloodSharkReveal();
         CueReleaseCamera();
         RefreshSkills();
         bool signature=Form==1 && SchoolSignatures.Has(j.ActiveSchool?.Name);
@@ -148,6 +150,8 @@ public partial class Expedition
     {
         if(player.ReleaseCharacterActingArmed&&!ReleaseCharacterActingLocal)
             player.ClearReleaseCharacterActing();
+        if(ReleaseRegalia.FloodSharkRevealEnabled && player.RegaliaFx is { ShowingFloodSharkReveal:true } tide &&
+            (!Released || !AllowFloodSharkReveal()))tide.ClearFloodSharkReveal();
         if (!Released) { if(!duel)AnimateRegalia(dt); return; }
         release.Tick(dt);
         if (!Released) {

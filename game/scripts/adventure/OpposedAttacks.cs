@@ -130,10 +130,14 @@ public partial class Expedition
     bool FieldCastReserved(Foe foe)
     {
         if(!FieldCastActor(foe)&&!RiftRivalFight(foe))return false;
+        bool pack=DunePackMember(foe);
         foreach(var other in foes)
+        {
+            if(pack&&other!=foe&&DuneCastWait(other))return true;
             if(other!=foe&&other.Hp>0&&other.CastUntil>time&&(FieldCastActor(other)||RiftRivalFight(other))&&
                 Engaged(other)&&other.A.Pos.DistanceTo(body.Position)<=21&&
                 ClearTownPath(other.A.Pos,body.Position))return true;
+        }
         return false;
     }
 

@@ -66,6 +66,7 @@ public partial class Expedition
             (j.TrophyRank(j.Realm)<5?"   ·   Upgrade "+new BossTrophy(j.Realm+1,1).Name:"   ·   Trophy maxed")+
             "\n"+DreadLock);
         if(DreadLock==null)Button(list,"Start Dread raid",()=>StartRaid(true));
+        if(OfferHymnRefrain)Button(list,"Solo   /   Violet Refrain",OpenHymnRefrain);
         Button(list,"Back to South raid",OpenRaid);
     }
 
@@ -96,6 +97,7 @@ public partial class Expedition
     void ResetRaid()
     {
         factionOath=null;
+        hymnRefrain=null;
         if(raidBoss is not {} f)return;
         ForgetFoe(f);
         if(pursuitTarget==f){pursuitTarget=null;chasing=false;pursuitOffset=Vector3.Zero;}

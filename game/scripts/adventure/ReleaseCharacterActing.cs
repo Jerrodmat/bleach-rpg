@@ -12,6 +12,7 @@ public partial class Expedition
     // ShowRegalia/refit, rehearsal hydration or received party snapshots.
     void CueReleaseCharacterActing()
     {
+        CueTwinRiversDraw();
         if(ReleaseCharacterActingLocal)player.CueReleaseCharacterActing();
         else player.ClearReleaseCharacterActing();
     }

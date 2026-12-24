@@ -92,13 +92,14 @@ internal sealed partial class ArtsBook : Control
         Fill(sheet,Ink,0,0,1100,660);
         Fill(sheet,accent,0,0,1100,3);
         Text(sheet,$"{Journey.RouteName(state.Route).ToUpperInvariant()}     /     LEVEL {state.Level}",40,25,404,24,15,Gold);
-        Text(sheet,"Art mastery",38,51,421,48,34,Paper,true);
+        var title=Text(sheet,"Art mastery",38,51,421,48,34,Paper,true);
         string next = !state.Awakened
             ? $"Start with Palm Bolt on {state.KeyForArt(1)}. Finish your drills ({state.Training}/3) and hunts ({state.Kills}/3) to learn your first two arts."
             : state.Level < 6
                 ? $"Next art    /    {NameOf(state.Level<4?3:4)} at level {(state.Level<4?4:6)}. Earn XP from hunts, deliveries and the job board."
                 : "All four arts unlocked. Invest two focus points in Arts to halve cooldowns on linked attack hits.";
-        Text(sheet,next,475,22,573,76,18,Muted);
+        var hint=Text(sheet,next,475,22,573,76,18,Muted);
+        string[]? keys=state.Awakened&&!state.OpeningActive&&OS.GetCmdlineUserArgs().Contains("art-mastery-overview")?new string[4]:null;
         Fill(sheet,Edge,40,112,1020,1);
         for (int i=0; i<4; i++)
         {
@@ -108,6 +109,7 @@ internal sealed partial class ArtsBook : Control
             Color tintIcon = Learned(slot) ? accent : Muted;
             b.Draw += () => ArtIcons.Draw(b,new(50,47),30,state.Route,slot-1,tintIcon);
             string key=Learned(slot)?state.KeyForArt(slot):"—";
+            if(keys!=null)keys[i]=key;
             string caption=$"{(key=="Equip via F1"?"UNBOUND":key)}    {NameOf(slot)}";
             int size=21;
             while(size>14 && heading.GetStringSize(caption,fontSize:size).X>274)size--;
@@ -129,11 +131,13 @@ internal sealed partial class ArtsBook : Control
         Inspect(Math.Max(1,state.SuggestedArt));
         Add("Journal",684,581,173,47,journal);
         Add("Esc   Return",870,581,190,47,close);
+        if(keys!=null)InstallArtOverview(title,hint,keys);
     }
 
     void OpenSelectedSkill()=>openSkill(selected);
     internal bool Handle(Key key)
     {
+        if(key==Key.C&&overviewToggle!=null){ToggleArtOverview();return true;}
         if(key!=Key.F1)return false;
         OpenSelectedSkill();
         return true;
@@ -141,6 +145,7 @@ internal sealed partial class ArtsBook : Control
 
     void Inspect(int slot)
     {
+        if(overview?.Visible==true)ToggleArtOverview();
         selected=slot;
         string key=Learned(slot)?state.KeyForArt(slot):"";
         bool unbound=key=="Equip via F1";

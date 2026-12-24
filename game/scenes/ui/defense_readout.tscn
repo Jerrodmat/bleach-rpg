@@ -1,0 +1,189 @@
+[gd_scene format=3]
+
+[node name="DefenseReadout" type="Control"]
+offset_left = 0
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+
+[node name="Back" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+color = Color(0.0470588, 0.1019608, 0.1725490, 1)
+
+[node name="Avoid" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+visible = true
+
+[node name="Edge0" type="ColorRect" parent="Avoid"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 4
+offset_bottom = 32
+mouse_filter = 2
+color = Color(1.0000000, 0.8549020, 0.5058824, 1)
+
+[node name="Edge376" type="ColorRect" parent="Avoid"]
+layout_mode = 0
+offset_left = 376
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+color = Color(1.0000000, 0.8549020, 0.5058824, 1)
+
+[node name="Center" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+visible = false
+
+[node name="Edge0" type="ColorRect" parent="Center"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 4
+offset_bottom = 32
+mouse_filter = 2
+color = Color(0.6117647, 0.9450980, 0.8745098, 1)
+
+[node name="Edge376" type="ColorRect" parent="Center"]
+layout_mode = 0
+offset_left = 376
+offset_top = 0
+offset_right = 380
+offset_bottom = 32
+mouse_filter = 2
+color = Color(0.6117647, 0.9450980, 0.8745098, 1)
+
+[node name="StepCap" type="ColorRect" parent="Avoid"]
+layout_mode = 0
+offset_left = 17
+offset_top = 4
+offset_right = 81
+offset_bottom = 28
+mouse_filter = 2
+color = Color(1.0000000, 0.8549020, 0.5058824, 1)
+
+[node name="Step" type="Label" parent="Avoid"]
+layout_mode = 0
+offset_left = 17
+offset_top = 0
+offset_right = 81
+offset_bottom = 32
+mouse_filter = 2
+text = "Shift"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.0470588, 0.1019608, 0.1725490, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="Dodge" type="Label" parent="Avoid"]
+layout_mode = 0
+offset_left = 87
+offset_top = 0
+offset_right = 156
+offset_bottom = 32
+mouse_filter = 2
+text = "Dodge"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1.0000000, 0.9686275, 0.8980392, 1)
+theme_override_font_sizes/font_size = 17
+
+[node name="Join" type="Label" parent="Avoid"]
+layout_mode = 0
+offset_left = 166
+offset_top = 0
+offset_right = 199
+offset_bottom = 32
+mouse_filter = 2
+text = "or"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.8078431, 0.8549020, 0.9098039, 1)
+theme_override_font_sizes/font_size = 15
+
+[node name="MouseCap" type="ColorRect" parent="Avoid"]
+layout_mode = 0
+offset_left = 214
+offset_top = 4
+offset_right = 276
+offset_bottom = 28
+mouse_filter = 2
+color = Color(1.0000000, 0.8549020, 0.5058824, 1)
+
+[node name="Mouse" type="Label" parent="Avoid"]
+layout_mode = 0
+offset_left = 214
+offset_top = 0
+offset_right = 276
+offset_bottom = 32
+mouse_filter = 2
+text = "RMB"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.0470588, 0.1019608, 0.1725490, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="Parry" type="Label" parent="Avoid"]
+layout_mode = 0
+offset_left = 282
+offset_top = 0
+offset_right = 360
+offset_bottom = 32
+mouse_filter = 2
+text = "Parry"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1.0000000, 0.9686275, 0.8980392, 1)
+theme_override_font_sizes/font_size = 17
+
+[node name="MotionCap" type="ColorRect" parent="Center"]
+layout_mode = 0
+offset_left = 27
+offset_top = 4
+offset_right = 108
+offset_bottom = 28
+mouse_filter = 2
+color = Color(0.6117647, 0.9450980, 0.8745098, 1)
+
+[node name="Motion" type="Label" parent="Center"]
+layout_mode = 0
+offset_left = 27
+offset_top = 0
+offset_right = 108
+offset_bottom = 32
+mouse_filter = 2
+text = "WASD"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.0470588, 0.1019608, 0.1725490, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="Direction" type="Label" parent="Center"]
+layout_mode = 0
+offset_left = 118
+offset_top = 0
+offset_right = 360
+offset_bottom = 32
+mouse_filter = 2
+text = "Move inside the ring"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1.0000000, 0.9686275, 0.8980392, 1)
+theme_override_font_sizes/font_size = 18

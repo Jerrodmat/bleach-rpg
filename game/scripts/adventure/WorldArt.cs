@@ -20,6 +20,10 @@ public partial class WorldArt : Node3D
     // Opt-in material experiment; no weather, clock, save, renderer or network change.
     internal static bool RainAfterglowRequested=OS.GetCmdlineUserArgs().Contains("karakura-rain-afterglow");
     private bool rainAfterglow;
+    // Optional antialias coverage for the original town paint masks only.
+    // No camera, collision, weather, gameplay or geometry changes.
+    internal static bool KarakuraRoadFilteringRequested=OS.GetCmdlineUserArgs().Contains("--karakura-road-filtering");
+    private bool karakuraRoadFiltering;
     // Off until actual GPU captures demonstrate a win. Captured once per
     // ordinary world; no save, network, graphics-tier or gameplay change.
     internal static bool CoreSpatialBoxesRequested=OS.GetCmdlineUserArgs().Contains("--karakura-core-spatial-boxes");
@@ -63,6 +67,7 @@ public partial class WorldArt : Node3D
         world01Block=town&&World01BlockRequested;
         paintedTown=town&&PaintedTownRequested;
         rainAfterglow=town&&RainAfterglowRequested;
+        karakuraRoadFiltering=town&&KarakuraRoadFilteringRequested;
         coreSpatialBoxes=town&&CoreSpatialBoxesRequested;
         districtBoxCache=town&&DistrictBoxCacheRequested;
         districtWallBox=null;
@@ -311,11 +316,37 @@ public partial class WorldArt : Node3D
             uniform float dark;
             uniform bool karakura_painted_town = false;
             uniform bool karakura_rain_afterglow = false;
+            uniform bool karakura_road_filtering = false;
             uniform float retained_film = 0.;
             uniform float retained_puddles = 0.;
             varying vec2 world;
             void vertex(){world = (MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
             float random2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
+            // Integrate the literal painted interval over a finite world-space
+            // pixel footprint, instead of point sampling a hard comparison.
+            float road_box(float x,float lo,float hi,float w){
+                if(w<.0001) return x>=lo&&x<hi?1.:0.;
+                return clamp((min(x+.5*w,hi)-max(x-.5*w,lo))/w,0.,1.);
+            }
+            float road_pulse_int(float x,float period,float fill){
+                float k=floor(x/period);
+                return k*fill+clamp(x-k*period,0.,fill);
+            }
+            float road_pulse(float x,float period,float fill,float w){
+                if(w<.0001) return mod(x,period)<fill?1.:0.;
+                return clamp((road_pulse_int(x+.5*w,period,fill)-road_pulse_int(x-.5*w,period,fill))/w,0.,1.);
+            }
+            // Across is a mirrored absolute road axis. Integrate both halves
+            // across the centre seam without inventing or shifting stripes.
+            float road_mirror_int(float x,float offset,float period,float fill){
+                return sign(x)*(road_pulse_int(abs(x)+offset,period,fill)-road_pulse_int(offset,period,fill));
+            }
+            float road_mirror_pulse(float x,float offset,float period,float fill,float w){
+                if(w<.0001) return mod(abs(x)+offset,period)<fill?1.:0.;
+                return clamp((road_mirror_int(x+.5*w,offset,period,fill)-road_mirror_int(x-.5*w,offset,period,fill))/w,0.,1.);
+            }
+            float road_union(float a,float b){return a+b-a*b;}
+            float road_sinc(float x){return abs(x)<.0001?1.:sin(x)/x;}
             void fragment(){
                 vec2 p = world;
                 float r = length(p);
@@ -326,14 +357,23 @@ public partial class WorldArt : Node3D
                 bool painted_lane=false;
                 float gloss_film=0., gloss_puddles=0.;
                 float spacing=karakura_rain_afterglow ? fwidth(p.x)+fwidth(p.y) : 0.;
+                vec2 road_footprint=karakura_road_filtering?fwidth(p):vec2(0.);
                 if(town){
                     vec2 road = abs(mod(p+64.,128.)-64.);
                     float across=min(road.x,road.y), along=max(road.x,road.y);
                     float channel=abs(p.x-256.);
                     if(channel<26. && road.y>8. && abs(p.y)<1088.) discard;
                     if(channel<26.) { across=road.y; along=64.-channel; }
+                    // Use the underlying unfurled axis derivatives rather
+                    // than fwidth(abs/mod/min) across folded road seams.
+                    bool across_x=channel>=26.&&road.x<=road.y;
+                    float aw=across_x?road_footprint.x:road_footprint.y;
+                    float lw=across_x?road_footprint.y:road_footprint.x;
                     painted_lane=karakura_painted_town&&across<8.;
                     bool protective_mark=false;
+                    float mark_coverage=0.;
+                    if(karakura_road_filtering&&across<8.)
+                        grain*=1.-smoothstep(.017,.085,max(road_footprint.x,road_footprint.y));
                     float weather=0.;
                     if(painted_lane)
                         weather=(sin(.31*p.x+.17*p.y)+.55*sin(.63*p.x-.49*p.y))/1.55*
@@ -349,7 +389,19 @@ public partial class WorldArt : Node3D
                         col*=painted_lane?.95+.05*random2(floor(p/4.))+.042*weather:.935+.065*random2(floor(p/4.));
                         // Exact original white/yellow marking masks. The
                         // experimental chalk pigment is worn, not erased.
-                        if((along>5.8 && along<8.9 && across<4.48 && mod(across+.31,.85)<.55)
+                        if(karakura_road_filtering){
+                            float zebra=road_box(along,5.8,8.9,lw)*road_box(across,-4.48,4.48,aw)*
+                                road_mirror_pulse(across,.31,.85,.55,aw);
+                            float edge=road_box(along,5.,128.,lw)*road_box(across,4.57,4.73,aw);
+                            float stop=road_box(along,9.86,10.14,lw)*road_box(across,-4.66,4.66,aw);
+                            float white=road_union(road_union(zebra,edge),stop);
+                            float yellow=road_box(along,10.,128.,lw)*road_box(across,-.072,.072,aw)*
+                                road_pulse(along,4.,2.5,lw);
+                            vec3 white_paint=painted_lane?vec3(.60,.584,.54)*(.94+.07*grain+.052*weather):vec3(.81,.8,.74)*(.94+.12*grain);
+                            vec3 yellow_paint=painted_lane?vec3(.77,.48,.12):vec3(.98,.58,.11);
+                            col=mix(mix(col,yellow_paint,yellow),white_paint,white);
+                            mark_coverage=road_union(white,yellow);
+                        }else if((along>5.8 && along<8.9 && across<4.48 && mod(across+.31,.85)<.55)
                             || (along>=5. && abs(across-4.65)<.08)
                             || (abs(along-10.)<.14 && across<4.66)){
                             protective_mark=true;
@@ -359,7 +411,15 @@ public partial class WorldArt : Node3D
                             col=painted_lane?vec3(.77,.48,.12):vec3(.98,.58,.11);
                         }
                         vec2 drain=vec2(across-3.7,mod(along+1.,24.)-12.);
-                        if(length(drain)<.43){
+                        if(karakura_road_filtering){
+                            float dist=length(drain);
+                            float dw=dist<.001?max(aw,lw):(abs(drain.x)*aw+abs(drain.y)*lw)/dist;
+                            float cover=road_box(dist,-.43,.43,dw);
+                            float rib=road_pulse((drain.x+drain.y)*11.-.45,1.,.55,11.*(aw+lw));
+                            float rim=1.-road_box(dist,-.31,.31,dw);
+                            col=mix(col,vec3(.06,.075,.096)*(.7+.35*rib+rim*.8),cover);
+                            mark_coverage=road_union(mark_coverage,cover);
+                        }else if(length(drain)<.43){
                             protective_mark=true;
                             float rib=step(.45,fract((drain.x+drain.y)*11.));
                             col=vec3(.06,.075,.096)*(.7+.35*rib+step(.31,length(drain))*.8);
@@ -370,7 +430,14 @@ public partial class WorldArt : Node3D
                             vec3(.49,.42,.345)*(1.-.27*gap+.09*grain);
                         if(p.x < -64.)col*=vec3(.95,.88,.86);
                         if(p.y < -64.)col*=vec3(.89,.96,1.15);
-                        if(abs(across-6.4)<.17 || (along>6.15 && along<6.55 && across<6.4)){
+                        if(karakura_road_filtering){
+                            float tactile=road_union(road_box(across,6.23,6.57,aw),
+                                road_box(along,6.15,6.55,lw)*road_box(across,-6.4,6.4,aw));
+                            // True box average of the same source fine rib sine.
+                            float rib=sin(120.*across)*road_sinc(60.*aw);
+                            col=mix(col,(painted_lane?vec3(.78,.49,.12):vec3(.97,.6,.12))*(.91+.09*rib),tactile);
+                            mark_coverage=road_union(mark_coverage,tactile);
+                        }else if(abs(across-6.4)<.17 || (along>6.15 && along<6.55 && across<6.4)){
                             protective_mark=true;
                             col=(painted_lane?vec3(.78,.49,.12):vec3(.97,.6,.12))*(.91+.09*sin(120.*across));
                         }
@@ -387,7 +454,7 @@ public partial class WorldArt : Node3D
                             float basin=smoothstep(.32,.68,field+.16*gutter);
                             basin=mix(basin,.17, smoothstep(.25,1.75,spacing));
                             float absorption=across<=5. ? 1. : .44;
-                            float pigment=protective_mark ? .32 : 1.;
+                            float pigment=karakura_road_filtering?mix(1.,.32,mark_coverage):(protective_mark ? .32 : 1.);
                             gloss_film=retained_film*absorption*pigment;
                             gloss_puddles=retained_puddles*basin*(across<=5. ? 1. : 0.)*pigment;
                             col*=1.-.24*gloss_film-.12*gloss_puddles;
@@ -456,6 +523,7 @@ public partial class WorldArt : Node3D
             ground.SetShaderParameter("town",town);
             ground.SetShaderParameter("karakura_painted_town",paintedTown);
             ground.SetShaderParameter("karakura_rain_afterglow",rainAfterglow);
+            ground.SetShaderParameter("karakura_road_filtering",karakuraRoadFiltering);
             ground.SetShaderParameter("retained_film",0f);
             ground.SetShaderParameter("retained_puddles",0f);
         }

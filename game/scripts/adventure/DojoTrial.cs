@@ -10,6 +10,7 @@ public partial class Expedition
     void CycleDojoTrial()
     {
         if(!inDojo)return;
+        mirrorRelay?.Leave();
         dojoTrial.Cycle();
         if(dojoTrial.Mode!=DojoTrialMode.Free)dojoDuel=true;
         ResetDojo();
@@ -19,6 +20,7 @@ public partial class Expedition
 
     void DojoTrialDefense(Foe source,string label)
     {
+        if(mirrorRelay is {Active:true})MirrorRelayDefense(source,label);
         if(dojoTrial.Defense(dojoDuel,DojoTrialReflection(source),label))
             Notify("Precision confirmed · LMB counter before the opening ends");
     }
@@ -33,6 +35,7 @@ public partial class Expedition
 
     void DojoTrialContact(Foe source,int slot,bool extra,int techniqueId,int schoolBonus)
     {
+        if(!extra&&mirrorRelay is {Active:true})MirrorRelayContact(source,slot);
         // Called only by the accepted primary's positive dojoDamage update,
         // not from DojoSuccess or an optimistic paired-cast indicator.
         bool qualified=techniqueId==12&&j.ActiveSchool is {} school&&schoolBonus==school.Bonus;
