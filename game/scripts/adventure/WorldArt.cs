@@ -53,6 +53,8 @@ public partial class WorldArt : Node3D
         Atmosphere(realm,town,!duel&&!OS.GetCmdlineUserArgs().Contains("sky-ink-off"));
         eastFoothillTerrain=realm==1&&!duel&&EastFoothillTerrainRequested;
         huecoSandseaTerrain=realm==2&&!duel&&HuecoSandseaTerrainRequested;
+        huecoSandseaPropsV2=huecoSandseaTerrain&&HuecoBoneArt&&HuecoSandseaPropsV2Requested;
+        sandseaV2Attempted=false;sandseaV2Meshes=null;sandseaV2Material=null;
         Ground(realm,town);
         if(!duel){
             PaintBlock(Vector2I.Zero);

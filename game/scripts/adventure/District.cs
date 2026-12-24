@@ -38,6 +38,7 @@ public partial class Expedition
         list.AddChild(new Label{Text=play,AutowrapMode=TextServer.AutowrapMode.WordSmart,Modulate=new Color("d3dfed")});
         Button(list,$"Settlements   ·   {j.SettlementCount}/5     /     {supply}",OpenSettlements);
         Button(list,$"Spirit Chronicle   ·   {j.ChronicleCount(j.Realm)}/3    /    Outer atlas",OpenChronicle);
+        if(WindwardSurveyReady)Button(list,WindwardSurveyMenuCaption(),TrackWindwardSurvey);
         if(j.NameTrailAvailable)Button(list,"Optional story   ·   "+NameTrailTitle,OpenNameTrail);
         Button(list,"Hunt contracts   ·   F2    /    "+(j.Cleared==3?"Lv "+j.ContractTier:"Sealed"),OpenContracts);
         Button(list,"West watch    /    "+watchStatus,OpenWar);

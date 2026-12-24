@@ -123,6 +123,7 @@ public partial class WorldArt
     ];
     private void MountHuecoSandseaProps(Vector2I key)
     {
+        bool authored=SandseaV2Ready();
         foreach(var (kind,x,z,value,seedOrCount) in SandseaProps)
         {
             var cell=WorldLayout.CellAt(x,z);
@@ -130,9 +131,9 @@ public partial class WorldArt
             Vector3 root=new(x,HuecoSandseaHeight(x,z),z);
             switch(kind)
             {
-                case 0:CrystalTree(root,value,seedOrCount);break;
-                case 1:BuriedColumn(root,value);break;
-                case 2:BrokenSpine(root,seedOrCount,terrainFirst:true);break;
+                case 0:CrystalTree(root,value,seedOrCount,authored:authored);break;
+                case 1:BuriedColumn(root,value,authored:authored);break;
+                case 2:BrokenSpine(root,seedOrCount,terrainFirst:true,authored:authored);break;
             }
             SandseaPropForQa(key,kind,root,value,seedOrCount);
         }

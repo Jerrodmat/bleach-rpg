@@ -447,6 +447,10 @@ public partial class Expedition
             AddButton("Wind chime",922,541,160,OpenChimeGuide);
         }else{
             int step=j.RealmVisitStep(j.Realm);
+            // Hueco uses seven standard rows. This bounded extra button fits
+            // the existing 43px gap below row 7 and retains old fixed buttons.
+            if(!society&&WindwardSurveyReady)
+                AddButton(WindwardSurveyMapCaption(),754,425,328,TrackWindwardSurvey,35).Name="WindwardSurveyMapButton";
             AddButton((society?"The unwritten return":"Rain under bone")+$"   ·   {step} / 3",754,465,328,()=>Pin(1+Math.Min(step,2)));
             AddButton("Mark realm gate",754,519,passage==null?328:155,()=>SetTownPin("Realm gate",gatePos));
             if(passage is {} routeStop)

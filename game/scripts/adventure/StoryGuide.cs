@@ -60,6 +60,8 @@ public partial class Expedition
             return; // The activity owns the objective panel until it finishes.
         }
 
+        if(WindwardSurveyHudHere())return;
+
         var step = Guest && invader != null
             ? new StoryGuide("The east rift", $"Defeat {FoeName(invader)}   ·   {hostRiftTime} s", StoryTarget.Invader)
             : j.GuideStep(Guest);

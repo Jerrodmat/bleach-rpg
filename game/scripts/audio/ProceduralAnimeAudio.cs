@@ -36,6 +36,7 @@ public partial class ProceduralAnimeAudio : Node
     readonly Dictionary<InkSoundSynth.Voice,AudioStreamWav> _basicStreams=new();
     AudioStreamWav? _nightDemi,_nightReforged,_quincyRoyalPeak,_granReyDischarge,_nightJujisho,_nightDemiFinale;
     readonly AudioStreamWav?[] _tollBells=new AudioStreamWav?[3];
+    readonly AudioStreamWav[] _guardianVictories=new AudioStreamWav[3];
     readonly AudioStreamWav?[] _groundFootfalls=new AudioStreamWav?[4];
     readonly AudioStreamWav?[] _guardPressureTells=new AudioStreamWav?[3];
     readonly AudioStreamWav?[] _guardianProjectiles=new AudioStreamWav?[3];
@@ -83,6 +84,11 @@ public partial class ProceduralAnimeAudio : Node
         }
         foreach(AnimeSfxKind kind in Enum.GetValues<AnimeSfxKind>())
             _streams[kind]=Build(new(GenericVoices[(int)kind],false,false,false,0));
+        // Three short first-clear reward motifs on the existing ordinary pool.
+        for(int i=0;i<_guardianVictories.Length;i++)
+            _guardianVictories[i]=new AudioStreamWav
+            {Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=InkSoundSynth.SampleRate,Stereo=false,
+                Data=InkGuardianVictoryCue.Compose(i)};
         // Three prewarmed actual Returning Toll bronze-note voices.
         for(int i=0;i<_tollBells.Length;i++)
             if(InkTollBellCue.Compose(i) is {} pcm)
@@ -465,6 +471,14 @@ public partial class ProceduralAnimeAudio : Node
             Stereo=false,
             Data=pcm
         };
+    }
+
+    // Actual first story guardian clear owns one ordinary resolving
+    // motif, not a second attack/hit or protected transformation voice.
+    internal void PlayGuardianFirstClear(int realm)
+    {
+        if(_pool.Count!=0&&realm>=0&&realm<_guardianVictories.Length)
+            PlayStream(_guardianVictories[realm],1,-11f);
     }
 
     // One phase-level bell instead of the former simultaneous generic

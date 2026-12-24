@@ -163,14 +163,15 @@ public partial class WorldArt
             new Basis(right,up,right.Cross(up)));
     }
 
-    private void CrystalTree(Vector3 ground,float scale,int seed,QuartzHollowArt.Builder? art=null,int tree=-1)
+    private void CrystalTree(Vector3 ground,float scale,int seed,QuartzHollowArt.Builder? art=null,int tree=-1,bool authored=false)
     {
         int segment=0;
         // One authored centerline and identical RNG traversal for both
         // the original primitives and the Quartz-only mineral sculpture.
         void Form(Vector3 a,Vector3 b,float width,string color)
         {
-            if(art==null)Crystal(a,b,width,color);
+            if(authored){}
+            else if(art==null)Crystal(a,b,width,color);
             else art.Form(a,b,width,color,new Vector2(tree,segment),false);
             segment++;
         }
@@ -183,6 +184,7 @@ public partial class WorldArt
         Form(pivot,At(-.9f,9.4f,.43f),1.17f*scale,HmIvory);
         Form(crown,At(.2f,13.9f,1),.69f*scale,HmIvory);
         Collider(At(.18f,2.8f,0),new(1.24f*scale,6.4f*scale,1.24f*scale));
+        if(authored)MountSandseaV2(0,ground,Vector3.One*scale,Basis.Identity);
         for(int i=0; i<7; i++)
         {
             float a=i*2.4f+.35f*rng.NextSingle();
@@ -201,24 +203,27 @@ public partial class WorldArt
         }
     }
 
-    private void BuriedColumn(Vector3 p,float h)
+    private void BuriedColumn(Vector3 p,float h,bool authored=false)
     {
         var tilt=new Basis(Vector3.Back,.29f);
         var at=p+tilt.Y*(h*.5f-1);
+        if(!authored){
         Piece(0,at,new(3.3f,h,3.3f),HmIvory,tilt);
         Piece(0,at+tilt.Y*(h*.5f-1.9f),new(3.38f,.55f,3.38f),HmVoid,tilt);
+        }else MountSandseaV2(1,at,new(3.3f,h,3.3f),tilt);
         _solid.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(3.3f,h,3.3f)},
             Transform=new(tilt,at)});
     }
 
-    private void BrokenSpine(Vector3 p,int count,bool terrainFirst=false)
+    private void BrokenSpine(Vector3 p,int count,bool terrainFirst=false,bool authored=false)
     {
         for(int i=0; i<count; i++)
         {
             var basePoint=p+new Vector3(i*1.57f-4,-.85f,Mathf.Sin(i));
             if(terrainFirst)basePoint.Y=HuecoSandseaHeight(basePoint.X,basePoint.Z)-.85f;
             float h=(1-i*.08f)*4.5f;
-            Crystal(basePoint,basePoint+new Vector3(-.73f,h,1.5f),1.52f,HmBone);
+            if(!authored)Crystal(basePoint,basePoint+new Vector3(-.73f,h,1.5f),1.52f,HmBone);
+            else MountSandseaV2(2,basePoint,new(1,h/4.5f,1),Basis.Identity);
             Collider(basePoint+Vector3.Up*h*.45f,new(.94f,h*.9f,1.21f));
         }
     }

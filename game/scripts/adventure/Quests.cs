@@ -76,6 +76,7 @@ public partial class Expedition
         if(NearFieldSite() is int fieldSite)return FieldPrompt(fieldSite);
         string chronicle=ChroniclePrompt();
         if(chronicle.Length>0)return chronicle;
+        if(WindwardSurveyPrompt() is {Length:>0} survey)return survey;
         string quietRoad=QuietRoadPrompt();
         if(quietRoad.Length>0)return quietRoad;
         string namePrompt=NameGuestPrompt();
@@ -177,6 +178,7 @@ public partial class Expedition
         else if(InteractOrreryCalibration())return;
         else if(NearFieldSite() is int fieldSite)FieldConversation(fieldSite);
         else if(ChroniclePrompt().Length>0)InteractChronicle();
+        else if(InteractWindwardSurvey())return;
         else if(InteractQuietRoad())return;
         else if(NameGuestPrompt().Length>0)OpenNameGuest();
         else if(ResidentPrompt().Length>0)TalkResident();
