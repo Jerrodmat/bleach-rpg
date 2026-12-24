@@ -123,7 +123,8 @@ internal sealed partial class SkillBook : Control
         companion=Add("",34,617,355,39,NextSpirit);
         Copy("Select a skill, then press 1–0 or click a slot to swap.",414,617,482,39,16,Muted);
         Refresh();
-        Select(selectedCore is >=1 and <=4 ? selectedCore.Value : j.ReleaseUnlocked?12:j.Awakened?11:1);
+        bool schoolRequest=MasterReleaseGuide.Enabled && (selectedCore is 11 or 12) && j.LearnedSkill(selectedCore.Value);
+        Select((selectedCore is >=1 and <=4) || schoolRequest ? selectedCore.GetValueOrDefault() : j.ReleaseUnlocked?12:j.Awakened?11:1);
     }
 
     Motif? Icon(int id)=>id==14?j.ActiveDiscipline?.Motif:j.ActiveSchool?.Motif;

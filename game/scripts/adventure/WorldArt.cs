@@ -650,6 +650,9 @@ public partial class WorldArt : Node3D
     partial void SpatialBoxSubmittedForQa(MultiMeshInstance3D node,
         List<(Transform3D Pose,Color Tint)> source,bool coreBoxes);
 
+    // QA-only original instance setter capture; erased in shipping.
+    partial void SteelwaterSubmittedForQa(MultiMeshInstance3D node,List<(Transform3D Pose,Color Tint)> source);
+
     private void SubmitDistrictBatch(PrimitiveMesh shape,List<(Transform3D Pose,Color Tint)> source,
         bool coreBoxes,int quadrant=-1)
     {
@@ -674,6 +677,7 @@ public partial class WorldArt : Node3D
         }
         _solid.AddChild(node);
         SpatialBoxSubmittedForQa(node,source,coreBoxes);
+        SteelwaterSubmittedForQa(node,source);
     }
 
     // Split bronze astrolabe held aloft by the fragments of a ruined mountaintop.

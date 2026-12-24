@@ -44,13 +44,15 @@ public partial class WorldArt
             case "MoonOssuary": OssuaryVista(art);break;
         }
         art.Finish();
+        if(id=="SteelwaterGantry"&&SteelwaterGalleryArt.Enabled)
+            SteelwaterGallery(_solid,center,orientation);
         return true;
     }
 
     // Baked geometry: one shadow-casting mesh and one small luminous accent
     // mesh per site. All collision shapes are direct siblings of the owned
     // streamed StaticBody. No scene assets, images, shaders or paid resources.
-    private sealed class VistaPainter:IDisposable
+    private sealed partial class VistaPainter:IDisposable
     {
         readonly StaticBody3D owner;
         readonly string id;

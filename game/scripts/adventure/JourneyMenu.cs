@@ -130,6 +130,8 @@ public partial class Expedition
             if(TrainingFolioBook.Enabled&&j.Awakened)Button(combat,$"Training folios   ·   {j.TrainingFolioCount}/3 learned",TrackTrainingFolios);
         }
         Button(combat,"My path   ·   "+Journey.ArsenalTitle(j.Route)+" & focus   /   G",()=>OpenPath());
+        AddMasterReleaseCard(kit);
+
         if(FormationCitationBook.Enabled&&j.Awakened&&!j.OpeningActive)Button(combat,$"Formation citations   ·   {j.FormationCitationCount}/2 earned",OpenFormationCitations);
         if(j.CanManageBattleSets)Button(combat,$"Battle sets   ·   {Enumerable.Range(0,Journey.BattleSetCount).Count(j.BattleSetAvailable)}/{Journey.BattleSetCount} recorded",OpenBattleSets);
         // A guardian's trophy is earned but not auto-equipped. Keep the

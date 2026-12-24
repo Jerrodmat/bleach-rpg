@@ -94,7 +94,11 @@ public partial class Expedition
         }
         else if (Released && practice==null && j.ActiveSchool is {} school && !j.Proven(school))
         {
-            hud.IdentityLine=$"{j.KeyForArt(11)}  →  {j.KeyForArt(12)}   ·   {school.Condition}";
+            // A deliberate unbind is not an attack sequence. Keep the
+            // original live link/identity priority above this quiet fallback.
+            hud.IdentityLine=MasterReleaseGuide.Enabled&&MasterReleaseMissingArt() is int missing&&missing>0?
+                "After release · F1 bind "+(missing==11?"opener":"finale"):
+                $"{j.KeyForArt(11)}  →  {j.KeyForArt(12)}   ·   {school.Condition}";
         }
         else if (Released && practice==null)
             hud.IdentityLine=ReleaseStyleLine();
@@ -102,6 +106,15 @@ public partial class Expedition
             hud.IdentityLine=track.Resting(time)
                 ? $"{style.Name}   ·   Ready in {track.Remaining(time)} s"
                 : $"{style.Name}   ·   {style.Start}";
+        else if(MasterReleaseGuide.Enabled&&MasterReleaseSchool()!=null&&!HasFieldActivity&&
+            !MovementCombat&&!Online&&!OnlineBusy&&!PartyJoined&&!j.StoryReady&&
+            townPin==null&&!trackingLights&&j.PinnedSchool==null&&j.Invasion==RiftPhase.Quiet)
+            hud.IdentityLine=MasterReleaseMissingArt() switch
+            {
+                11=>"Master style · F1 bind opener",
+                12=>"Master style · F1 bind finale",
+                _=> "Master equipped style · J"
+            };
     }
 
     void OpenIdentity()

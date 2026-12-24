@@ -5,9 +5,19 @@ namespace Adventure;
 
 public partial class WorldArt
 {
+    // This experiment retains at most two exact, immutable manually repaired
+    // texture resources across realm owners. Mipped native imports already
+    // use Godot's original path. No material, mesh, shader or pixel revision.
+    internal static readonly bool SocietyTextureCacheRequested=
+        OS.GetCmdlineUserArgs().Contains("--society-texture-cache");
+    static ImageTexture? societyBlossomMip,societyRidgeMip;
+
     // The launcher can start from the source checkout before any editor import.
     internal static Texture2D SocietyTexture(string name)
     {
+        int cache=SocietyTextureCacheRequested?(name=="blossom"?0:name=="ridge"?1:-1):-1;
+        var prior=cache==0?societyBlossomMip:cache==1?societyRidgeMip:null;
+        if(prior!=null&&GodotObject.IsInstanceValid(prior))return prior;
         string path = $"res://art/society/{name}.png";
         var imported = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
         if (imported != null && imported.HasMipmaps()) return imported;
@@ -17,8 +27,16 @@ public partial class WorldArt
             throw new InvalidOperationException($"Missing or unreadable scenery texture {path}");
         if (pixels.IsCompressed()) pixels.Decompress();
         if (pixels.DetectAlpha() != Image.AlphaMode.None) pixels.FixAlphaEdges();
-        pixels.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(pixels);
+        var mips=pixels.GenerateMipmaps();
+        var result=ImageTexture.CreateFromImage(pixels);
+        // Even an unsuccessful repair follows the original return path; it
+        // simply cannot own the reusable entry. Unknown assets never cache.
+        if(cache>=0&&mips==Error.Ok&&pixels.HasMipmaps())
+        {
+            if(cache==0)societyBlossomMip=result;
+            else societyRidgeMip=result;
+        }
+        return result;
     }
 
     static ShaderMaterial SocietySky()
