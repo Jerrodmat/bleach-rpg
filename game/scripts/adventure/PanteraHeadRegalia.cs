@@ -29,6 +29,7 @@ internal sealed partial class ReleaseRegalia
 
     void PanteraHead()
     {
+        if(PanteraHeadV2Enabled && TryPanteraHeadV2())return;
         var ivory=new Color("f4f4eb");
         var shade=new Color("94a3b4");
         var dark=new Color("23394d");

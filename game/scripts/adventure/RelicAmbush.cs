@@ -10,6 +10,10 @@ public partial class Expedition
     void BeginAmbush()
     {
         drain=new RelicDrain(j.SecondAnswer(0));
+        // A real opening checkpoint retry/knockout is a new attempt, not a
+        // persisted attack receipt. The fresh actor also starts unspent.
+        foreach(var foe in foes)
+            if(foe.WorldId==4&&!foe.Boss&&!foe.FieldGuard&&foe.ContractKind<0)foe.OpeningRushSpent=false;
         relic.Hide();
     }
 

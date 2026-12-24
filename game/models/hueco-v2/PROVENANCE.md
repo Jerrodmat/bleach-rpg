@@ -7,3 +7,27 @@ All six GLBs authored from scratch in Blender 4.3.2 on December 23, 2026, using 
 - Hueco_BurialRib_LOD0.glb ae24cc174427fb27ebab0e5ad848faefcfdbd68718cdcfd5cc60107933343730
 - Hueco_BurialRib_LOD1.glb 76db7220fe1ad88214e00e5eb6c16a4ef44d49c26b2cd0d6de1bb897571f769d
 All six embedded source image payloads SHA 110f3068e1afa9d8fc811d4768cedd4ac60fcb7a0655e664a96fc980c318f22c; decoded Godot imported image payload matched e305e780c4725bca82fd008e5aa7ecc06d93f8ab4c3e50efce0b4f5828244447 across six Linux headless compatibility imports. Import options disable automatic LOD, shadow mesh generation, forced mesh compression and animations; dedicated explicit shared-bounds authored LOD1 instead. Source .glb importer may extract PNG companions; no independent external texture source required.
+
+
+## Canonical shared atlas candidate (exact visual-preserving source derivative)
+Original fully embedded V2 GLBs listed above remain immutable in the original
+Hueco-Original-Prop-Kit-V2.zip source archive. They are the rollback/source provenance
+for this candidate. The integrated derivative, if subsequently approved, changes only
+each GLB's final embedded image bufferView/BIN tail to one byte-identical external
+PNG URI. All geometry BIN prefixes, UVs, source materials/accessors and all other
+GLB properties preserved. Six original GLB import sidecars unchanged exactly.
+New canonical PNG SHA 110f3068e1afa9d8fc811d4768cedd4ac60fcb7a0655e664a96fc980c318f22c,
+771,891 bytes; actual native image payload SHA e305e780c4725bca82fd008e5aa7ecc06d93f8ab4c3e50efce0b4f5828244447.
+Native Godot 4.8 isolated comparison passed exact mesh arrays, transforms,
+127 material storage properties/actual native decoded texture bytes. Target
+path native QA passed all six assets sharing one Texture2D Resource/RID. No GPU
+memory or FPS measurement. Not a new visual model, no paid assets, no physics,
+runtime, placement, gameplay or user file changes. Current candidate GLB SHA-256:
+- Hueco_BurialRib_LOD0.glb e3bd60e23b27ed440f5a9cca1dd2f657e2f487c9036453f9336ba06981097a64
+- Hueco_BurialRib_LOD1.glb b51a3fa055c324f295d13bfc9d61cdff024f11691dfc2d0d9015b2b7f129023f
+- Hueco_ErodedColumn_LOD0.glb 2abcdee9be7ccb33d9916a86171e14227e3fbcc0376fbf53828c3b0bd95e404f
+- Hueco_ErodedColumn_LOD1.glb 4056316e055acc7d22d3e08763071b4bca64363145deb822e7a38ec83f0851d7
+- Hueco_SilicaTree_LOD0.glb 2d50e00c85fc811945a6e03780bba0fbc9c452ac0bf3c1ce86b5118e603914cc
+- Hueco_SilicaTree_LOD1.glb e68d906b30d256e3705c2583e8544dee3841d367563139c0bb6d7676e7cf274e
+The shared-atlas candidate retains original source provenance and license terms above.
+The proposed V5 landmark is NOT part of this six-prop change.

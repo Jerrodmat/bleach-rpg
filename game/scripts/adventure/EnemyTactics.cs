@@ -87,7 +87,8 @@ public partial class Expedition
         if(EnemyProgress.Role(foe.WorldId)==EnemyRole.None)return false;
         var actor=foe.A;
         actor.LocalMotion=Vector3.Zero;
-        bool lunger=!retreat && HuecoHunter(foe);
+        bool openingHunter=!retreat&&OpeningPaperHunter(foe);
+        bool lunger=!retreat&&(HuecoHunter(foe)||openingHunter);
         if(lunger && foe.HunterLunge && foe.Windup>0){
             TickHunterLunge(foe,aggro,dt);
             return true;
@@ -129,7 +130,12 @@ public partial class Expedition
         foe.Delay=recovering ? foe.SentryUntil-time : foe.Delay-dt;
         bool veteran=VeteranHunt(foe);
         if(lunger && aggro && !giveSpace && foe.Delay<=0 &&
-            TryHunterLunge(foe,sensed,gap,delta.Y,forward,dt))return true;
+            (!openingHunter||!foe.OpeningRushSpent)&&
+            TryHunterLunge(foe,sensed,gap,delta.Y,forward,dt))
+        {
+            if(openingHunter)foe.OpeningRushSpent=true;
+            return true;
+        }
         var order=retreat ? new EnemyOrder(gap<13?-2.9f:0,0) :
             EnemyProgress.Decide(foe.WorldId,gap,delta.Y,foe.Delay,giveSpace,veteran,foe.SentryRest);
         if(order.Strike)Warn(foe,announceOrdinary:true);

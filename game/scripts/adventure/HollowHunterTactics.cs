@@ -6,7 +6,7 @@ public partial class Expedition
 {
     sealed partial class Foe
     {
-        public bool HunterLunge;
+        public bool HunterLunge,OpeningRushSpent;
         public Vector3 HunterTakeoff,HunterLanding;
         public float HunterRestUntil;
     }
@@ -15,6 +15,18 @@ public partial class Expedition
         !inDojo && !j.OpeningActive && !f.Boss && !f.FieldGuard && f!=practice &&
         f.ContractKind<0 && OnWatch(f) && f.InvasionRole==RiftPhase.Quiet &&
         (f.WorldId is 1 or 4);
+
+    // The Paper-eater branch already promises a rush followed by relic
+    // protection. Teach one genuine committed lunge before its original
+    // drain at two thirds HP; never force a player out to midrange.
+    bool OpeningPaperHunter(Foe f)=>!Online&&!OnlineBusy&&!PartyJoined&&PartyMembers.Count<=1&&
+        !duel&&!inDojo&&!ContractActive&&!RaidActive&&!WarActive&&!Participating&&
+        j.Opening==OpeningStep.Ambush&&j.Awakened&&!j.SecondAnswer(0)&&
+        drain is {Stage:DrainStage.Waiting}&&f.WorldId==4&&!f.Boss&&!f.FieldGuard&&f.ContractKind<0&&f.Hp>0&&life>0;
+
+    // The existing opening impact deliberately uses slot 0 regardless of
+    // the assigned enemy role. Keep its damage/recovery in the tutorial.
+    (int Damage,float Recovery) HunterStrike(Foe f)=>EnemyProgress.Strike(j.OpeningActive?0:f.WorldId,j.Realm);
 
     static void CancelHunterLunge(Foe f)
     {
@@ -58,7 +70,7 @@ public partial class Expedition
     void TickHunterLunge(Foe f,bool aggro,float dt)
     {
         var a=f.A;
-        var (damage,rest)=EnemyProgress.Strike(f.WorldId,j.Realm);
+        var (damage,rest)=HunterStrike(f);
         if(!aggro || !ClearTownPath(a.Pos,f.HunterLanding))
         {
             ClearWarning(f);f.Delay=rest;
@@ -107,7 +119,7 @@ public partial class Expedition
         }
         f.Delay=f.HunterRestUntil-time;
         f.A.Tag.Text="OPEN · STEP IN";
-        f.A.Kneel(time,dt,EnemyProgress.Strike(f.WorldId,j.Realm).Recovery-f.Delay);
+        f.A.Kneel(time,dt,HunterStrike(f).Recovery-f.Delay);
         return true;
     }
 }

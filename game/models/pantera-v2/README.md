@@ -1,0 +1,3 @@
+# Pantera head optional original asset
+
+Original mesh and atlas by the project's December 2026 art study, produced in Blender from authored geometry and procedural paint; not extracted from anime or other game. LOD0 GLB SHA-256 46f4f3f31daddf30b67947cba2a146b4d4f449833463145eac484a07c44a32da. Source/editable Blender project and LOD1 study archived separately. No new paid assets or external texture dependencies. Intended only for the current game's fictional original interpretation. The optional candidate mounts as exactly one static cosmetic at the same live head joint, retaining old stage/fold lifetime. No body/shoulder geometry included.
